@@ -42,6 +42,15 @@ public:
     virtual int64_t read(char* buf, int64_t max) = 0;
 };
 
+// Reads any part of a file; for apps that seek. May be called from any
+// thread, one call at a time.
+class RandomReader {
+public:
+    virtual ~RandomReader() = default;
+    // Bytes read (maybe fewer than max), 0 at the end, or -errno.
+    virtual int64_t readAt(char* buf, int64_t max, int64_t offset) = 0;
+};
+
 class Writer {
 public:
     virtual ~Writer() = default;
@@ -61,6 +70,13 @@ public:
     virtual ListResult list(const QString& path, const ListOptions& opt, const std::atomic<bool>* cancel) = 0;
     virtual int stat(const QString& path, FileStat& out) = 0;  // does not follow symlinks
     virtual std::unique_ptr<Reader> openRead(const QString& path, int& err) = 0;
+    virtual bool canReadAnywhere() const { return false; }  // has openRandomRead
+    virtual std::unique_ptr<RandomReader> openRandomRead(const QString& path, int& err)
+    {
+        (void)path;
+        err = ENOTSUP;
+        return nullptr;
+    }
     // exclusive: fail with EEXIST if the file exists; otherwise truncate.
     virtual std::unique_ptr<Writer> openWrite(const QString& path, bool exclusive, uint32_t mode, int& err) = 0;
     virtual int mkdir(const QString& path, uint32_t mode) = 0;

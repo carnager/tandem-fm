@@ -42,6 +42,7 @@ QList<MountPoint> listMounts()
         QStringLiteral("fusectl"),    QStringLiteral("autofs"),     QStringLiteral("binfmt_misc"),
         QStringLiteral("rpc_pipefs"), QStringLiteral("nsfs"),       QStringLiteral("ramfs"),
         QStringLiteral("fuse.portal"), QStringLiteral("fuse.gvfsd-fuse"), QStringLiteral("overlay"),
+        QStringLiteral("fuse.tandem-fm"),  // our own view of servers
         QStringLiteral("squashfs"),
     };
     static const QSet<QString> network = {

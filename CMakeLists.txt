@@ -50,6 +50,7 @@ add_library(tandem_core STATIC
   src/core/Workspaces.h src/core/Workspaces.cpp
   src/core/Shelves.h src/core/Shelves.cpp
   src/core/Backend.h src/core/Backend.cpp
+  src/core/ServerFiles.h
   src/core/BackendCopy.cpp
   src/core/SftpBackend.cpp
   src/core/SmbBackend.cpp
@@ -231,6 +232,19 @@ if(SMBCLIENT_FOUND)
   message(STATUS "Native SMB (libsmbclient): enabled")
 else()
   message(STATUS "Native SMB: disabled (libsmbclient not found; GVfs is used instead)")
+endif()
+
+# Optional: server files as real paths for other apps (Linux, FUSE).
+if(PkgConfig_FOUND AND NOT APPLE)
+  pkg_check_modules(FUSE3 IMPORTED_TARGET fuse3)
+endif()
+if(FUSE3_FOUND)
+  target_sources(tandem_core PRIVATE src/core/ServerFiles_fuse.cpp)
+  target_link_libraries(tandem_core PRIVATE PkgConfig::FUSE3)
+  message(STATUS "Streaming server files to apps (fuse3 ${FUSE3_VERSION}): enabled")
+else()
+  target_sources(tandem_core PRIVATE src/core/ServerFiles_none.cpp)
+  message(STATUS "Streaming server files to apps: disabled (fuse3 not found; files are downloaded first)")
 endif()
 
 # Optional: syntax highlighting in the viewer (KDE's KSyntaxHighlighting).

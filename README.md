@@ -171,6 +171,7 @@ found at build time:
 | --- | --- |
 | libssh ≥ 0.11 | Native SFTP |
 | libsmbclient | Native SMB |
+| fuse3 (Linux) | Apps open SFTP and SMB files directly and stream them, without a full download |
 | GIO, with GVfs at runtime | Other network locations and devices |
 | libsecret | Server passwords in the desktop keyring |
 | libacl | POSIX ACL editing on Linux |

@@ -558,6 +558,8 @@ public:
     }
 
     std::unique_ptr<Reader> openRead(const QString& path, int& err) override;
+    bool canReadAnywhere() const override { return true; }
+    std::unique_ptr<RandomReader> openRandomRead(const QString& path, int& err) override;
     std::unique_ptr<Writer> openWrite(const QString& path, bool exclusive, uint32_t mode, int& err) override;
 
     // Keeps the lease the open file belongs to.
@@ -713,6 +715,67 @@ private:
     QByteArray m_url;
     std::vector<char> m_buf;
 };
+
+// Opens the file per read: a lease belongs to one thread, and FUSE reads
+// come from several. The call lock is held per call, so copies keep moving.
+class SmbRandomReader : public RandomReader {
+public:
+    SmbRandomReader(SmbBackend* backend, QString path) : m_backend(backend), m_path(std::move(path)) {}
+
+    int64_t readAt(char* buf, int64_t max, int64_t offset) override
+    {
+        int err = 0;
+        SmbLease lease;
+        SMBCFILE* f = m_backend->openFile(m_path, O_RDONLY, 0, err, lease);
+        if (!f)
+            return -(err ? err : EIO);
+        SMBCCTX* c = lease.ctx();
+        int64_t done = 0;
+        int failure = 0;
+        {
+            CallLock calls(g_smbCalls);
+            errno = 0;
+            if (smbc_getFunctionLseek(c)(c, f, off_t(offset), SEEK_SET) < 0)
+                failure = errno ? errno : EIO;
+        }
+        while (!failure && done < max) {
+            CallLock calls(g_smbCalls);
+            errno = 0;
+            const ssize_t n = smbc_getFunctionRead(c)(c, f, buf + done, size_t(max - done));
+            if (n < 0)
+                failure = errno ? errno : EIO;
+            else if (n == 0)
+                break;
+            else
+                done += n;
+        }
+        {
+            CallLock calls(g_smbCalls);
+            smbc_getFunctionClose(c)(c, f);
+        }
+        if (failure && connectionLost(failure))
+            lease.markDead();
+        return failure && !done ? -failure : done;
+    }
+
+private:
+    SmbBackend* m_backend;
+    QString m_path;
+};
+
+std::unique_ptr<RandomReader> SmbBackend::openRandomRead(const QString& path, int& err)
+{
+    SmbLease lease;
+    SMBCFILE* f = openFile(path, O_RDONLY, 0, err, lease);  // says now if it's gone or the login fails
+    if (!f)
+        return nullptr;
+    {
+        CallLock calls(g_smbCalls);
+        smbc_getFunctionClose(lease.ctx())(lease.ctx(), f);
+    }
+    err = 0;
+    return std::make_unique<SmbRandomReader>(this, path);
+}
 
 std::unique_ptr<Reader> SmbBackend::openRead(const QString& path, int& err)
 {

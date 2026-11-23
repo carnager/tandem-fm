@@ -2,6 +2,8 @@
 #include "core/Backend.h"
 #include "core/ConfigDir.h"
 #include "core/DirWatcher.h"
+#include "core/ServerFiles.h"
+#include "core/Util.h"
 #include "core/TomlSettings.h"
 #include "ui/Activation.h"
 #include "ui/AuthDialogs.h"
@@ -18,6 +20,8 @@
 #include <QSettings>
 #include <QTranslator>
 #include <QTimer>
+
+#include <cstdlib>
 
 int main(int argc, char** argv)
 {
@@ -83,5 +87,11 @@ int main(int argc, char** argv)
             QApplication::exit(0);
         });
     }
-    return app.exec();
+    const int result = app.exec();
+    // A video from a server keeps playing after Tandem's window closed.
+    if (tandem::ServerFiles::whenUnused([] { tandem::postToUi([] { QCoreApplication::quit(); }); }))
+        app.exec();
+    if (!tandem::ServerFiles::stop(3000))
+        std::quick_exit(result);
+    return result;
 }

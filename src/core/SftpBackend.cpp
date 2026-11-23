@@ -1427,6 +1427,8 @@ public:
     }
 
     std::unique_ptr<Reader> openRead(const QString& path, int& err) override;
+    bool canReadAnywhere() const override { return true; }
+    std::unique_ptr<RandomReader> openRandomRead(const QString& path, int& err) override;
     std::unique_ptr<Writer> openWrite(const QString& path, bool exclusive, uint32_t mode, int& err) override;
 
 private:
@@ -1908,6 +1910,129 @@ std::vector<Lane> openSpareLanes(SftpBackend* backend, const QString& location, 
     for (auto& t : threads)
         t.join();
     return lanes;
+}
+
+// Keeps a spare connection while there is one, as a paused video may sit
+// for hours; it is replaced when the server dropped it. Without a spare,
+// each read borrows a connection like any other operation.
+class SftpRandomReader : public RandomReader {
+public:
+    SftpRandomReader(SftpBackend* backend, QString location, QByteArray path)
+        : m_backend(backend), m_location(std::move(location)), m_path(std::move(path))
+    {
+    }
+    ~SftpRandomReader() override { closeLane(); }
+
+    int64_t readAt(char* buf, int64_t max, int64_t offset) override
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        int64_t result = -EIO;
+        for (int attempt = 0; attempt < 2; ++attempt) {
+            if (!m_lane) {
+                int ignored = 0;
+                Lease spare = m_backend->acquire(m_location, ignored, nullptr, true);
+                if (spare) {
+                    if (sftp_file f = sftp_open(spare->sftp, m_path.constData(), O_RDONLY, 0))
+                        m_lane.emplace(Lane{std::move(spare), f});
+                }
+            }
+            bool dead = false;
+            if (m_lane) {
+                result = fetch(m_lane->lease, m_lane->file, buf, max, offset);
+                dead = result < 0 && m_lane->lease->dead;
+                if (dead)
+                    closeLane();
+            } else {
+                int err = 0;
+                Lease l = m_backend->acquire(m_location, err, nullptr);
+                if (!l)
+                    return -(err ? err : EIO);
+                sftp_file f = sftp_open(l->sftp, m_path.constData(), O_RDONLY, 0);
+                if (!f) {
+                    result = -l->error();
+                } else {
+                    result = fetch(l, f, buf, max, offset);
+                    sftp_close(f);
+                }
+                dead = result < 0 && l->dead;
+            }
+            if (!dead)
+                return result;
+            m_backend->dropIdle(m_location);
+        }
+        return result;
+    }
+
+private:
+    struct Piece {
+        sftp_aio aio;
+        size_t length;
+    };
+    void closeLane()
+    {
+        if (m_lane)
+            sftp_close(m_lane->file);
+        m_lane.reset();
+    }
+    // Pipelined, so a block takes about one round trip.
+    static int64_t fetch(Lease& l, sftp_file f, char* buf, int64_t max, int64_t offset)
+    {
+        std::deque<Piece> pending;
+        std::vector<char> sink;
+        auto drain = [&] {
+            sink.resize(l->maxRead);
+            for (Piece& p : pending)
+                sftp_aio_wait_read(&p.aio, sink.data(), p.length);
+            pending.clear();
+        };
+        int64_t requested = 0, done = 0;
+        while (done < max) {
+            while (pending.size() < size_t(kWindow) && requested < max) {
+                const size_t length = size_t(qMin<int64_t>(int64_t(l->maxRead), max - requested));
+                sftp_seek64(f, uint64_t(offset + requested));
+                sftp_aio aio = nullptr;
+                if (sftp_aio_begin_read(f, length, &aio) < 0) {
+                    if (pending.empty())
+                        return done ? done : -l->error();
+                    break;
+                }
+                pending.push_back({aio, length});
+                requested += int64_t(length);
+            }
+            if (pending.empty())
+                break;
+            Piece p = pending.front();
+            pending.pop_front();
+            const ssize_t n = sftp_aio_wait_read(&p.aio, buf + done, p.length);
+            if (n < 0) {
+                const int e = l->error();
+                if (!l->dead)
+                    drain();
+                return done ? done : -e;
+            }
+            done += n;
+            if (size_t(n) < p.length) {  // the end, or a short answer: the caller asks again
+                drain();
+                break;
+            }
+        }
+        return done;
+    }
+
+    SftpBackend* m_backend;
+    QString m_location;
+    QByteArray m_path;
+    std::mutex m_mutex;
+    std::optional<Lane> m_lane;
+};
+
+std::unique_ptr<RandomReader> SftpBackend::openRandomRead(const QString& path, int& err)
+{
+    FileStat st;
+    err = stat(path, st);  // says now if it's gone or the login fails
+    if (err)
+        return nullptr;
+    return std::make_unique<SftpRandomReader>(this, path, remotePath(path));
 }
 
 std::unique_ptr<Reader> SftpBackend::openRead(const QString& path, int& err)
