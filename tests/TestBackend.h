@@ -7,7 +7,11 @@
 #include "core/Util.h"
 
 #include <QCoreApplication>
+#include <QFile>
 #include <QThread>
+
+#include <fcntl.h>
+#include <unistd.h>
 
 #include <atomic>
 #include <chrono>
@@ -22,6 +26,7 @@ public:
     std::atomic<int> latencyMs{0};
     std::atomic<int> calls{0};
     std::atomic<int> uiThreadCalls{0};  // must stay 0: servers are slow
+    std::atomic<bool> randomReads{false};  // files can be streamed to apps
 
     QString local(const QString& uri) const
     {
@@ -43,6 +48,31 @@ public:
     {
         wait();
         return localBackend()->openRead(local(path), err);
+    }
+    bool canReadAnywhere() const override { return randomReads; }
+    std::unique_ptr<RandomReader> openRandomRead(const QString& path, int& err) override
+    {
+        wait();
+        class FileReader : public RandomReader {
+        public:
+            explicit FileReader(int fd) : m_fd(fd) {}
+            ~FileReader() override { ::close(m_fd); }
+            int64_t readAt(char* buf, int64_t max, int64_t offset) override
+            {
+                const ssize_t n = ::pread(m_fd, buf, size_t(max), off_t(offset));
+                return n < 0 ? -errno : n;
+            }
+
+        private:
+            int m_fd;
+        };
+        const int fd = ::open(QFile::encodeName(local(path)).constData(), O_RDONLY | O_CLOEXEC);
+        if (fd < 0) {
+            err = errno;
+            return nullptr;
+        }
+        err = 0;
+        return std::make_unique<FileReader>(fd);
     }
     std::unique_ptr<Writer> openWrite(const QString& path, bool exclusive, uint32_t mode, int& err) override
     {

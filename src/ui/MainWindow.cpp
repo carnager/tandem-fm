@@ -6,6 +6,7 @@
 
 #include "core/Archive.h"
 #include "core/Backend.h"
+#include "core/ServerFiles.h"
 #include "core/DesktopApps.h"
 #include "core/FolderHistory.h"
 #include "core/DirLister.h"
@@ -1399,6 +1400,13 @@ void MainWindow::makeFolder(const QString& given)
     });
 }
 
+static bool isMediaName(const QString& path)
+{
+    static const QMimeDatabase db;
+    const QString mime = db.mimeTypeForFile(baseName(path), QMimeDatabase::MatchExtension).name();
+    return mime.startsWith(QLatin1String("video/")) || mime.startsWith(QLatin1String("audio/"));
+}
+
 void MainWindow::viewCurrent()
 {
     Panel* p = active();
@@ -1410,9 +1418,11 @@ void MainWindow::viewCurrent()
         return;
     }
     if (p->inArchive() || p->isRemote()) {
-        withLocalCopy(p, p->currentPath(), [this](const QString& local) {
-            (new ViewerWindow({local}, 0, this))->show();
-        });
+        auto show = [this](const QString& local) { (new ViewerWindow({local}, 0, this))->show(); };
+        if (!p->inArchive() && isMediaName(p->currentPath()))
+            withStreamedPath(p, p->currentPath(), show);
+        else
+            withLocalCopy(p, p->currentPath(), show);
         return;
     }
     // A quick view: one window that follows this panel's cursor, also when
@@ -2267,10 +2277,30 @@ void MainWindow::withExtracted(Panel* p, const QString& path, std::function<void
 
 void MainWindow::openFrom(Panel* p, const QString& path)
 {
-    if (p->inArchive() || isRemoteLocation(path))
+    if (p->inArchive())
         withLocalCopy(p, path, [this](const QString& local) { openFile(local); });
+    else if (isRemoteLocation(path))
+        withStreamedPath(p, path, [this](const QString& local) { openFile(local); });
     else
         openFile(path);
+}
+
+// A path any app can read while it travels; a download where there is none.
+void MainWindow::withStreamedPath(Panel* p, const QString& path, std::function<void(const QString&)> fn)
+{
+    QPointer<Panel> panel(p);
+    QPointer<MainWindow> self(this);
+    ioPool()->start([self, panel, path, fn = std::move(fn)] {
+        const QString streamed = ServerFiles::pathFor(path);
+        postToUi([self, panel, path, streamed, fn] {
+            if (!self)
+                return;
+            if (!streamed.isEmpty())
+                fn(streamed);
+            else if (panel)
+                self->withLocalCopy(panel, path, fn);
+        });
+    });
 }
 
 bool MainWindow::refuseOnServer(Panel* p, const QString& what)

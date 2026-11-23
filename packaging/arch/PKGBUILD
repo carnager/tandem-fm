@@ -7,9 +7,10 @@ arch=('x86_64' 'aarch64')
 url="https://github.com/carnager/tandem-fm"
 license=('GPL-3.0-or-later')
 depends=('qt6-base' 'qt6-svg' 'qt6-webengine' 'qt6-multimedia' 'libarchive' 'hicolor-icon-theme')
-makedepends=('cmake' 'ninja' 'git' 'qt6-tools' 'wayland' 'tomlplusplus' 'libssh' 'smbclient' 'libsecret' 'acl' 'glib2' 'syntax-highlighting')
+makedepends=('cmake' 'ninja' 'git' 'qt6-tools' 'wayland' 'tomlplusplus' 'libssh' 'smbclient' 'libsecret' 'acl' 'glib2' 'syntax-highlighting' 'fuse3')
 optdepends=('libssh: built-in SFTP (needed if it was there at build time)'
             'smbclient: built-in SMB'
+            'fuse3: apps stream files from servers (needed if it was there at build time)'
             'libsecret: server passwords in the desktop keyring'
             'acl: extra people and groups in the permissions editor'
             'glib2: GVfs network places (WebDAV, ftp, phones)'

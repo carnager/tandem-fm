@@ -12,6 +12,7 @@
 #include "core/Remote.h"
 #include "TestBackend.h"
 #include "SshServer.h"
+#include "core/ServerFiles.h"
 #include "core/GitStatus.h"
 #include "core/Mounts.h"
 #include "core/Trash.h"
@@ -1975,6 +1976,79 @@ private slots:
 
     // A folder into its own subfolder on a server: refused under the same
     // name; under another name for the same server it can't recurse.
+    void serverFilesAsRealPaths()
+    {
+        if (!QFileInfo::exists("/dev/fuse") || QStandardPaths::findExecutable("fusermount3").isEmpty())
+            QSKIP("needs FUSE");
+        QTemporaryDir server, runtime;
+        const QByteArray oldRuntime = qgetenv("XDG_RUNTIME_DIR");
+        qputenv("XDG_RUNTIME_DIR", runtime.path().toUtf8());
+        auto restore = qScopeGuard([&] {
+            ServerFiles::stop(3000);
+            qputenv("XDG_RUNTIME_DIR", oldRuntime);
+        });
+        auto backend = std::make_shared<TestBackend>(server.path());
+        registerBackend("streamtest", backend);
+
+        // Past a block boundary, so seeking has to cross blocks.
+        QByteArray video(5 * 1024 * 1024, Qt::Uninitialized);
+        for (qsizetype i = 0; i < video.size(); ++i)
+            video[i] = char(i * 31 / 7);
+        QDir(server.path()).mkpath("Movies");
+        QFile out(server.filePath("Movies/film.mkv"));
+        QVERIFY(out.open(QIODevice::WriteOnly));
+        out.write(video);
+        out.close();
+        QFile sub(server.filePath("Movies/film.srt"));
+        QVERIFY(sub.open(QIODevice::WriteOnly));
+        sub.write("subtitle");
+        sub.close();
+        QVERIFY(QFile::link("film.mkv", server.filePath("Movies/link.mkv")));
+
+        // Without random reads there is no path: Tandem downloads as before.
+        QVERIFY(ServerFiles::pathFor("streamtest://srv/Movies/film.mkv").isEmpty());
+        backend->randomReads = true;
+        const QString path = ServerFiles::pathFor("streamtest://srv/Movies/film.mkv");
+        QVERIFY2(path.startsWith(runtime.path()), qPrintable(path));
+
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QCOMPARE(f.size(), video.size());
+        QVERIFY(f.seek(4 * 1024 * 1024 + 17));  // only that part is read
+        QCOMPARE(f.read(1000), video.mid(4 * 1024 * 1024 + 17, 1000));
+        QVERIFY(f.seek(2 * 1024 * 1024 - 10));
+        QCOMPARE(f.read(20), video.mid(2 * 1024 * 1024 - 10, 20));
+        f.seek(video.size() - 5);
+        QCOMPARE(f.readAll(), video.right(5));
+
+        // Other files of the folder, like subtitles, are there too.
+        const QString folder = QFileInfo(path).path();
+        QVERIFY(QDir(folder).entryList(QDir::Files).contains("film.srt"));
+        QFile subtitle(folder + "/film.srt");
+        QVERIFY(subtitle.open(QIODevice::ReadOnly));
+        QCOMPARE(subtitle.readAll(), QByteArray("subtitle"));
+        QFile link(folder + "/link.mkv");
+        QVERIFY(link.open(QIODevice::ReadOnly));
+        QCOMPARE(link.read(16), video.left(16));
+        link.close();
+
+        // Read-only: nothing writes to the server by accident.
+        QFile write(path);
+        QVERIFY(!write.open(QIODevice::WriteOnly | QIODevice::Append));
+
+        // While an app holds a file, Tandem waits for it.
+        std::atomic<bool> unused{false};
+        QVERIFY(ServerFiles::whenUnused([&] { unused = true; }));
+        QTest::qWait(100);
+        QVERIFY(!unused);
+        f.close();
+        subtitle.close();
+        QTRY_VERIFY_WITH_TIMEOUT(unused, 8000);
+
+        QVERIFY(ServerFiles::stop(3000));
+        QVERIFY(!QFileInfo::exists(path));
+    }
+
     void sftpIntoItself()
     {
         registerBuiltinBackends();

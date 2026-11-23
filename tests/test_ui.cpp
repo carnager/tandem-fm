@@ -8,6 +8,7 @@
 #include "ui/KeyButton.h"
 #include "core/Permissions.h"
 #include "ui/ShelfPanel.h"
+#include "core/ServerFiles.h"
 #include "core/Shelves.h"
 #include "ui/DialogKeys.h"
 #include "ui/Dialogs.h"
@@ -4784,6 +4785,55 @@ private slots:
 
         m_left->navigate(L());
         QTRY_COMPARE(leftModel()->path(), L());
+    }
+
+    void serverVideoPlaysWithoutDownload()
+    {
+        if (!QFileInfo::exists("/dev/fuse") || QStandardPaths::findExecutable("fusermount3").isEmpty())
+            QSKIP("needs FUSE");
+        QTemporaryDir serverDir, runtime;
+        const QByteArray oldRuntime = qgetenv("XDG_RUNTIME_DIR");
+        qputenv("XDG_RUNTIME_DIR", runtime.path().toUtf8());
+        auto restore = qScopeGuard([&] {
+            ServerFiles::stop(3000);
+            qputenv("XDG_RUNTIME_DIR", oldRuntime);
+        });
+        writeFile(serverDir.filePath("film.mkv"), QByteArray(4096, 'v'));
+        writeFile(serverDir.filePath("notes.html"), "<h1>hi</h1>");
+        auto backend = std::make_shared<TestBackend>(serverDir.path());
+        backend->randomReads = true;
+        registerBackend("test", backend);
+        m_right->navigate("test://srv/");
+        QTRY_COMPARE(rightModel()->path(), QString("test://srv/"));
+        QTRY_VERIFY(rightModel()->rowOf("film.mkv") >= 0);
+
+        QString shown;
+        auto viewAndClose = [&](const QString& name) {
+            shown.clear();
+            m_window->activateWindow();  // the closed viewer had the focus
+            QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
+            m_right->view()->setFocus();
+            moveCursorTo(m_right, name);
+            QTest::keyClick(m_right->view(), Qt::Key_F3);
+            ViewerWindow* viewer = nullptr;
+            QTRY_VERIFY_WITH_TIMEOUT([&] {
+                for (QWidget* w : QApplication::topLevelWidgets())
+                    if (auto* v = qobject_cast<ViewerWindow*>(w); v && v->isVisible() && !v->currentPath().isEmpty())
+                        viewer = v;
+                return viewer != nullptr;
+            }(), 5000);
+            shown = viewer->currentPath();
+            viewer->close();
+            delete viewer;
+        };
+        // Media streams from the mount; other files keep the cached copy.
+        viewAndClose("film.mkv");
+        QVERIFY2(shown.startsWith(runtime.path()), qPrintable(shown));
+        viewAndClose("notes.html");
+        QCOMPARE(shown, remoteCachePath("test://srv/notes.html"));
+        QVERIFY(backend->uiThreadCalls == 0);
+        m_right->navigate(L());
+        QTRY_COMPARE(rightModel()->path(), L());
     }
 
     void serverLocation()

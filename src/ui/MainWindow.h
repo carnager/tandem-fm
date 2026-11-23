@@ -95,6 +95,7 @@ private:
     void openWithMacApp(const MacApp& app, const QStringList& paths);
 #endif
     void openWithPicker();
+    void withStreamedPath(Panel* p, const QString& path, std::function<void(const QString&)> fn);
     void fillBookmarksMenu(QMenu* menu);
     void setupKeymap();
     void applyKeymap();
