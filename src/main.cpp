@@ -13,6 +13,9 @@
 #include "ui/Network.h"
 #include "ui/MainWindow.h"
 #include "ui/PickWindow.h"
+#ifdef Q_OS_MACOS
+#include "ui/MacAccessory.h"
+#endif
 #include "ui/Theme.h"
 
 #include <QApplication>
@@ -55,6 +58,9 @@ int runPick(QApplication& app)
 #endif
     });
     w.show();
+#ifdef Q_OS_MACOS
+    tandem::macBecomeAccessory();  // not a second Tandem in the Dock
+#endif
     const QString shot = qEnvironmentVariable("TANDEM_SCREENSHOT");
     if (!shot.isEmpty())
         QTimer::singleShot(qEnvironmentVariableIntValue("TANDEM_SCREENSHOT_DELAY") ?: 1200, &w, [&w, shot] {
