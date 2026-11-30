@@ -1565,14 +1565,7 @@ void MainWindow::copyToClipboard(bool cut)
         active()->showMessage(tr("The clipboard can't hold archive contents yet. Use F5 to extract."), true);
         return;
     }
-    QMimeData* mime = locationsMimeData(paths);
-    QByteArray gnome = cut ? "cut" : "copy";
-    for (const QUrl& u : mime->urls())
-        gnome += '\n' + u.toEncoded();
-    mime->setData(QStringLiteral("x-special/gnome-copied-files"), gnome);
-    mime->setData(QStringLiteral("application/x-kde-cutselection"), cut ? "1" : "0");
-    mime->setText(paths.join(QLatin1Char('\n')));
-    QApplication::clipboard()->setMimeData(mime);
+    QApplication::clipboard()->setMimeData(clipboardMimeData(paths, cut));
     active()->showMessage(cut ? tr("Cut %1").arg(describeItems(paths)) : tr("Copied %1").arg(describeItems(paths)));
 }
 

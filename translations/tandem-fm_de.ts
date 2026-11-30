@@ -4911,6 +4911,52 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
     </message>
 </context>
 <context>
+    <name>tandem::PickWindow</name>
+    <message>
+        <source>Pick files</source>
+        <translation>Dateien herausgreifen</translation>
+    </message>
+    <message>
+        <source>Search shelves and folders</source>
+        <translation>Regale und Ordner durchsuchen</translation>
+    </message>
+    <message>
+        <source>Shelf %1</source>
+        <translation>Regal %1</translation>
+    </message>
+    <message>
+        <source>Bookmarks</source>
+        <translation>Lesezeichen</translation>
+    </message>
+    <message>
+        <source>Visited folders</source>
+        <translation>Besuchte Ordner</translation>
+    </message>
+    <message>
+        <source>Search in %1</source>
+        <translation>In %1 suchen</translation>
+    </message>
+    <message>
+        <source>Nothing here</source>
+        <translation>Hier ist nichts</translation>
+    </message>
+    <message>
+        <source>Nothing found</source>
+        <translation>Nichts gefunden</translation>
+    </message>
+    <message>
+        <source>Drag out   ·   → open folder   ·   Space mark   ·   %1 copy   ·   Esc</source>
+        <translation>Herausziehen   ·   → Ordner öffnen   ·   Leertaste markieren   ·   %1 kopieren   ·   Esc</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n marked</source>
+        <translation>
+            <numerusform>%n markiert</numerusform>
+            <numerusform>%n markiert</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>tandem::PluginRun</name>
     <message>
         <source>Could not start %1</source>

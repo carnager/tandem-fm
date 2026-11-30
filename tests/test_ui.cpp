@@ -7,6 +7,7 @@
 #include "ui/DirTab.h"
 #include "ui/KeyButton.h"
 #include "core/Permissions.h"
+#include "ui/PickWindow.h"
 #include "ui/ShelfPanel.h"
 #include "core/ServerFiles.h"
 #include "core/Shelves.h"
@@ -62,6 +63,7 @@
 
 #include <QPlainTextEdit>
 
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <QFontDatabase>
 #include <QMenuBar>
@@ -4484,6 +4486,108 @@ private slots:
     // Shelves: Ctrl+B and a digit puts the marked files on one (b1 with
     // modal keys); a chip shows it; Ctrl+Shift+B copies it here; the chip
     // opens it: Del takes one off, Ctrl+Del clears it.
+    void pickWindow()
+    {
+        QVERIFY(QDir().mkpath(L("pick-src/sub")));
+        writeFile(L("pick-src/old.txt"), "1");
+        writeFile(L("pick-src/new.txt"), "2");
+        const auto setTime = [&](const QString& path, qint64 secs) {
+            const timespec t[2] = {{time_t(secs), 0}, {time_t(secs), 0}};
+            QCOMPARE(utimensat(AT_FDCWD, QFile::encodeName(path).constData(), t, 0), 0);
+        };
+        setTime(L("pick-src/old.txt"), 1000);
+        setTime(L("pick-src/sub"), 2000);
+        setTime(L("pick-src/new.txt"), 3000);
+        const QString gone = L("pick-src/gone.txt");
+        Shelves::instance().clear(2);
+        QCOMPARE(Shelves::instance().add(2, {L("pick-src/old.txt"), L("pick-src/sub"), gone}), 3);
+        FolderHistory::instance().visit(L("pick-src"));
+
+        PickWindow w;
+        w.show();
+        const auto row = [&](int r) { return static_cast<PopupModel*>(w.list()->model())->item(r); };
+        const auto rowOf = [&](const QString& path) {
+            for (int r = 0; r < w.list()->model()->rowCount(); ++r)
+                if (row(r)->key == path)
+                    return r;
+            return -1;
+        };
+        // The shelf comes first; what's gone from disk drops out.
+        QCOMPARE(row(0)->key, L("pick-src/old.txt"));
+        QTRY_COMPARE(rowOf(gone), -1);
+        QCOMPARE(w.dragPaths(), QStringList{L("pick-src/old.txt")});
+        QTest::keyClick(w.edit(), Qt::Key_Right);  // a file can't be entered
+        QCOMPARE(w.folder(), QString());
+        QTest::keyClick(w.edit(), Qt::Key_Down);
+        QTest::keyClick(w.edit(), Qt::Key_Right);
+        QCOMPARE(w.folder(), L("pick-src/sub"));
+
+        // Up again, on the folder we came from; the newest first.
+        QTest::keyClick(w.edit(), Qt::Key_Left);
+        QCOMPARE(w.folder(), L("pick-src"));
+        QTRY_COMPARE(w.list()->model()->rowCount(), 3);
+        QCOMPARE(row(0)->title, QStringLiteral("new.txt"));
+        QCOMPARE(row(2)->title, QStringLiteral("old.txt"));
+        QCOMPARE(w.list()->currentIndex().row(), 1);
+
+        // Marks stay while filtering and leaving the folder.
+        QTest::keyClicks(w.edit(), "old");
+        QCOMPARE(w.list()->model()->rowCount(), 1);
+        QTest::keyClick(w.edit(), Qt::Key_Space);
+        w.edit()->clear();
+        QTest::keyClick(w.edit(), Qt::Key_Space);
+        QCOMPARE(w.marked(), QStringList({L("pick-src/old.txt"), L("pick-src/new.txt")}));
+        w.showPlaces();
+        w.openFolder(L("pick-src"));
+        QTRY_COMPARE(w.list()->model()->rowCount(), 3);
+
+        // Dragging a marked row takes all marked ones; another one only itself.
+        // Not dropped: the window is back. Dropped: it's done.
+        QSignalSpy dropped(&w, &PickWindow::dropped);
+        QSignalSpy closed(&w, &PickWindow::closed);
+        QStringList given;
+        bool accept = false;
+        w.runDrag = [&](QMimeData* mime, const QPixmap&) {
+            given = locationsOf(mime);
+            delete mime;
+            w.hide();
+            return accept;
+        };
+        const auto dragRow = [&](int r) {
+            const QPoint at = w.list()->visualRect(w.list()->model()->index(r, 0)).center();
+            QWidget* v = w.list()->viewport();
+            QTest::mousePress(v, Qt::LeftButton, {}, at);
+            QMouseEvent move(QEvent::MouseMove, at + QPoint(60, 0), v->mapToGlobal(at + QPoint(60, 0)), Qt::NoButton,
+                             Qt::LeftButton, Qt::NoModifier);
+            QApplication::sendEvent(v, &move);
+            QTest::mouseRelease(v, Qt::LeftButton, {}, at);
+        };
+        dragRow(1);
+        QCOMPARE(given, QStringList{L("pick-src/sub")});
+        QVERIFY(w.isVisible());
+        QCOMPARE(dropped.size(), 0);
+        accept = true;
+        dragRow(0);
+        QCOMPARE(given, w.marked());
+        QCOMPARE(dropped.size(), 1);
+        QVERIFY(!w.isVisible());
+        QCOMPARE(closed.size(), 0);
+
+        // Copying hands the files to the clipboard; Esc just closes.
+        PickWindow c;
+        c.show();
+        QSignalSpy copied(&c, &PickWindow::copied);
+        QTest::keyClick(c.edit(), Qt::Key_C, Qt::ControlModifier);
+        QCOMPARE(copied.size(), 1);
+        QCOMPARE(locationsOf(QApplication::clipboard()->mimeData()), QStringList{L("pick-src/old.txt")});
+        PickWindow x;
+        x.show();
+        QSignalSpy xClosed(&x, &PickWindow::closed);
+        QTest::keyClick(x.edit(), Qt::Key_Escape);
+        QCOMPARE(xClosed.size(), 1);
+        Shelves::instance().clear(2);
+    }
+
     void shelves()
     {
         auto cleanup = qScopeGuard([this] {

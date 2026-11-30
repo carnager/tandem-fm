@@ -1,6 +1,7 @@
 #include "core/Launch.h"
 #include "core/Backend.h"
 #include "core/ConfigDir.h"
+#include "core/FolderHistory.h"
 #include "core/DirWatcher.h"
 #include "core/ServerFiles.h"
 #include "core/Util.h"
@@ -11,9 +12,11 @@
 #include "ui/Keymap.h"
 #include "ui/Network.h"
 #include "ui/MainWindow.h"
+#include "ui/PickWindow.h"
 #include "ui/Theme.h"
 
 #include <QApplication>
+#include <QClipboard>
 #include <QIcon>
 #include <QLibraryInfo>
 #include <QLocale>
@@ -22,6 +25,45 @@
 #include <QTimer>
 
 #include <cstdlib>
+
+namespace {
+
+// tandem-fm --pick: a small window to drag files from, instead of the panels.
+int runPick(QApplication& app)
+{
+    // Its own name, so window rules for Tandem don't apply to it.
+    QGuiApplication::setDesktopFileName(QStringLiteral("tandem-fm-pick"));
+    QApplication::setQuitOnLastWindowClosed(false);  // it hides while dragging
+    tandem::FolderHistory::instance().loadAsync();
+    tandem::PickWindow w;
+    QObject::connect(&w, &tandem::PickWindow::closed, &app, &QCoreApplication::quit);
+    // Apps may read what was dropped a little later.
+    QObject::connect(&w, &tandem::PickWindow::dropped, &app, [&app] {
+        QTimer::singleShot(30000, &app, &QCoreApplication::quit);
+    });
+    // On Linux a copy is gone with its process: stay until something else is
+    // copied. macOS keeps it.
+    QObject::connect(&w, &tandem::PickWindow::copied, &app, [&app] {
+#ifdef Q_OS_MACOS
+        QTimer::singleShot(1000, &app, &QCoreApplication::quit);
+#else
+        QObject::connect(QApplication::clipboard(), &QClipboard::dataChanged, &app, [] {
+            if (!QApplication::clipboard()->ownsClipboard())
+                QCoreApplication::quit();
+        });
+#endif
+    });
+    w.show();
+    const QString shot = qEnvironmentVariable("TANDEM_SCREENSHOT");
+    if (!shot.isEmpty())
+        QTimer::singleShot(qEnvironmentVariableIntValue("TANDEM_SCREENSHOT_DELAY") ?: 1200, &w, [&w, shot] {
+            w.grab().save(shot);
+            QApplication::exit(0);
+        });
+    return app.exec();
+}
+
+}  // namespace
 
 int main(int argc, char** argv)
 {
@@ -39,6 +81,7 @@ int main(int argc, char** argv)
     for (int i = 1; i < argc; ++i)
         paths << QString::fromLocal8Bit(argv[i]);
     tandem::setupConfigDir(paths);  // before anything reads settings
+    const bool pick = paths.removeAll(QStringLiteral("--pick")) > 0;
     // Older versions kept everything in one INI file (a plist on macOS).
     QVariantMap oldKeys;
     tandem::migrateOldSettings(tandem::configDir().isEmpty() ? QSettings::NativeFormat : QSettings::IniFormat,
@@ -68,6 +111,8 @@ int main(int argc, char** argv)
 #else
     QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("tandem-fm"), QIcon(QStringLiteral(":/icons/tandem-fm.svg"))));
 #endif
+    if (pick)
+        return runPick(app);
     tandem::DirWatcher::instance();  // must be created on the UI thread
     tandem::registerBuiltinBackends();
     tandem::setActivationTokenProvider(tandem::requestActivationToken);  // started apps get the focus (Wayland)

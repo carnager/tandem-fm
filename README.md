@@ -85,6 +85,18 @@ You can choose the starting folders on the command line:
 tandem-fm ~/Projects ~/Downloads
 ```
 
+### Files for the window you are in
+
+`tandem-fm --pick` opens a small window over a maximized app, to drag files
+into that app without arranging windows. It lists your shelves, bookmarks and
+visited folders; type to search, → and ← to walk folders, Space to mark. It
+steps aside while you drag and closes after the drop. Give it a shortcut in
+your desktop's settings; in niri, for example:
+
+```kdl
+Mod+P { spawn "tandem-fm" "--pick"; }
+```
+
 ## Keyboard basics
 
 | Key | Action |

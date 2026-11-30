@@ -29,6 +29,18 @@ QMimeData* locationsMimeData(const QStringList& locations)
     return mime;
 }
 
+QMimeData* clipboardMimeData(const QStringList& locations, bool cut)
+{
+    QMimeData* mime = locationsMimeData(locations);
+    QByteArray gnome = cut ? "cut" : "copy";
+    for (const QUrl& u : mime->urls())
+        gnome += '\n' + u.toEncoded();
+    mime->setData(QStringLiteral("x-special/gnome-copied-files"), gnome);
+    mime->setData(QStringLiteral("application/x-kde-cutselection"), cut ? "1" : "0");
+    mime->setText(locations.join(QLatin1Char('\n')));
+    return mime;
+}
+
 QStringList locationsOf(const QMimeData* mime)
 {
     if (!mime)

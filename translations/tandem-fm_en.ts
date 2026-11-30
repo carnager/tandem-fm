@@ -307,6 +307,16 @@
     </message>
 </context>
 <context>
+    <name>tandem::PickWindow</name>
+    <message numerus="yes">
+        <source>%n marked</source>
+        <translation>
+            <numerusform>%n marked</numerusform>
+            <numerusform>%n marked</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>tandem::RenameConfirmDialog</name>
     <message numerus="yes">
         <source>%n name(s) can&apos;t be used. Edit again to fix them.</source>
