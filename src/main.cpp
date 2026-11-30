@@ -35,6 +35,7 @@ int runPick(QApplication& app)
     QGuiApplication::setDesktopFileName(QStringLiteral("tandem-fm-pick"));
     QApplication::setQuitOnLastWindowClosed(false);  // it hides while dragging
     tandem::FolderHistory::instance().loadAsync();
+    tandem::Keymap::instance().load();
     tandem::PickWindow w;
     QObject::connect(&w, &tandem::PickWindow::closed, &app, &QCoreApplication::quit);
     // Apps may read what was dropped a little later.

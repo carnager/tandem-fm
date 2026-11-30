@@ -4573,6 +4573,56 @@ private slots:
         QVERIFY(!w.isVisible());
         QCOMPARE(closed.size(), 0);
 
+        // A typed path lists its folder; the name after the last / filters it.
+        writeFile(L("pick-src/my notes.txt"), "3");
+        writeFile(L("pick-src/.hidden"), "4");
+        PickWindow p;
+        p.show();
+        const int places = p.list()->model()->rowCount();
+        const auto title = [&](int r) { return static_cast<PopupModel*>(p.list()->model())->item(r)->title; };
+        QTest::keyClicks(p.edit(), L("pick-src") + "/");
+        QTRY_COMPARE(p.list()->model()->rowCount(), 4);
+        QVERIFY(!p.list()->currentIndex().isValid());
+        QTest::keyClicks(p.edit(), "my n");  // the space belongs to the name
+        QCOMPARE(p.list()->model()->rowCount(), 1);
+        QCOMPARE(title(0), QStringLiteral("my notes.txt"));
+        QCOMPARE(p.dragPaths(), QStringList{L("pick-src/my notes.txt")});
+        p.edit()->setText(L("pick-src/.hi"));  // a dot shows hidden files
+        QTRY_COMPARE(p.list()->model()->rowCount(), 1);
+        QCOMPARE(title(0), QStringLiteral(".hidden"));
+        p.edit()->clear();  // and back to the places
+        QCOMPARE(p.list()->model()->rowCount(), places);
+        p.edit()->setText(L("pick-src/su"));
+        QTRY_COMPARE(p.list()->model()->rowCount(), 1);
+        QTest::keyClick(p.edit(), Qt::Key_Return);
+        QCOMPARE(p.folder(), L("pick-src/sub"));
+        QVERIFY(p.edit()->text().isEmpty());
+        p.edit()->setText(L("pick-src/"));  // Enter after the / opens it
+        QTRY_COMPARE(p.list()->model()->rowCount(), 4);
+        QTest::keyClick(p.edit(), Qt::Key_Return);
+        QCOMPARE(p.folder(), L("pick-src"));
+        p.edit()->setText(QStringLiteral("/no-such-folder-here/"));
+        QTRY_COMPARE(p.list()->model()->rowCount(), 0);
+
+        // Ctrl+D and a bookmark's key, as in the main window; a plain letter searches.
+        FolderHistory::instance().setBookmark(L("pick-src/sub"), QStringLiteral("zq"));
+        p.showPlaces();
+        QTest::keyClicks(p.edit(), "zq");
+        QCOMPARE(p.folder(), QString());
+        p.edit()->clear();
+        QTest::keyClick(p.edit(), Qt::Key_D, Qt::ControlModifier);
+        auto* marks = p.findChild<FuzzyPopup*>();
+        QVERIFY(marks && marks->isVisible());
+        QTest::keyClicks(marks->findChild<QLineEdit*>(), "zq");
+        QTRY_COMPARE(p.folder(), L("pick-src/sub"));
+        QVERIFY(!marks->isVisible());
+        // Esc closes the list only.
+        QTest::keyClick(p.edit(), Qt::Key_D, Qt::ControlModifier);
+        QTest::keyClick(marks->findChild<QLineEdit*>(), Qt::Key_Escape);
+        QVERIFY(!marks->isVisible());
+        QVERIFY(p.isVisible());
+        FolderHistory::instance().setPinned(L("pick-src/sub"), false);
+
         // Copying hands the files to the clipboard; Esc just closes.
         PickWindow c;
         c.show();

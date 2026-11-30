@@ -8,6 +8,7 @@
 #include "core/Util.h"
 #include "ui/DragData.h"
 #include "ui/IconCache.h"
+#include "ui/Keymap.h"
 #include "ui/Theme.h"
 
 #include <QApplication>
@@ -185,12 +186,16 @@ PickWindow::PickWindow()
     m_footer = new QLabel(this);
     m_footer->setWordWrap(true);
     layout->addWidget(m_footer);
+    m_bookmarks = new FuzzyPopup(this);
+    const QStringList keys = Keymap::instance().commandKeys(QStringLiteral("bookmarks-key-chains")).value_or(QStringList{QStringLiteral("Ctrl+D")});
+    for (const QString& k : keys)
+        m_bookmarkKeys << QKeySequence(k, QKeySequence::PortableText);
     runDrag = [this](QMimeData* mime, const QPixmap& pixmap) { return dragOut(mime, pixmap); };
 
-    connect(m_edit, &QLineEdit::textChanged, this, [this] { refilter(); });
+    connect(m_edit, &QLineEdit::textChanged, this, [this] { textChanged(); });
     connect(m_list, &QListView::doubleClicked, this, [this](const QModelIndex& i) { enterRow(i.row()); });
     connect(&FolderHistory::instance(), &FolderHistory::bookmarksChanged, this, [this] {
-        if (m_folder.isEmpty())
+        if (m_folder.isEmpty() && m_typed.isEmpty())
             fillPlaces();
     });
     showMarks();
@@ -206,9 +211,10 @@ QListView* PickWindow::list() const
 void PickWindow::showPlaces()
 {
     m_folder.clear();
+    m_typed.clear();
     m_path->hide();
     m_edit->clear();
-    m_edit->setPlaceholderText(tr("Search shelves and folders"));
+    m_edit->setPlaceholderText(tr("Search shelves and folders, or type a path"));
     fillPlaces();
 }
 
@@ -283,17 +289,61 @@ void PickWindow::fillPlaces()
 
 void PickWindow::openFolder(const QString& path)
 {
-    const quint64 gen = ++m_gen;
     m_folder = path;
-    m_files.clear();
+    m_typed.clear();
     m_path->setText(m_path->fontMetrics().elidedText(shortPath(path), Qt::ElideMiddle, width() - 24));
     m_path->show();
     m_edit->clear();
     m_edit->setPlaceholderText(tr("Search in %1").arg(nameOf(path)));
+    load(path, QSettings().value(QStringLiteral("view/showHidden"), false).toBool());
+}
+
+bool PickWindow::typingPath() const
+{
+    const QString text = m_edit->text();
+    return text.startsWith(QLatin1Char('/')) || text == QLatin1String("~") || text.startsWith(QLatin1String("~/"));
+}
+
+QString PickWindow::typedName() const
+{
+    const QString text = m_edit->text();
+    return text == QLatin1String("~") ? QString() : text.mid(text.lastIndexOf(QLatin1Char('/')) + 1);
+}
+
+void PickWindow::textChanged()
+{
+    if (typingPath()) {
+        const QString text = m_edit->text();
+        const QString dir = expandUserPath(text.chopped(typedName().size()));
+        // A dot asks for hidden ones, as in a shell.
+        const bool hidden = typedName().startsWith(QLatin1Char('.'))
+                            || QSettings().value(QStringLiteral("view/showHidden"), false).toBool();
+        if (dir != m_typed || hidden != m_typedHidden) {
+            m_typed = dir;
+            m_typedHidden = hidden;
+            m_keep.clear();
+            load(dir, hidden);
+            return;
+        }
+    } else if (!m_typed.isEmpty()) {  // the path is gone: back to where we were
+        m_typed.clear();
+        if (m_folder.isEmpty())
+            fillPlaces();
+        else
+            load(m_folder, QSettings().value(QStringLiteral("view/showHidden"), false).toBool());
+        return;
+    }
+    refilter();
+}
+
+void PickWindow::load(const QString& path, bool hidden)
+{
+    const quint64 gen = ++m_gen;
+    m_files.clear();
     setItems({});
     m_message->hide();  // not "empty" before we know
     ListOptions opt;
-    opt.showHidden = QSettings().value(QStringLiteral("view/showHidden"), false).toBool();
+    opt.showHidden = hidden;
     opt.sort = {SortColumn::Time, true, false};  // the newest, whatever they are
     QPointer<PickWindow> self(this);
     ioPool()->start([self, gen, path, opt] {
@@ -336,7 +386,8 @@ void PickWindow::setItems(QList<PopupItem> items, const QString& selectPath)
 
 void PickWindow::refilter()
 {
-    const QString q = m_edit->text().trimmed();
+    const bool path = typingPath();
+    const QString q = path ? typedName() : m_edit->text().trimmed();
     QList<PopupModel::Row> rows;
     QList<int> scores;
     QString last;
@@ -345,9 +396,12 @@ void PickWindow::refilter()
         const PopupItem& it = m_items[i];
         PopupModel::Row row{i, {}, {}};
         if (!q.isEmpty()) {
-            const int s = fuzzyScore(q, it.title, &row.positions);
+            int s = fuzzyScore(q, it.title, &row.positions);
             if (s < 0)
                 continue;
+            // A path is usually typed from the start of each name.
+            if (path && it.title.startsWith(q, Qt::CaseInsensitive))
+                s += it.title.size() == q.size() ? 2000 : 1000;
             const auto at = std::upper_bound(scores.begin(), scores.end(), s + it.bonus, std::greater<int>());
             rows.insert(at - scores.begin(), row);
             scores.insert(at, s + it.bonus);
@@ -365,7 +419,8 @@ void PickWindow::refilter()
     m_message->setText(q.isEmpty() ? tr("Nothing here") : tr("Nothing found"));
     m_message->setVisible(rows.isEmpty());
     m_model->set(&m_items, rows);
-    if (m_model->rowCount() > 0)
+    // "~/Music/": no row yet, Enter opens Music itself.
+    if (m_model->rowCount() > 0 && !(path && q.isEmpty()))
         m_list->setCurrentIndex(m_model->index(0));
 }
 
@@ -390,8 +445,10 @@ void PickWindow::toggleMark(int row)
 void PickWindow::showMarks()
 {
     m_list->viewport()->update();
-    const QString keys = tr("Drag out   ·   → open folder   ·   Space mark   ·   %1 copy   ·   Esc")
-                             .arg(QKeySequence(QKeySequence::Copy).toString(QKeySequence::NativeText));
+    QString keys = tr("Drag out   ·   → open folder   ·   Space mark   ·   %1 copy")
+                       .arg(QKeySequence(QKeySequence::Copy).toString(QKeySequence::NativeText));
+    if (!m_bookmarkKeys.isEmpty())
+        keys += QStringLiteral("   ·   ") + tr("%1 bookmarks").arg(m_bookmarkKeys.first().toString(QKeySequence::NativeText));
     m_footer->setText(m_marked.isEmpty() ? keys : tr("%n marked", nullptr, int(m_marked.size())) + QStringLiteral("   ·   ") + keys);
 }
 
@@ -413,6 +470,27 @@ void PickWindow::goUp()
         showPlaces();
     else
         openFolder(parent);
+}
+
+// The list Tandem opens with the same key: a bookmark's keys jump at once.
+void PickWindow::openBookmarks()
+{
+    QList<PopupItem> items;
+    for (const FolderHistory::Bookmark& b : FolderHistory::instance().pinnedBookmarks()) {
+        if (isRemoteLocation(b.path))
+            continue;
+        PopupItem it;
+        it.icon = IconCache::themed("folder");
+        it.title = nameOf(b.path);
+        it.subtitle = it.title == b.path ? QString() : b.path;
+        it.matchSubtitle = !it.subtitle.isEmpty();
+        it.hint = b.key;
+        it.chord = b.key;
+        it.key = b.path;
+        it.run = [this, path = b.path] { openFolder(path); };
+        items << it;
+    }
+    m_bookmarks->open(tr("Type a bookmark's key"), items, tr("Enter: go   ·   Tab: search"));
 }
 
 void PickWindow::copy()
@@ -497,6 +575,10 @@ bool PickWindow::eventFilter(QObject* obj, QEvent* e)
     };
     const bool plain = !(ke->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::ShiftModifier));
     const bool ctrl = ke->modifiers() & Qt::ControlModifier;
+    if (m_bookmarkKeys.contains(QKeySequence(ke->keyCombination()))) {
+        openBookmarks();
+        return true;
+    }
     if (ke->matches(QKeySequence::Copy) && !m_edit->hasSelectedText()) {
         copy();
         return true;
@@ -530,12 +612,17 @@ bool PickWindow::eventFilter(QObject* obj, QEvent* e)
         return true;
     case Qt::Key_Space:
     case Qt::Key_Insert:
+        if (ke->key() == Qt::Key_Space && typingPath())
+            return false;  // names have spaces too
         toggleMark(row);
         move(1);
         return true;
     case Qt::Key_Return:
     case Qt::Key_Enter:
-        enterRow(row);
+        if (row < 0 && typingPath())
+            openFolder(QString(m_typed));
+        else
+            enterRow(row);
         return true;
     case Qt::Key_Right:
         if (!plain || m_edit->cursorPosition() < m_edit->text().size())

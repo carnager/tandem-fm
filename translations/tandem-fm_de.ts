@@ -4917,8 +4917,8 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
         <translation>Dateien herausgreifen</translation>
     </message>
     <message>
-        <source>Search shelves and folders</source>
-        <translation>Regale und Ordner durchsuchen</translation>
+        <source>Search shelves and folders, or type a path</source>
+        <translation>Regale und Ordner durchsuchen oder Pfad eingeben</translation>
     </message>
     <message>
         <source>Shelf %1</source>
@@ -4945,8 +4945,20 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
         <translation>Nichts gefunden</translation>
     </message>
     <message>
-        <source>Drag out   ·   → open folder   ·   Space mark   ·   %1 copy   ·   Esc</source>
-        <translation>Herausziehen   ·   → Ordner öffnen   ·   Leertaste markieren   ·   %1 kopieren   ·   Esc</translation>
+        <source>Drag out   ·   → open folder   ·   Space mark   ·   %1 copy</source>
+        <translation>Ziehen   ·   → öffnen   ·   Leertaste markieren   ·   %1 kopieren</translation>
+    </message>
+    <message>
+        <source>%1 bookmarks</source>
+        <translation>%1 Lesezeichen</translation>
+    </message>
+    <message>
+        <source>Type a bookmark&apos;s key</source>
+        <translation>Taste eines Lesezeichens eingeben</translation>
+    </message>
+    <message>
+        <source>Enter: go   ·   Tab: search</source>
+        <translation>Enter: hingehen   ·   Tab: suchen</translation>
     </message>
     <message numerus="yes">
         <source>%n marked</source>
