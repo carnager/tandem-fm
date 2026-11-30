@@ -274,7 +274,7 @@ void KeyChordPopup::refresh()
         it.title = baseName(b.path).isEmpty() ? b.path : baseName(b.path);
         it.subtitle = it.title == b.path ? QString() : b.path;
         it.hint = b.key;
-        rows.append({int(m_rows.size()), {}, {}});
+        rows.append(PopupModel::Row{int(m_rows.size()), {}, {}});
         m_rows << it;
     }
     m_model->set(&m_rows, rows);
