@@ -394,7 +394,7 @@ void FuzzyPopup::refilter()
                 continue;
             if (m_shown[i].chord == typedKeys)
                 exact = int(keyed.size());
-            keyed.append({i, {}, {}});
+            keyed.append(PopupModel::Row{i, {}, {}});
         }
         if (!keyed.isEmpty()) {
             if (exact > 0)
@@ -443,7 +443,7 @@ void FuzzyPopup::refilter()
         rows = sorted;
     }
     if (typed && typed->bonus < 0)
-        rows.append({0, {}, {}});  // a fallback: after the matches
+        rows.append(PopupModel::Row{0, {}, {}});  // a fallback: after the matches
     else if (typed)
         rows.prepend({0, {}, {}});
     if (rows.size() > kMaxRows)
