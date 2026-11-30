@@ -96,6 +96,7 @@ add_library(tandem_ui STATIC
   src/ui/MultiRenameDialog.h src/ui/MultiRenameDialog.cpp
   src/ui/EditNames.h src/ui/EditNames.cpp
   src/ui/FuzzyPopup.h src/ui/FuzzyPopup.cpp
+  src/ui/PickWindow.h src/ui/PickWindow.cpp
   src/ui/ShelfBar.h src/ui/ShelfBar.cpp
   src/ui/ShelfPanel.h src/ui/ShelfPanel.cpp
   src/ui/PathBar.h src/ui/PathBar.cpp
