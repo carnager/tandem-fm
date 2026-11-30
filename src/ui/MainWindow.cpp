@@ -660,6 +660,8 @@ void MainWindow::applyKeymap()
         if (!ids.contains(b.action) && !Keymap::builtinActions().contains(b.action))
             problems << tr("%1: no such command").arg(b.action);
     scheduleFKeyUpdate();
+    if (!m_pluginsLoaded)
+        return;  // their commands don't exist yet: loadPlugins checks again
     QString message;
     if (!km.error().isEmpty())
         message = tr("%1 (the keys from before stay)").arg(km.error());
@@ -3246,6 +3248,10 @@ void MainWindow::loadPlugins(std::function<void()> then)
                 return;
             self->m_plugins = *found;
             self->installPluginCommands();
+            if (!self->m_pluginsLoaded) {
+                self->m_pluginsLoaded = true;
+                self->applyKeymap();  // now plugin-… bindings can be checked
+            }
             if (then)
                 then();
         });

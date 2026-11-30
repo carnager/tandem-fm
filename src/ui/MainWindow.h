@@ -224,6 +224,7 @@ private:
     bool m_iconThemesLoaded = false;
     QList<Plugin> m_plugins;
     QList<QAction*> m_pluginActions;
+    bool m_pluginsLoaded = false;  // keys.toml is checked once their commands exist
     QMenu* m_pluginMenu = nullptr;
     QList<QAction*> m_workspaceActions;  // one command per workspace
     QMenu* m_workspaceMenu = nullptr;

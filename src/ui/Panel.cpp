@@ -360,6 +360,9 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     m_status = new QLabel(this);
     m_status->setContentsMargins(10, 4, 10, 5);
     m_status->setTextFormat(Qt::PlainText);
+    // A long message is cut off rather than widening the panel, which would
+    // squeeze the other one; its tooltip has all of it.
+    m_status->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     statusRow->addWidget(m_status, 1);
     // Zoom: the list's text and icons, or the grid's thumbnails.
     m_zoom = new QSlider(Qt::Horizontal, this);
@@ -1713,6 +1716,7 @@ void Panel::updateStatus()
     if (const int v = m_view->visualMode())  // modal keys: say which mode the keys are in
         text = (v > 0 ? tr("VISUAL") : tr("VISUAL (unmark)")) + QStringLiteral("   ·   ") + text;
     m_status->setText(text);
+    m_status->setToolTip(m_status->sizeHint().width() > m_status->width() ? text : QString());
     QPalette pal = m_status->palette();
     pal.setColor(QPalette::WindowText, color);
     m_status->setPalette(pal);
