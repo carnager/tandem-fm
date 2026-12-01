@@ -494,6 +494,35 @@ private slots:
     }
 
     // A plugin: switched on in Settings, it becomes a command; its answer marks a file.
+    void paletteBoldMatchKeepsWholeTitle()
+    {
+        // Matched letters are bold and wider: the rest of a title beside a
+        // subtitle was wrapped out of sight ("Stash:" for "Stash: start").
+        const QList<PopupItem> items{{.title = QStringLiteral("Stash: start"), .subtitle = QStringLiteral(" ")}};
+        PopupModel model;
+        QListView view;
+        view.resize(500, 60);
+        const auto ink = [&](QList<int> positions) {
+            model.set(&items, {{0, positions, {}}});
+            QStyleOptionViewItem opt;
+            opt.initFrom(&view);
+            opt.rect = QRect(0, 0, 500, 40);
+            QImage img(500, 40, QImage::Format_ARGB32);
+            img.fill(Qt::transparent);
+            QPainter p(&img);
+            PopupDelegate(&view).paint(&p, opt, model.index(0));
+            p.end();
+            int n = 0;
+            for (int y = 0; y < img.height(); ++y)
+                for (int x = 0; x < img.width(); ++x)
+                    n += qAlpha(img.pixel(x, y)) > 128;
+            return n;
+        };
+        const int plain = ink({});
+        QVERIFY(plain > 0);
+        QVERIFY2(ink({0, 1, 2, 3, 4}) >= plain, "part of the title is missing");
+    }
+
     void pluginCommand()
     {
         const QString dir = pluginsFolder() + "/marker";
