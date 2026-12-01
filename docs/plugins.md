@@ -48,6 +48,7 @@ Plugin fields:
 | `tandem` | Plugin format version, `1`. Plugins for a newer format are not loaded. |
 | `name`, `description` | Shown in Settings. |
 | `actions` | The commands. |
+| `settings` | The `id` of the action that opens the plugin's own settings: Settings › Plugins shows a Settings… button for it while the plugin is on. |
 
 Action fields:
 

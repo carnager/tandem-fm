@@ -810,7 +810,30 @@ void SettingsDialog::fillPlugins()
         if (!plugin.description.isEmpty())
             about << plugin.description;
         about << plugin.dir;
-        v->addWidget(box);
+        // Its own settings, when it has some and is switched on.
+        auto findSettings = [&plugin] {
+            for (const PluginAction& a : plugin.actions)
+                if (a.id == plugin.settings)
+                    return &a;
+            return static_cast<const PluginAction*>(nullptr);
+        };
+        if (const PluginAction* action = findSettings(); action && trust == PluginTrust::On) {
+            auto* row = new QWidget(m_pluginList);
+            auto* h = new QHBoxLayout(row);
+            h->setContentsMargins(0, 0, 0, 0);
+            box->setParent(row);
+            h->addWidget(box);
+            auto* open = new QPushButton(tr("Settings…"), row);
+            open->setToolTip(action->title);
+            h->addWidget(open);
+            h->addStretch(1);
+            connect(open, &QPushButton::clicked, this, [this, plugin, a = *action] {
+                m_window->runPluginAction(plugin, a, m_window->active());
+            });
+            v->addWidget(row);
+        } else {
+            v->addWidget(box);
+        }
         QLabel* note = hint(about.join(QLatin1Char('\n')), m_pluginList);
         note->setContentsMargins(26, 0, 0, 6);
         v->addWidget(note);
