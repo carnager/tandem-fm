@@ -2976,6 +2976,65 @@ private slots:
         QVERIFY(ioPool()->waitForDone(5000));
     }
 
+    // Keys for a plugin's command aren't called wrong before the plugins are loaded.
+    void pluginKeysAtStartup()
+    {
+        const QString dir = pluginsFolder() + "/marker";
+        QVERIFY(QDir().mkpath(dir));
+        Keymap& km = Keymap::instance();
+        QFile f(km.path());
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        const QByteArray original = f.readAll();
+        f.close();
+        const auto titles = Keymap::actionTitle;  // a window sets it to its own
+        Plugin marker;
+        auto restore = qScopeGuard([&] {
+            Keymap::actionTitle = titles;
+            setPluginEnabled(marker, false);
+            QDir(dir).removeRecursively();
+            writeFile(km.path(), original);
+            km.load();
+        });
+        writeFile(dir + "/plugin.json", "{\"name\": \"Marker\", \"actions\": [{\"title\": \"Mark\", \"run\": \"true\"}]}");
+        for (const Plugin& p : discoverPlugins())
+            if (p.id == "marker")
+                marker = p;
+        QCOMPARE(marker.id, QString("marker"));
+        setPluginEnabled(marker, true);
+        writeFile(km.path(), "[modal]\nplugin-marker-mark = \"z 1\"\nplugin-none-x = \"z 2\"\n");
+        km.load();
+
+        MainWindow window({L(), R()});
+        QStringList shown;
+        auto missing = [&] {
+            for (auto* l : window.findChildren<QLabel*>())
+                if (l->text().startsWith("keys.toml:") && !shown.contains(l->text()))
+                    shown << l->text();
+            return !shown.isEmpty();
+        };
+        QTRY_VERIFY(missing());
+        QCOMPARE(shown.size(), 1);
+        QVERIFY2(shown.first().contains("plugin-none-x"), qPrintable(shown.first()));
+        QVERIFY2(!shown.first().contains("plugin-marker-mark"), qPrintable(shown.first()));
+    }
+
+    // A long message leaves the panel's width alone; the tooltip has all of it.
+    void longMessageKeepsWidth()
+    {
+        const int width = m_left->minimumSizeHint().width();
+        const QString text = QString("long & <b>message</b> ").repeated(100);
+        m_left->showMessage(text, true);
+        auto clear = qScopeGuard([&] { m_left->showMessage({}); });
+        m_left->layout()->activate();
+        QCOMPARE(m_left->minimumSizeHint().width(), width);
+        QLabel* status = nullptr;
+        for (auto* l : m_left->findChildren<QLabel*>())
+            if (l->text() == text)
+                status = l;
+        QVERIFY(status);
+        QVERIFY(status->toolTip().contains(text.toHtmlEscaped()));
+    }
+
     // keys.toml: every command listed; saving it changes keys at once, modal ones too.
     void keysToml()
     {

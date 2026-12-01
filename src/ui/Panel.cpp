@@ -1716,7 +1716,8 @@ void Panel::updateStatus()
     if (const int v = m_view->visualMode())  // modal keys: say which mode the keys are in
         text = (v > 0 ? tr("VISUAL") : tr("VISUAL (unmark)")) + QStringLiteral("   ·   ") + text;
     m_status->setText(text);
-    m_status->setToolTip(m_status->sizeHint().width() > m_status->width() ? text : QString());
+    // As HTML, so that a long one wraps.
+    m_status->setToolTip(text.isEmpty() ? QString() : QStringLiteral("<p>%1</p>").arg(text.toHtmlEscaped()));
     QPalette pal = m_status->palette();
     pal.setColor(QPalette::WindowText, color);
     m_status->setPalette(pal);
