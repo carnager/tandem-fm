@@ -98,6 +98,13 @@ settings; in niri, for example:
 Mod+P { spawn "tandem-fm" "--pick"; }
 ```
 
+### Shelves from other programs
+
+`tandem-fm --shelve [--shelf 1-4] PATH…` puts files and folders on a shelf
+(the last one used, if no number is given) without opening a window. An open
+Tandem shows them on its shelf bar at once, so a script, a launcher or a drop
+zone can collect files for later.
+
 ## Keyboard basics
 
 | Key | Action |

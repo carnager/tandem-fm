@@ -257,6 +257,7 @@ MainWindow::MainWindow(const QStringList& startPaths)
     loadSettings(startPaths);
     DesktopApps::instance().loadAsync();
     FolderHistory::instance().loadAsync();
+    Shelves::instance().followFile();  // what tandem-fm --shelve and drop zones add
     m_popup = new FuzzyPopup(this);
     m_commandBar = new CommandBar(this);
     connect(m_commandBar, &CommandBar::runRequested, this, &MainWindow::runCommand);
