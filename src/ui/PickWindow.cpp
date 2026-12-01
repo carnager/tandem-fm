@@ -218,13 +218,23 @@ void PickWindow::showPlaces()
     fillPlaces();
 }
 
+void PickWindow::setFirstShelf(int shelf)
+{
+    m_firstShelf = shelf;
+    if (m_folder.isEmpty() && m_typed.isEmpty())
+        fillPlaces();
+}
+
 void PickWindow::fillPlaces()
 {
     const quint64 gen = ++m_gen;
     QList<PopupItem> items;
     m_files.clear();
     QStringList shelved;
-    for (int shelf : Shelves::instance().used())
+    QList<int> shelves = Shelves::instance().used();
+    if (shelves.removeOne(m_firstShelf))
+        shelves.prepend(m_firstShelf);
+    for (int shelf : shelves)
         for (const QString& path : Shelves::instance().items(shelf)) {
             if (isRemoteLocation(path))
                 continue;

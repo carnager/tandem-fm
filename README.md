@@ -91,7 +91,8 @@ tandem-fm ~/Projects ~/Downloads
 into that app without arranging windows. It lists your shelves, bookmarks and
 visited folders; type to search, or type a path (`~/Mus`). → and ← walk
 folders, Space marks, Ctrl+D and a bookmark's key jump there. It steps aside
-while you drag and closes after the drop. Give it a shortcut in your desktop's
+while you drag and closes after the drop; `--pick --shelf 2` puts shelf 2 on
+top. Give it a shortcut in your desktop's
 settings; in niri, for example:
 
 ```kdl

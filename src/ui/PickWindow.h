@@ -27,6 +27,8 @@ public:
     PickWindow();
 
     void showPlaces();
+    // `--pick --shelf N`: that shelf's files on top.
+    void setFirstShelf(int shelf);
     void openFolder(const QString& path);
     QString folder() const { return m_folder; }  // empty: the places
     QStringList marked() const { return m_marked; }
@@ -82,6 +84,7 @@ private:
     QString m_keep;        // the row to stay on when the list is filled again
     quint64 m_gen = 0;     // drops answers for a place already left
     bool m_done = false;
+    int m_firstShelf = 0;  // 0: in their order
 };
 
 }  // namespace tandem

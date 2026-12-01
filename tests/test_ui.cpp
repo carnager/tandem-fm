@@ -4574,6 +4574,18 @@ private slots:
         // The shelf comes first; what's gone from disk drops out.
         QCOMPARE(row(0)->key, L("pick-src/old.txt"));
         QTRY_COMPARE(rowOf(gone), -1);
+        // --pick --shelf N: that one first.
+        Shelves::instance().clear(1);
+        Shelves::instance().add(1, {L("pick-src/new.txt")});
+        w.showPlaces();
+        QCOMPARE(row(0)->key, L("pick-src/new.txt"));
+        w.setFirstShelf(2);
+        QCOMPARE(row(0)->key, L("pick-src/old.txt"));
+        QVERIFY(rowOf(L("pick-src/new.txt")) > rowOf(L("pick-src/sub")));
+        Shelves::instance().clear(1);
+        w.setFirstShelf(0);
+        QCOMPARE(row(0)->key, L("pick-src/old.txt"));
+        QTRY_COMPARE(rowOf(gone), -1);
         QCOMPARE(w.dragPaths(), QStringList{L("pick-src/old.txt")});
         QTest::keyClick(w.edit(), Qt::Key_Right);  // a file can't be entered
         QCOMPARE(w.folder(), QString());

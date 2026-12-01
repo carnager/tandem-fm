@@ -69,7 +69,7 @@ int runShelve(QStringList args)
 }
 
 // tandem-fm --pick: a small window to drag files from, instead of the panels.
-int runPick(QApplication& app)
+int runPick(QApplication& app, int firstShelf)
 {
     // Its own name, so window rules for Tandem don't apply to it.
     QGuiApplication::setDesktopFileName(QStringLiteral("tandem-fm-pick"));
@@ -77,6 +77,7 @@ int runPick(QApplication& app)
     tandem::FolderHistory::instance().loadAsync();
     tandem::Keymap::instance().load();
     tandem::PickWindow w;
+    w.setFirstShelf(firstShelf);
     QObject::connect(&w, &tandem::PickWindow::closed, &app, &QCoreApplication::quit);
     // Apps may read what was dropped a little later.
     QObject::connect(&w, &tandem::PickWindow::dropped, &app, [&app] {
@@ -158,8 +159,11 @@ int main(int argc, char** argv)
 #else
     QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("tandem-fm"), QIcon(QStringLiteral(":/icons/tandem-fm.svg"))));
 #endif
-    if (pick)
-        return runPick(app);
+    if (pick) {
+        // --shelf N: that shelf on top.
+        const int at = paths.indexOf(QStringLiteral("--shelf"));
+        return runPick(app, at >= 0 ? paths.value(at + 1).toInt() : 0);
+    }
     tandem::DirWatcher::instance();  // must be created on the UI thread
     tandem::registerBuiltinBackends();
     tandem::setActivationTokenProvider(tandem::requestActivationToken);  // started apps get the focus (Wayland)
