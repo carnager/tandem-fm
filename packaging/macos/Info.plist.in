@@ -12,4 +12,12 @@
 <key>NSHighResolutionCapable</key><true/>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
+<!-- Folders can be opened in Tandem (Finder's Open With, `open -a Tandem DIR`,
+     Default Folder X) without becoming the default for them. -->
+<key>CFBundleDocumentTypes</key><array><dict>
+  <key>CFBundleTypeName</key><string>Folder</string>
+  <key>CFBundleTypeRole</key><string>Viewer</string>
+  <key>LSHandlerRank</key><string>Alternate</string>
+  <key>LSItemContentTypes</key><array><string>public.folder</string></array>
+</dict></array>
 </dict></plist>

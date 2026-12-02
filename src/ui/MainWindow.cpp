@@ -72,6 +72,7 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFileInfo>
+#include <QFileOpenEvent>
 #include <QTimer>
 #include <QFileSystemWatcher>
 #include <QHBoxLayout>
@@ -1075,6 +1076,11 @@ void MainWindow::returnFocusFromPreview(QWidget* w)
 
 bool MainWindow::eventFilter(QObject* obj, QEvent* e)
 {
+    if (e->type() == QEvent::FileOpen && obj == qApp) {
+        const auto* open = static_cast<QFileOpenEvent*>(e);
+        openFromSystem(open->file().isEmpty() ? open->url().toLocalFile() : open->file());
+        return true;
+    }
     if (e->type() == QEvent::MouseButtonPress && obj->isWidgetType() && (m_quickView || m_quickView2))
         returnFocusFromPreview(static_cast<QWidget*>(obj));
     // In the F3 viewer, the panel's up / down keys move through the files,
@@ -1114,6 +1120,34 @@ int MainWindow::viewerPanelStep(const QKeyEvent* e) const
         if (b.sequence == QStringList{token} && (b.action == QLatin1String("down") || b.action == QLatin1String("up")))
             return b.action == QLatin1String("down") ? 1 : -1;
     return 0;
+}
+
+void MainWindow::openFromSystem(const QString& path)
+{
+    if (path.isEmpty())
+        return;
+    const QPointer<MainWindow> self(this);
+    ioPool()->start([self, path] {
+        const QFileInfo info(QDir::cleanPath(path));
+        if (!info.exists())
+            return;
+        const bool isDir = info.isDir();
+        const QString dir = isDir ? info.absoluteFilePath() : info.absolutePath();
+        const QString name = isDir ? QString() : info.fileName();
+        postToUi([self, dir, name] {
+            if (!self)
+                return;
+            Panel* panel = self->active();
+            if (panel->path() != dir)
+                panel->addTab(dir, true, 0, name);
+            else if (!name.isEmpty())
+                panel->navigate(dir, name);
+            if (self->isMinimized())
+                self->showNormal();
+            self->raise();
+            self->activateWindow();
+        });
+    });
 }
 
 // --------------------------------------------------------------- commands

@@ -72,6 +72,7 @@
 #include <QStyle>
 
 #include <QApplication>
+#include <QFileOpenEvent>
 #include <QLabel>
 #include <QComboBox>
 #include <QPlainTextEdit>
@@ -491,6 +492,41 @@ private slots:
         writeFile(own, "{\"name\": \"My Nord\", \"dark\": true, \"colors\": {\"accent\": \"#00ff00\"}}");
         QTRY_COMPARE(theme().name, QString("My Nord"));  // picked up by watching the folder
         QVERIFY(label.styleSheet().contains("rgba(0,255,0"));
+    }
+
+    // macOS hands a folder (Finder's Open With, Default Folder X) or a file
+    // to the running app: a new tab on it; a file gets the cursor.
+    void openFromSystem()
+    {
+        QVERIFY(QDir().mkpath(L("handed")));
+        writeFile(L("handed/note.txt"), "n");
+        writeFile(L("handed/note.1.txt"), "n");
+        m_left->navigate(L());
+        QTRY_COMPARE(leftModel()->path(), L());
+        m_left->view()->setFocus();
+        const int tabs = int(m_left->tabPaths().size());
+        auto cleanup = qScopeGuard([&] {
+            while (m_left->tabPaths().size() > tabs)
+                m_left->closeCurrentTab();
+            m_left->navigate(L());
+            QDir(L("handed")).removeRecursively();
+        });
+        QFileOpenEvent folder(L("handed") + "/");
+        QCoreApplication::sendEvent(qApp, &folder);
+        QTRY_COMPARE(m_left->tabPaths().size(), tabs + 1);
+        QTRY_COMPARE(leftModel()->path(), L("handed"));
+
+        QFileOpenEvent same(L("handed/note.1.txt"));
+        QCoreApplication::sendEvent(qApp, &same);
+        QTRY_COMPARE(m_left->currentPath(), L("handed/note.1.txt"));
+        QCOMPARE(m_left->tabPaths().size(), tabs + 1);
+
+        m_left->navigate(L());
+        QTRY_COMPARE(leftModel()->path(), L());
+        QFileOpenEvent file(L("handed/note.txt"));
+        QCoreApplication::sendEvent(qApp, &file);
+        QTRY_COMPARE(leftModel()->path(), L("handed"));
+        QTRY_COMPARE(m_left->currentPath(), L("handed/note.txt"));
     }
 
     // A plugin: switched on in Settings, it becomes a command; its answer marks a file.
