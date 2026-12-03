@@ -48,7 +48,7 @@ QLabel* sectionLabel(const QString& text, QWidget* parent)
 {
     auto* l = new QLabel(text.toUpper(), parent);
     QFont f = l->font();
-    f.setPointSizeF(f.pointSizeF() * 0.85);
+    f = sized(f, TextSize::Small);
     f.setBold(true);
     f.setLetterSpacing(QFont::PercentageSpacing, 108);
     l->setFont(f);
@@ -124,7 +124,7 @@ PermissionsDialog::PermissionsDialog(QStringList paths, QList<PermInfo> infos, b
     auto* names = new QVBoxLayout;
     auto* title = new QLabel(n == 1 ? baseName(m_paths.first()) : plural(tr("%n item(s)", nullptr, n), n), this);
     QFont tf = title->font();
-    tf.setPointSizeF(tf.pointSizeF() * 1.15);
+    tf = sized(tf, TextSize::Larger);
     tf.setBold(true);
     title->setFont(tf);
     names->addWidget(title);

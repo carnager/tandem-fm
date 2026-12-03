@@ -74,7 +74,7 @@ protected:
         }
         const QFontMetrics fm(font());
         QFont kf = font();
-        kf.setPointSizeF(kf.pointSizeF() * 0.82);
+        kf = sized(kf, TextSize::Badge);
         kf.setWeight(QFont::DemiBold);
         const QFontMetrics kfm(kf);
         int x = 12;
@@ -110,7 +110,7 @@ private:
     int capsWidth() const
     {
         QFont kf = font();
-        kf.setPointSizeF(kf.pointSizeF() * 0.82);
+        kf = sized(kf, TextSize::Badge);
         const QFontMetrics kfm(kf);
         int w = 0;
         for (const QString& k : m_keys)

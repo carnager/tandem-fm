@@ -43,6 +43,15 @@ QFont monoFont();
 // Interface size (Settings › Appearance), 1.0 = 100 %: fonts and icons.
 double interfaceScale();
 
+// The few text sizes besides the normal one, relative to a font.
+enum class TextSize {
+    Badge,    // tags and key caps: "SSH", [Ctrl]
+    Small,    // hints, subtitles, footers
+    Larger,   // what a popup or dialog is about: its field, the paths
+    Heading,  // a page's title
+};
+QFont sized(QFont font, TextSize size);
+
 // Themes are JSON files: built in (:/themes) and the user's own in
 // themesFolder(). A file names the colours it changes; the rest come from
 // Tandem's own dark or light theme. A user theme with a built-in's id

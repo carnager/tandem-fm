@@ -131,7 +131,7 @@ void PopupDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QM
     if (const QString header = model->header(idx.row()); !header.isEmpty()) {
         const int h = opt.fontMetrics.height() + 14;
         QFont f = opt.font;
-        f.setPointSizeF(f.pointSizeF() * 0.85);
+        f = sized(f, TextSize::Small);
         f.setBold(true);
         f.setLetterSpacing(QFont::PercentageSpacing, 108);
         p->setFont(f);
@@ -164,7 +164,7 @@ void PopupDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QM
     // follows the text, so the same kind always looks the same.
     if (!it->badge.isEmpty()) {
         QFont bf = opt.font;
-        bf.setPointSizeF(bf.pointSizeF() * 0.78);
+        bf = sized(bf, TextSize::Badge);
         bf.setBold(true);
         bf.setLetterSpacing(QFont::PercentageSpacing, 106);
         const QFontMetrics bfm(bf);
@@ -185,7 +185,7 @@ void PopupDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QM
     // Hint (shortcut) as a small key cap on the right.
     if (!it->hint.isEmpty() && (!it->hintWhenCurrent || (opt.state & QStyle::State_Selected))) {
         QFont hf = opt.font;
-        hf.setPointSizeF(hf.pointSizeF() * 0.9);
+        hf = sized(hf, TextSize::Small);
         const QFontMetrics hfm(hf);
         const int w = hfm.horizontalAdvance(it->hint) + 14;
         const QRect cap(r.right() - w, r.top() + (r.height() - hfm.height() - 6) / 2, w, hfm.height() + 6);
@@ -204,7 +204,7 @@ void PopupDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QM
     } else {
         // Title, then the subtitle (category or path) dimmed beside it.
         QFont sub = opt.font;
-        sub.setPointSizeF(sub.pointSizeF() * 0.92);
+        sub = sized(sub, TextSize::Small);
         // Matched letters are drawn bold: room for them all being bold.
         QFont bold = opt.font;
         bold.setBold(true);
@@ -250,7 +250,7 @@ FuzzyPopup::FuzzyPopup(QWidget* window) : QFrame(window)
     // macOS counts 72 points to the inch, where 11pt is smaller than its 13pt.
     QFont editFont = font();
     if (editFont.pointSizeF() > 0)
-        editFont.setPointSizeF(editFont.pointSizeF() * 1.1);
+        editFont = sized(editFont, TextSize::Larger);
     else
         editFont.setPixelSize(qRound(editFont.pixelSize() * 1.1));
     m_edit->setFont(editFont);

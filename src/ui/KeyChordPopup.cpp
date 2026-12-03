@@ -51,7 +51,7 @@ KeyChordPopup::KeyChordPopup(QWidget* window) : QFrame(window)
     m_field->setTextFormat(Qt::RichText);
     QFont ff = m_field->font();  // a little larger, like the palette's input
     if (ff.pointSizeF() > 0)
-        ff.setPointSizeF(ff.pointSizeF() * 1.1);
+        ff = sized(ff, TextSize::Larger);
     m_field->setFont(ff);
     layout->addWidget(m_field);
     m_model = new PopupModel(this);

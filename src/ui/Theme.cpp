@@ -71,6 +71,13 @@ double interfaceScale()
     return g_uiScale;
 }
 
+QFont sized(QFont font, TextSize size)
+{
+    static constexpr double factor[] = {0.78, 0.88, 1.1, 1.3};
+    font.setPointSizeF(font.pointSizeF() * factor[int(size)]);
+    return font;
+}
+
 QFont monoFont()
 {
     if (g_monoSet)

@@ -103,7 +103,7 @@ void FileDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QMo
             p->setBrush(bg);
             p->drawRoundedRect(badge, 3, 3);
             QFont bf = FileView::zoomed(t.listFont);
-            bf.setPointSizeF(bf.pointSizeF() * 0.78);
+            bf = sized(bf, TextSize::Badge);
             bf.setWeight(QFont::Bold);
             p->setFont(bf);
             p->setPen(c);
@@ -464,7 +464,7 @@ FileView::FileView(QWidget* parent) : QTreeView(parent)
         "QHeaderView::section:last { padding-right: 16px; }"
         "QHeaderView::section:hover { color: @text; }"));
     QFont small = h->font();
-    small.setPointSizeF(small.pointSizeF() * 0.9);
+    small = sized(small, TextSize::Small);
     h->setFont(small);
 }
 

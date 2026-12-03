@@ -171,7 +171,7 @@ ServersDialog::ServersDialog(QWidget* parent, const QString& uri) : QDialog(pare
     right->setSpacing(10);
     m_heading = new QLabel(this);
     QFont hf = m_heading->font();
-    hf.setPointSizeF(hf.pointSizeF() * 1.3);
+    hf = sized(hf, TextSize::Heading);
     hf.setWeight(QFont::DemiBold);
     m_heading->setFont(hf);
     m_address = new QLabel(this);

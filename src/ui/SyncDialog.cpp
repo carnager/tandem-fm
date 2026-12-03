@@ -340,7 +340,7 @@ SyncDialog::SyncDialog(const QString& left, const QString& right, Runner runner,
     m_paths->setObjectName(QStringLiteral("paths"));
     QFont pathsFont = font();
     if (pathsFont.pointSizeF() > 0)
-        pathsFont.setPointSizeF(pathsFont.pointSizeF() * 1.1);
+        pathsFont = sized(pathsFont, TextSize::Larger);
     else
         pathsFont.setPixelSize(qRound(pathsFont.pixelSize() * 1.1));  // relative: 11pt is small on macOS
     m_paths->setFont(pathsFont);

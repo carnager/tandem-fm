@@ -3486,6 +3486,21 @@ private slots:
         QVERIFY(m.left() > 0);
     }
 
+    // A few text sizes, in order, for everything smaller or bigger than normal.
+    void textSizes()
+    {
+        QFont f;
+        f.setPointSizeF(10);
+        double last = 0;
+        for (TextSize size : {TextSize::Badge, TextSize::Small}) {
+            const double pt = sized(f, size).pointSizeF();
+            QVERIFY(pt > last && pt < 10);
+            last = pt;
+        }
+        QVERIFY(sized(f, TextSize::Larger).pointSizeF() > 10);
+        QVERIFY(sized(f, TextSize::Heading).pointSizeF() > sized(f, TextSize::Larger).pointSizeF());
+    }
+
     // Dialogs open at the size they had when last closed.
     void dialogRemembersSize()
     {

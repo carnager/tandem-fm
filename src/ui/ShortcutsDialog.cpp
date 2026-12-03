@@ -167,7 +167,7 @@ public:
         }
         addKeys(keys.mid(last));
         QFont f = font();
-        f.setPointSizeF(f.pointSizeF() * 0.88);
+        f = sized(f, TextSize::Small);
         setFont(f);
         setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     }
@@ -301,7 +301,7 @@ void ShortcutsDialog::rebuild()
         const int c = int(std::min_element(heights.begin(), heights.end()) - heights.begin());
         auto* head = new QLabel(name.toUpper(), m_page);
         QFont hf = head->font();
-        hf.setPointSizeF(hf.pointSizeF() * 0.82);
+        hf = sized(hf, TextSize::Badge);
         hf.setBold(true);
         hf.setLetterSpacing(QFont::PercentageSpacing, 108);
         head->setFont(hf);
