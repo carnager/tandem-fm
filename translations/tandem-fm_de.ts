@@ -4917,6 +4917,42 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
         <translation>Dateien herausgreifen</translation>
     </message>
     <message>
+        <source>Open</source>
+        <translation>Öffnen</translation>
+    </message>
+    <message>
+        <source>Choose a folder</source>
+        <translation>Ordner wählen</translation>
+    </message>
+    <message>
+        <source>Choose</source>
+        <translation>Wählen</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Speichern</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <source>Type a name to save as</source>
+        <translation>Gib einen Namen zum Speichern ein</translation>
+    </message>
+    <message>
+        <source>Open a folder to save in</source>
+        <translation>Öffne einen Ordner, um darin zu speichern</translation>
+    </message>
+    <message>
+        <source>There is no folder “%1”</source>
+        <translation>Es gibt keinen Ordner „%1“</translation>
+    </message>
+    <message>
+        <source>“%1” already exists. Enter again replaces it.</source>
+        <translation>„%1“ gibt es schon. Noch einmal Enter ersetzt die Datei.</translation>
+    </message>
+    <message>
         <source>Nothing to preview</source>
         <translation>Nichts zum Anzeigen</translation>
     </message>
@@ -4991,6 +5027,26 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
     <message>
         <source>Drag out   ·   → open folder   ·   Space mark   ·   %1 copy</source>
         <translation>Ziehen   ·   → öffnen   ·   Leertaste markieren   ·   %1 kopieren</translation>
+    </message>
+    <message>
+        <source>Enter choose   ·   → open folder</source>
+        <translation>Enter wählen   ·   → öffnen</translation>
+    </message>
+    <message>
+        <source>Enter choose   ·   → open folder   ·   Ctrl+Enter this folder</source>
+        <translation>Enter wählen   ·   → öffnen   ·   Strg+Enter dieser Ordner</translation>
+    </message>
+    <message>
+        <source>Tab name or search   ·   → open folder</source>
+        <translation>Tab Name oder Suche   ·   → öffnen</translation>
+    </message>
+    <message>
+        <source>Space mark</source>
+        <translation>Leertaste markieren</translation>
+    </message>
+    <message>
+        <source>Ctrl+T file type</source>
+        <translation>Strg+T Dateityp</translation>
     </message>
     <message>
         <source>%1 bookmarks</source>
