@@ -20,6 +20,7 @@
 
 #include <QApplication>
 #include <QClipboard>
+#include <QDir>
 #include <QIcon>
 #include <QLibraryInfo>
 #include <QLocale>
@@ -32,7 +33,8 @@
 namespace {
 
 // tandem-fm --pick: a small window to drag files from, instead of the panels.
-int runPick(QApplication& app)
+// A folder given starts it there.
+int runPick(QApplication& app, const QStringList& paths)
 {
     // Its own name, so window rules for Tandem don't apply to it.
     QGuiApplication::setDesktopFileName(QStringLiteral("tandem-fm-pick"));
@@ -40,6 +42,8 @@ int runPick(QApplication& app)
     tandem::FolderHistory::instance().loadAsync();
     tandem::Keymap::instance().load();
     tandem::PickWindow w;
+    if (!paths.isEmpty())
+        w.openFolder(QDir::cleanPath(QDir::current().absoluteFilePath(tandem::expandUserPath(paths.first()))));
     QObject::connect(&w, &tandem::PickWindow::closed, &app, &QCoreApplication::quit);
     // Apps may read what was dropped a little later.
     QObject::connect(&w, &tandem::PickWindow::dropped, &app, [&app] {
@@ -119,7 +123,7 @@ int main(int argc, char** argv)
     QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("tandem-fm"), QIcon(QStringLiteral(":/icons/tandem-fm.svg"))));
 #endif
     if (pick)
-        return runPick(app);
+        return runPick(app, paths);
     tandem::DirWatcher::instance();  // must be created on the UI thread
     tandem::registerBuiltinBackends();
     tandem::setActivationTokenProvider(tandem::requestActivationToken);  // started apps get the focus (Wayland)

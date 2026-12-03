@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/Sorting.h"
 #include "ui/FuzzyPopup.h"
 
 #include <QKeySequence>
@@ -10,17 +11,20 @@
 class QLabel;
 class QLineEdit;
 class QMimeData;
+class QTimer;
 
 namespace tandem {
 
 class PickList;
+class ViewerWindow;
 
 // `tandem-fm --pick`: a small window over whatever you are in, to drag files
 // from into it. Starts with the shelves, bookmarks and visited folders; inside
 // a folder the newest come first. Steps aside while dragging, as it usually
 // covers the window the files are for, and is done once they were dropped.
 // A path typed instead of a name (/… or ~…) lists that folder as you type.
-// Its size is fixed: tiling compositors let such windows float.
+// Tandem's keys for the bookmarks, the folder jump, sorting, hidden files
+// and the preview work here too. Its size is fixed: tiling compositors let such windows float.
 class PickWindow : public QWidget {
     Q_OBJECT
 public:
@@ -33,6 +37,9 @@ public:
     QStringList dragPaths() const;  // the marked ones, else the current row's
     QLineEdit* edit() const { return m_edit; }
     QListView* list() const;
+    SortSpec sort() const { return m_sort; }
+    ViewerWindow* preview() const { return m_preview; }  // null: none shown
+    void setPreview(bool on);
 
     // Every drag goes through here (tests replace it). True once dropped.
     std::function<bool(QMimeData*, const QPixmap&)> runDrag;
@@ -60,19 +67,33 @@ private:
     void enterRow(int row);
     void goUp();
     void openBookmarks();
+    void jumpToFolder();
+    void sortBy(SortColumn column);
+    void toggleHidden();
+    void reload();
+    void showSort();
+    void updatePreview();
     void copy();
     void drag();
     void showMarks();
     bool dragOut(QMimeData* mime, const QPixmap& pixmap);
 
     QLineEdit* m_edit;
+    QWidget* m_pathRow;
     QLabel* m_path;
+    QLabel* m_sortLabel;
     QLabel* m_message;
     QLabel* m_footer;
     PickList* m_list;
     PopupModel* m_model;
-    FuzzyPopup* m_bookmarks;
-    QList<QKeySequence> m_bookmarkKeys;  // Tandem's own for the bookmarks list
+    FuzzyPopup* m_popup;  // bookmarks or the folder jump
+    // Tandem's own keys for these commands.
+    QList<QKeySequence> m_bookmarkKeys, m_jumpKeys, m_hiddenKeys, m_previewKeys, m_detailsKeys;
+    QList<std::pair<QKeySequence, SortColumn>> m_sortKeys;
+    SortSpec m_sort;
+    bool m_hidden = false;
+    ViewerWindow* m_preview = nullptr;
+    QTimer* m_previewTimer;
     QList<PopupItem> m_items;
     QSet<QString> m_files;  // rows that can't be entered
     QString m_folder;

@@ -4682,6 +4682,70 @@ private slots:
         QVERIFY(p.isVisible());
         FolderHistory::instance().setPinned(L("pick-src/sub"), false);
 
+        // Tandem's sort keys: by name, again the other way round; remembered.
+        // Not in the places, which say so.
+        PickWindow s;
+        s.show();
+        QTest::keyClick(s.edit(), Qt::Key_F3, Qt::ControlModifier);
+        QCOMPARE(s.sort(), (SortSpec{SortColumn::Time, true, false}));
+        const auto labels = s.findChildren<QLabel*>();
+        QVERIFY(std::any_of(labels.begin(), labels.end(), [](QLabel* l) {
+            return l->isVisible() && l->text() == QStringLiteral("Open a folder to sort it");
+        }));
+        const auto sTitle = [&](int r) {  // empty while it lists again
+            const PopupItem* it = static_cast<PopupModel*>(s.list()->model())->item(r);
+            return it ? it->title : QString();
+        };
+        s.openFolder(L("pick-src"));
+        QTRY_COMPARE(s.list()->model()->rowCount(), 4);
+        QTest::keyClick(s.edit(), Qt::Key_F3, Qt::ControlModifier);
+        QTRY_COMPARE(sTitle(1), QStringLiteral("my notes.txt"));
+        QCOMPARE(sTitle(0), QStringLiteral("sub"));
+        QTest::keyClick(s.edit(), Qt::Key_F3, Qt::ControlModifier);
+        QTRY_COMPARE(sTitle(1), QStringLiteral("old.txt"));
+        QCOMPARE(PickWindow().sort(), (SortSpec{SortColumn::Name, true, true}));
+        // Ctrl+H shows hidden files; Ctrl+F5 back to the newest first.
+        setTime(L("pick-src/.hidden"), QDateTime::currentSecsSinceEpoch() + 1000);
+        QTest::keyClick(s.edit(), Qt::Key_H, Qt::ControlModifier);
+        QTRY_COMPARE(s.list()->model()->rowCount(), 5);
+        QTest::keyClick(s.edit(), Qt::Key_F5, Qt::ControlModifier);
+        QTRY_COMPARE(sTitle(0), QStringLiteral(".hidden"));
+        QCOMPARE(s.sort(), (SortSpec{SortColumn::Time, true, false}));
+
+        // Ctrl+J: every visited folder, searched with what was typed.
+        FolderHistory::instance().visit(L("pick-src/sub"));
+        s.showPlaces();
+        QTest::keyClicks(s.edit(), "pick-src/su");
+        QTest::keyClick(s.edit(), Qt::Key_J, Qt::ControlModifier);
+        auto* jump = s.findChild<FuzzyPopup*>();
+        QVERIFY(jump && jump->isVisible());
+        QCOMPARE(jump->query(), QStringLiteral("pick-src/su"));
+        QCOMPARE(jump->currentItem()->key, L("pick-src/sub"));
+        QTest::keyClick(jump->findChild<QLineEdit*>(), Qt::Key_Return);
+        QTRY_COMPARE(s.folder(), L("pick-src/sub"));
+
+        // Ctrl+Q: a preview beside the list that follows the cursor; remembered.
+        PickWindow v;
+        v.show();
+        v.openFolder(L("pick-src"));
+        QTRY_VERIFY(v.list()->currentIndex().isValid());
+        const int narrow = v.width();
+        QTest::keyClick(v.edit(), Qt::Key_Q, Qt::ControlModifier);
+        QVERIFY(v.preview());
+        QVERIFY(v.width() > narrow);
+        QTRY_COMPARE(v.preview()->currentPath(), v.dragPaths().first());
+        QTest::keyClick(v.edit(), Qt::Key_Down);
+        QTRY_COMPARE(v.preview()->currentPath(), v.dragPaths().first());
+        QVERIFY(PickWindow().preview());
+        QTest::keyClick(v.edit(), Qt::Key_Q, Qt::ControlModifier);
+        QVERIFY(!v.preview());
+        QCOMPARE(v.width(), narrow);
+
+        // Started on a file (tandem-fm --pick some/file): its folder, on it.
+        v.openFolder(L("pick-src/old.txt"));
+        QTRY_COMPARE(v.folder(), L("pick-src"));
+        QTRY_COMPARE(v.dragPaths(), QStringList{L("pick-src/old.txt")});
+
         // Copying hands the files to the clipboard; Esc just closes.
         PickWindow c;
         c.show();

@@ -90,7 +90,12 @@ tandem-fm ~/Projects ~/Downloads
 `tandem-fm --pick` opens a small window over a maximized app, to drag files
 into that app without arranging windows. It lists your shelves, bookmarks and
 visited folders; type to search, or type a path (`~/Mus`). → and ← walk
-folders, Space marks, Ctrl+D and a bookmark's key jump there. It steps aside
+folders, Space marks, Ctrl+D and a bookmark's key jump there, Ctrl+J searches
+every folder you visited. Folders list the newest first; Tandem's sort keys
+(Ctrl+F3 to Ctrl+F6, again to reverse) change that, and Ctrl+H shows hidden
+files. Ctrl+Q shows a preview beside the list (Shift+PgUp/PgDn scrolls it,
+Ctrl+I shows details). `tandem-fm --pick ~/Downloads` starts in a folder, and
+with a file, on that file. It steps aside
 while you drag and closes after the drop. Give it a shortcut in your desktop's
 settings; in niri, for example:
 
