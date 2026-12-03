@@ -544,13 +544,12 @@ void MainWindow::createMenus()
     view->addSeparator();
     addCommand(view, QT_TR_NOOP("Preview"), {K(Qt::CTRL | Qt::Key_Q)}, [this] { toggleQuickView(); });
     addCommand(view, QT_TR_NOOP("Preview: details instead of content"), {K(Qt::CTRL | Qt::Key_I)}, [this] {
-        const bool on = !QSettings().value(QStringLiteral("preview/info"), false).toBool();
+        const bool on = !ViewerWindow::showsInfo();
         if (!m_quickView)
             toggleQuickView();
         for (ViewerWindow* v : {m_quickView, m_quickView2})
             if (v)
                 v->setShowInfo(on);
-        QSettings().setValue(QStringLiteral("preview/info"), on);
     });
     addCommand(view, tr("Preview: scroll down"), {}, [this] { scrollPreview(1); }, QStringLiteral("preview-down"));
     addCommand(view, tr("Preview: scroll up"), {}, [this] { scrollPreview(-1); }, QStringLiteral("preview-up"));

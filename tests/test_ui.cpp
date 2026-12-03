@@ -1302,6 +1302,13 @@ private slots:
         details->click();
         QTRY_COMPARE(v->mode(), ViewerWindow::Mode::Info);
         details->click();  // checked again: stays on details
+        QVERIFY(ViewerWindow::showsInfo());  // remembered for every preview, as Ctrl+I does
+        m_left->view()->setFocus();
+        QTest::keyClick(m_left->view(), Qt::Key_I, Qt::ControlModifier);
+        QTRY_VERIFY(v->mode() != ViewerWindow::Mode::Info);
+        QVERIFY(!ViewerWindow::showsInfo());
+        details->click();
+        QTRY_COMPARE(v->mode(), ViewerWindow::Mode::Info);
         for (auto* b : v->findChildren<QToolButton*>())
             if (b->text() == "Preview")
                 b->click();

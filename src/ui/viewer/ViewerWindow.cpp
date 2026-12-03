@@ -255,21 +255,8 @@ ViewerWindow::ViewerWindow(const QStringList& files, int index, QWidget* parent,
     m_wrapButton->setFocusPolicy(Qt::NoFocus);
     connect(m_textButton, &QToolButton::clicked, this, [this] { setMode(Mode::Text); });
     connect(m_hexButton, &QToolButton::clicked, this, [this] { setMode(Mode::Hex); });
-    connect(m_imageButton, &QToolButton::clicked, this, [this] {
-        setMode(Mode::Image);
-        if (m_embedded)
-            QSettings().setValue(QStringLiteral("preview/info"), false);
-    });
-    connect(m_infoButton, &QToolButton::clicked, this, [this] {
-        setMode(Mode::Info);
-        if (m_embedded)
-            QSettings().setValue(QStringLiteral("preview/info"), true);
-    });
-    for (QToolButton* b : {m_textButton, m_hexButton})
-        connect(b, &QToolButton::clicked, this, [this] {
-            if (m_embedded)
-                QSettings().setValue(QStringLiteral("preview/info"), false);
-        });
+    connect(m_imageButton, &QToolButton::clicked, this, [this] { setMode(Mode::Image); });
+    connect(m_infoButton, &QToolButton::clicked, this, [this] { setMode(Mode::Info); });
     connect(m_wrapButton, &QCheckBox::toggled, this, [this](bool on) {
         m_text->setLineWrapMode(on ? QPlainTextEdit::WidgetWidth : QPlainTextEdit::NoWrap);
         m_big->setWrap(on);
@@ -815,7 +802,7 @@ void ViewerWindow::openIndex(int index)
                 connect(w->m_cache, &BlockCache::failed, w,
                         [w](const QString& err) { w->showMessage(tr("Read error: %1").arg(err)); });
             }
-            const bool info = w->m_embedded && QSettings().value(QStringLiteral("preview/info"), false).toBool();
+            const bool info = w->m_embedded && showsInfo();
             w->setMode(info ? Mode::Info : w->defaultMode());
             if (w->m_embedded)
                 w->loadFacts();
@@ -826,6 +813,11 @@ void ViewerWindow::openIndex(int index)
 ViewerWindow::Mode ViewerWindow::defaultMode() const
 {
     return hasRichView(m_kind) ? Mode::Image : (m_binary ? Mode::Hex : Mode::Text);
+}
+
+bool ViewerWindow::showsInfo()
+{
+    return QSettings().value(QStringLiteral("preview/info"), false).toBool();
 }
 
 void ViewerWindow::setShowInfo(bool on)

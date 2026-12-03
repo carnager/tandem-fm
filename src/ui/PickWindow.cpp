@@ -976,7 +976,7 @@ bool PickWindow::commonKey(QKeyEvent* ke)
         return true;
     }
     if (m_detailsKeys.contains(pressed)) {  // as in Tandem: opens the preview too
-        const bool on = !QSettings().value(QStringLiteral("preview/info"), false).toBool();
+        const bool on = !ViewerWindow::showsInfo();
         setPreview(true);
         m_preview->setShowInfo(on);
         return true;
