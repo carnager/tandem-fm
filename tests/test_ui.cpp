@@ -7,6 +7,7 @@
 #include "ui/DirTab.h"
 #include "ui/KeyButton.h"
 #include "core/Permissions.h"
+#include "ui/JobsPanel.h"
 #include "ui/PickWindow.h"
 #include "ui/ShelfPanel.h"
 #include "core/ServerFiles.h"
@@ -2097,6 +2098,29 @@ private slots:
         QTRY_VERIFY(popup->findChild<QLineEdit*>()->placeholderText().startsWith(QObject::tr("Jump to a folder")));
         QTest::keyClick(QApplication::focusWidget(), Qt::Key_Escape);
         QTRY_VERIFY(!popup->isVisible());
+    }
+
+    // What modal keys can do (a, w, J, K) is a command too: in the palette and
+    // the menus, with a key of its own if wanted; w still opens the jobs.
+    void modalActionsAreCommands()
+    {
+        QHash<QString, QAction*> commands;
+        for (QAction* a : m_window->actions())
+            commands.insert(a->property("commandId").toString(), a);
+        for (const char* id : {"create", "jobs", "preview-up", "preview-down"})
+            QVERIFY2(commands.contains(id), id);
+        auto* jobs = m_window->findChild<JobsPanel*>();
+        QVERIFY(jobs);
+        const bool was = jobs->isExpanded();
+        commands["jobs"]->trigger();
+        QCOMPARE(jobs->isExpanded(), !was);
+        m_left->navigate(L());
+        QTRY_COMPARE(leftModel()->path(), L());
+        m_left->setVimKeys(true);
+        m_left->view()->setFocus();
+        QTest::keyClick(m_left->view(), Qt::Key_W);
+        QCOMPARE(jobs->isExpanded(), was);
+        m_left->setVimKeys(false);
     }
 
     // Hints name the keys as they are: with modal keys on, the letters.

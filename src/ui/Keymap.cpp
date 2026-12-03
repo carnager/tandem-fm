@@ -97,9 +97,6 @@ const QStringList& Keymap::builtinActions()
         QStringLiteral("visual-unmark"), QStringLiteral("find"),           QStringLiteral("find-next"),
         QStringLiteral("find-previous"), QStringLiteral("palette"),        QStringLiteral("command-line"),
         QStringLiteral("bookmark-jump"), QStringLiteral("bookmark-set"),   QStringLiteral("bookmark-prefix"),
-        // Handled by the window, without a menu entry of their own:
-        QStringLiteral("create"),        QStringLiteral("jobs"),           QStringLiteral("preview-up"),
-        QStringLiteral("preview-down"),
     };
     return a;
 }

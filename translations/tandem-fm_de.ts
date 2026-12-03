@@ -971,22 +971,6 @@
         <source>Bookmark prefix (then the bookmark&apos;s key)</source>
         <translation>Lesezeichen-Präfix (danach die Taste des Lesezeichens)</translation>
     </message>
-    <message>
-        <source>Create a file or folder</source>
-        <translation>Datei oder Ordner anlegen</translation>
-    </message>
-    <message>
-        <source>Background jobs</source>
-        <translation>Hintergrundaufgaben</translation>
-    </message>
-    <message>
-        <source>Scroll the preview up</source>
-        <translation>Vorschau nach oben scrollen</translation>
-    </message>
-    <message>
-        <source>Scroll the preview down</source>
-        <translation>Vorschau nach unten scrollen</translation>
-    </message>
 </context>
 <context>
     <name>Shortcuts</name>
@@ -2785,6 +2769,10 @@ Enter: im Hintergrund   ·   Strg+Enter: im Terminal   ·   ↑↓: Verlauf</tra
         <translation>In offenen Tab, Lesezeichen oder Ordner verschieben…</translation>
     </message>
     <message>
+        <source>New file or folder…</source>
+        <translation>Neue Datei oder neuer Ordner…</translation>
+    </message>
+    <message>
         <source>Copy names as text</source>
         <translation>Namen als Text kopieren</translation>
     </message>
@@ -2859,6 +2847,18 @@ Enter: im Hintergrund   ·   Strg+Enter: im Terminal   ·   ↑↓: Verlauf</tra
     <message>
         <source>Preview: details instead of content</source>
         <translation>Vorschau: Details statt Inhalt</translation>
+    </message>
+    <message>
+        <source>Preview: scroll down</source>
+        <translation>Vorschau: nach unten scrollen</translation>
+    </message>
+    <message>
+        <source>Preview: scroll up</source>
+        <translation>Vorschau: nach oben scrollen</translation>
+    </message>
+    <message>
+        <source>Background jobs</source>
+        <translation>Hintergrundaufgaben</translation>
     </message>
     <message>
         <source>Toggle menu bar</source>
@@ -3088,6 +3088,10 @@ Enter: im Hintergrund   ·   Strg+Enter: im Terminal   ·   ↑↓: Verlauf</tra
     <message>
         <source>Delete from %1</source>
         <translation>Aus %1 löschen</translation>
+    </message>
+    <message>
+        <source>No preview open (%1)</source>
+        <translation>Keine Vorschau offen (%1)</translation>
     </message>
     <message>
         <source>1–%1: put it there   ·   Enter: shelf %2   ·   Esc: cancel</source>
@@ -3792,10 +3796,6 @@ F3 lädt es herunter und öffnet es</translation>
     <message>
         <source>Name (end with / for a folder):</source>
         <translation>Name (mit / am Ende für einen Ordner):</translation>
-    </message>
-    <message>
-        <source>No preview open (Ctrl+Q)</source>
-        <translation>Keine Vorschau offen (Strg+Q)</translation>
     </message>
     <message>
         <source>New file</source>

@@ -181,6 +181,7 @@ private:
     // The list's own key (current) does nothing.
     bool switchPopup(QKeyEvent* e, const char* current = nullptr);
     void toggleQuickView();
+    void scrollPreview(int direction);  // half a page down (1) or up (-1)
     void updateQuickView();
     void setIconTheme(const QString& id);
     void repaintFileViews();  // after a change in how files are drawn

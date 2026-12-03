@@ -373,6 +373,8 @@ void MainWindow::createMenus()
     m_actions[QStringLiteral("mkfile")] =
         addCommand(files, QT_TR_NOOP("New file…"), {K(Qt::SHIFT | Qt::Key_F4)}, [this] { makeFile(); });
     m_actions[QStringLiteral("mkdir")] = addCommand(files, QT_TR_NOOP("New folder…"), {K(Qt::Key_F7)}, [this] { makeFolder(); });
+    // One field for both: a name ending in / makes a folder (modal: a).
+    addCommand(files, tr("New file or folder…"), {}, [this] { createNew(); }, QStringLiteral("create"));
     m_actions[QStringLiteral("link")] =
         addCommand(files, QT_TR_NOOP("Create link…"), {K(Qt::CTRL | Qt::SHIFT | Qt::Key_F5)}, [this] { createLink(); });
     files->addSeparator();
@@ -538,6 +540,10 @@ void MainWindow::createMenus()
                 v->setShowInfo(on);
         QSettings().setValue(QStringLiteral("preview/info"), on);
     });
+    addCommand(view, tr("Preview: scroll down"), {}, [this] { scrollPreview(1); }, QStringLiteral("preview-down"));
+    addCommand(view, tr("Preview: scroll up"), {}, [this] { scrollPreview(-1); }, QStringLiteral("preview-up"));
+    addCommand(view, tr("Background jobs"), {}, [this] { m_jobsPanel->setExpanded(!m_jobsPanel->isExpanded()); },
+               QStringLiteral("jobs"));
     view->addSeparator();
     addCommand(view, QT_TR_NOOP("Toggle menu bar"), {K(Qt::CTRL | Qt::SHIFT | Qt::Key_M)},
                [this] { showMenuBar(!menuBar()->isVisible()); });
@@ -3751,23 +3757,19 @@ void MainWindow::createNew()
 
 void MainWindow::runCommandId(const QString& id)
 {
-    if (id == QLatin1String("create")) {
-        createNew();
-    } else if (id == QLatin1String("jobs")) {
-        m_jobsPanel->setExpanded(!m_jobsPanel->isExpanded());
-    } else if (id == QLatin1String("preview-up") || id == QLatin1String("preview-down")) {
-        ViewerWindow* v = active() == m_right && m_quickView2 ? m_quickView2 : m_quickView;
-        if (v)
-            v->scrollPage(id == QLatin1String("preview-down") ? 1 : -1);
-        else
-            active()->showMessage(tr("No preview open (Ctrl+Q)"));
-    } else {
-        for (QAction* a : actions())
-            if (a->property("commandId").toString() == id) {
-                a->trigger();
-                return;
-            }
-    }
+    for (QAction* a : actions())
+        if (a->property("commandId").toString() == id) {
+            a->trigger();
+            return;
+        }
+}
+
+void MainWindow::scrollPreview(int direction)
+{
+    if (ViewerWindow* v = active() == m_right && m_quickView2 ? m_quickView2 : m_quickView)
+        v->scrollPage(direction);
+    else
+        active()->showMessage(tr("No preview open (%1)").arg(keyHint(QStringLiteral("preview"), false)));
 }
 
 void MainWindow::makeFile(const QString& given)
