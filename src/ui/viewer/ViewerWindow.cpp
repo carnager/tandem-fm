@@ -1363,9 +1363,10 @@ void ViewerWindow::updateStatus()
     QString keys;
     if (!m_embedded)
         // Linked to a panel, its ↑ / ↓ move through the files too.
-        keys = (mediaActive() ? tr("        Space: play / pause   ← / →: 5 seconds   M: sound   %1: next / previous file   T: same type only")
-                              : tr("        %1: next / previous file   T: same type only   1 / 3 / 4: text / hex / image   F7: find"))
-                   .arg(m_step ? tr("↑ / ↓, N / P") : tr("N / P"));
+        keys = QStringLiteral("        ")
+               + (mediaActive() ? tr("Space: play / pause   ← / →: 5 seconds   M: sound   %1: next / previous file   T: same type only")
+                                : tr("%1: next / previous file   T: same type only   1 / 3 / 4: text / hex / image   F7: find"))
+                     .arg(m_step ? tr("↑ / ↓, N / P") : tr("N / P"));
     m_status->setText(parts.join(QStringLiteral("   ·   ")) + keys);
 }
 

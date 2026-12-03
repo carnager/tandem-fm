@@ -99,8 +99,8 @@ void CommandBar::open(const QString& hint)
     m_history = QSettings().value(QStringLiteral("commands/history")).toStringList();
     m_historyPos = -1;
     m_hint->setText(hint + QStringLiteral("\n") +
-                    tr("%s marked files · %f file · %n name · %d this folder · %D other panel   ·   "
-                       "Enter: run in background · Ctrl+Enter: in terminal · ↑↓ history"));
+                    tr("%s marked files · %f file · %n name · %d this folder · %D other panel\n"
+                       "Enter: run in background   ·   Ctrl+Enter: in terminal   ·   ↑↓: history"));
     m_edit->clear();
     place();
     show();

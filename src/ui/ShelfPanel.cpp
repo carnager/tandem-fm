@@ -192,8 +192,8 @@ ShelfPanel::ShelfPanel(QWidget* window) : QFrame(window)
     button(tr("Clear"), tr("Take everything off this shelf (the files stay)"), QStringLiteral("shelfClear"),
            [this] { Shelves::instance().clear(m_shelf); });
     layout->addLayout(buttons);
-    auto* hint = new QLabel(tr("Drag files in or out  ·  Enter copies here, Shift+Enter moves  ·  "
-                               "1–%1 another shelf  ·  Del takes off").arg(Shelves::kCount), this);
+    auto* hint = new QLabel(tr("Drag files in or out   ·   Enter: copy here   ·   Shift+Enter: move here   ·   "
+                               "1–%1: another shelf   ·   Del: take off").arg(Shelves::kCount), this);
     hint->setWordWrap(true);
     layout->addWidget(hint);
 

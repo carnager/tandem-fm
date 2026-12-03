@@ -1082,7 +1082,7 @@ void FileView::paintEvent(QPaintEvent* e)
     }
     QFont bold = font();
     bold.setWeight(QFont::DemiBold);
-    const QString hint = tr("Shift: move · Ctrl: copy");
+    const QString hint = tr("Shift: move   ·   Ctrl: copy");
     const QFontMetrics bfm(bold), fm(font());
     const int w = qMin(viewport()->width() - 24, qMax(bfm.horizontalAdvance(m_dropText), fm.horizontalAdvance(hint)) + 32);
     const int h = bfm.height() + fm.height() + 20;

@@ -167,7 +167,7 @@ void ChecksumDialog::computeAll()
     for (QPushButton* b : std::as_const(m_saveButtons))
         b->setEnabled(false);
     m_busy = true;
-    m_status->setText(tr("Computing …"));
+    m_status->setText(tr("Computing…"));
     QPointer<ChecksumDialog> self(this);
     const QStringList files = m_files;
     auto cancel = m_cancel;
@@ -241,7 +241,7 @@ void ChecksumDialog::verifyAll()
         return;
     }
     m_busy = true;
-    m_status->setText(tr("Checking …"));
+    m_status->setText(tr("Checking…"));
     QPointer<ChecksumDialog> self(this);
     auto cancel = m_cancel;
     ioPool()->start([self, checks, cancel] {

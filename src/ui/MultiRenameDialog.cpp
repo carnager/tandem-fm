@@ -162,7 +162,7 @@ QTableView* makeRenamePreview(RenamePreviewModel* model, QWidget* parent)
 
 RenameConfirmDialog::RenameConfirmDialog(const RenamePlan& plan, QWidget* parent) : QDialog(parent)
 {
-    setWindowTitle(tr("Rename from editor"));
+    setWindowTitle(plural(tr("Rename %n item(s)", nullptr, plan.changes), plan.changes));
     resize(820, 560);
     rememberSize(this, QStringLiteral("renamePreview"));
     auto* layout = new QVBoxLayout(this);
@@ -605,7 +605,7 @@ void MultiRenameDialog::recompute()
         text = plural(tr("%n name(s) can't be used", nullptr, m_plan.problems), m_plan.problems);
         color = t.error;
     } else if (m_readingDates) {
-        text = tr("Reading photo dates …");
+        text = tr("Reading photo dates…");
     } else if (m_plan.changes == 0) {
         text = tr("Nothing changes yet");
     } else {

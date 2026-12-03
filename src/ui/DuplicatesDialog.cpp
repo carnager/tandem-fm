@@ -145,7 +145,7 @@ void DuplicatesDialog::search()
     DuplicateOptions opt;
     opt.minSize = m_min->checkedButton()->property("minSize").toLongLong();
     opt.hidden = m_hidden->isChecked();
-    m_summary->setText(tr("Looking …"));
+    m_summary->setText(tr("Looking…"));
     QPointer<DuplicatesDialog> self(this);
     auto cancel = m_cancel;
     ioPool()->start([self, roots, opt, cancel] {
@@ -157,7 +157,7 @@ void DuplicatesDialog::search()
             tick.restart();
             postToUi([self, files, bytes] {
                 if (self && self->m_searching)
-                    self->m_summary->setText(tr("Looking … %1 files, %2 compared").arg(files).arg(formatSize(bytes)));
+                    self->m_summary->setText(tr("Looking… %1 files, %2 compared").arg(files).arg(formatSize(bytes)));
             });
         };
         auto groups = std::make_shared<QList<DuplicateGroup>>(findDuplicates(roots, opt, cancel.get(), progress));

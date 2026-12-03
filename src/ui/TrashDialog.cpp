@@ -101,7 +101,7 @@ TrashDialog::TrashDialog(QWidget* parent) : QDialog(parent)
     m_empty->setAutoDefault(false);
     bottom->addWidget(m_empty);
     bottom->addWidget(new QLabel(QStringLiteral("  "), this));
-    auto* keys = new QLabel(tr("Enter restores · Del deletes for good"), this);
+    auto* keys = new QLabel(tr("Enter: restore   ·   Del: delete permanently"), this);
     setThemeStyle(keys, QStringLiteral("color: @dimText;"));
     bottom->addWidget(keys, 1);
     m_delete = new QPushButton(tr("Delete permanently"), this);
@@ -137,7 +137,7 @@ TrashDialog::TrashDialog(QWidget* parent) : QDialog(parent)
 void TrashDialog::reload()
 {
     m_loading = true;
-    m_summary->setText(tr("Reading the trash …"));
+    m_summary->setText(tr("Reading the trash…"));
     updateButtons();
     QPointer<TrashDialog> self(this);
     ioPool()->start([self] {
@@ -239,7 +239,7 @@ void TrashDialog::deleteSelected(bool confirm)
         return;
     if (confirm &&
         QMessageBox::warning(this, tr("Delete permanently"),
-                             plural(tr("Delete %n item(s) for good? This cannot be undone.", nullptr, int(items.size())),
+                             plural(tr("Delete %n item(s) permanently? This cannot be undone.", nullptr, int(items.size())),
                                     int(items.size())),
                              QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Yes)
         return;

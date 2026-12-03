@@ -159,7 +159,7 @@
     </message>
     <message>
         <source>Enter: queue behind other operations on the same drive   ·   Shift+Enter: start right away</source>
-        <translation>Enter: hinter andere Vorgänge auf demselben Laufwerk einreihen   ·   Shift+Enter: sofort starten</translation>
+        <translation>Enter: hinter andere Vorgänge auf demselben Laufwerk einreihen   ·   Umschalt+Enter: sofort starten</translation>
     </message>
     <message>
         <source>ZIP</source>
@@ -996,7 +996,7 @@
     </message>
     <message>
         <source>Switch panel</source>
-        <translation>Seite wechseln</translation>
+        <translation>Panel wechseln</translation>
     </message>
     <message>
         <source>Open</source>
@@ -1040,7 +1040,7 @@
     </message>
     <message>
         <source>Places, drives and servers (left / right panel)</source>
-        <translation>Orte, Laufwerke und Server (linke / rechte Seite)</translation>
+        <translation>Orte, Laufwerke und Server (linkes / rechtes Panel)</translation>
     </message>
     <message>
         <source>Jump to any folder you visited (fuzzy)</source>
@@ -1096,7 +1096,7 @@
     </message>
     <message>
         <source>Copy or move a shelf here: 1–4 copies, Shift+1–4 moves, Space looks inside</source>
-        <translation>Ein Regal hierher kopieren oder verschieben: 1–4 kopiert, Shift+1–4 verschiebt, Leertaste schaut hinein</translation>
+        <translation>Ein Regal hierher kopieren oder verschieben: 1–4 kopiert, Umschalt+1–4 verschiebt, Leertaste schaut hinein</translation>
     </message>
     <message>
         <source>Calculate all folder sizes</source>
@@ -1116,11 +1116,11 @@
     </message>
     <message>
         <source>Copy to the other panel (into archives too)</source>
-        <translation>Auf die andere Seite kopieren (auch in Archive)</translation>
+        <translation>Ins andere Panel kopieren (auch in Archive)</translation>
     </message>
     <message>
         <source>Move to the other panel</source>
-        <translation>Auf die andere Seite verschieben</translation>
+        <translation>Ins andere Panel verschieben</translation>
     </message>
     <message>
         <source>New folder</source>
@@ -1188,7 +1188,7 @@
     </message>
     <message>
         <source>Tabs and panels</source>
-        <translation>Tabs und Seiten</translation>
+        <translation>Tabs und Panels</translation>
     </message>
     <message>
         <source>New tab</source>
@@ -1212,11 +1212,11 @@
     </message>
     <message>
         <source>Swap panels</source>
-        <translation>Seiten tauschen</translation>
+        <translation>Panels tauschen</translation>
     </message>
     <message>
         <source>Preview (below each panel, below both or on the right)</source>
-        <translation>Vorschau (unter jeder Seite, unter beiden oder rechts)</translation>
+        <translation>Vorschau (unter jedem Panel, unter beiden oder rechts)</translation>
     </message>
     <message>
         <source>Previews show details: type, dates, permissions, checksum</source>
@@ -1272,7 +1272,7 @@
     </message>
     <message>
         <source>Compare the panels: mark what&apos;s newer or missing</source>
-        <translation>Seiten vergleichen: Neueres oder Fehlendes markieren</translation>
+        <translation>Panels vergleichen: Neueres oder Fehlendes markieren</translation>
     </message>
     <message>
         <source>Synchronize folders, with a preview of the plan</source>
@@ -1292,7 +1292,7 @@
     </message>
     <message>
         <source>Run a command on the selection (%s files, %f file, %d folder, %D other panel)</source>
-        <translation>Befehl auf die Auswahl anwenden (%s Dateien, %f Datei, %d Ordner, %D andere Seite)</translation>
+        <translation>Befehl auf die Auswahl anwenden (%s Dateien, %f Datei, %d Ordner, %D anderes Panel)</translation>
     </message>
     <message>
         <source>Terminal here</source>
@@ -1663,8 +1663,12 @@
         <translation>Prüfsumme von %1 kopiert</translation>
     </message>
     <message>
-        <source>Computing …</source>
-        <translation>Berechne …</translation>
+        <source>Computing…</source>
+        <translation>Berechne…</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Prüfe…</translation>
     </message>
     <message>
         <source>Computing %1 of %2 · %3%</source>
@@ -1681,10 +1685,6 @@
     <message>
         <source>No checksums found in these files</source>
         <translation>In diesen Dateien sind keine Prüfsummen</translation>
-    </message>
-    <message>
-        <source>Checking …</source>
-        <translation>Prüfe …</translation>
     </message>
     <message>
         <source>missing</source>
@@ -1733,8 +1733,10 @@
         <translation>In einem Terminalfenster ausführen, für interaktive Befehle (Strg+Enter)</translation>
     </message>
     <message>
-        <source>%s marked files · %f file · %n name · %d this folder · %D other panel   ·   Enter: run in background · Ctrl+Enter: in terminal · ↑↓ history</source>
-        <translation>%s markierte Dateien · %f Datei · %n Name · %d dieser Ordner · %D anderes Panel   ·   Enter: im Hintergrund · Strg+Enter: im Terminal · ↑↓ Verlauf</translation>
+        <source>%s marked files · %f file · %n name · %d this folder · %D other panel
+Enter: run in background   ·   Ctrl+Enter: in terminal   ·   ↑↓: history</source>
+        <translation>%s markierte Dateien · %f Datei · %n Name · %d dieser Ordner · %D anderes Panel
+Enter: im Hintergrund   ·   Strg+Enter: im Terminal   ·   ↑↓: Verlauf</translation>
     </message>
 </context>
 <context>
@@ -1889,16 +1891,31 @@
         <translation>Dateien</translation>
     </message>
     <message>
-        <source>Enter goes in · Backspace goes up · Del deletes (no trash on servers)</source>
-        <translation>Enter geht hinein · Rücktaste nach oben · Entf löscht (kein Papierkorb auf Servern)</translation>
+        <source>Enter: go in   ·   Backspace: go up   ·   Del: delete permanently (servers have no trash)</source>
+        <translation>Enter: hinein   ·   Rücktaste: nach oben   ·   Entf: endgültig löschen (Server haben keinen Papierkorb)</translation>
     </message>
     <message>
-        <source>Enter goes in · Backspace goes up · Del moves to the trash</source>
-        <translation>Enter geht hinein · Rücktaste nach oben · Entf in den Papierkorb</translation>
+        <source>Enter: go in   ·   Backspace: go up   ·   Del: move to the trash</source>
+        <translation>Enter: hinein   ·   Rücktaste: nach oben   ·   Entf: in den Papierkorb</translation>
+    </message>
+    <message>
+        <source>Counting…</source>
+        <translation>Zähle…</translation>
+    </message>
+    <message>
+        <source>Counting… %1 files, %2</source>
+        <translation>Zähle… %1 Dateien, %2</translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete %n item(s) (%1) permanently? Servers have no trash.</source>
+        <translation>
+            <numerusform>%n Element (%1) endgültig löschen? Server haben keinen Papierkorb.</numerusform>
+            <numerusform>%n Elemente (%1) endgültig löschen? Server haben keinen Papierkorb.</numerusform>
+        </translation>
     </message>
     <message>
         <source>Show in panel</source>
-        <translation>In der Seite zeigen</translation>
+        <translation>Im Panel zeigen</translation>
     </message>
     <message>
         <source>Delete</source>
@@ -1913,23 +1930,8 @@
         <translation>Schließen</translation>
     </message>
     <message>
-        <source>Counting …</source>
-        <translation>Zähle …</translation>
-    </message>
-    <message>
-        <source>Counting … %1 files, %2</source>
-        <translation>Zähle … %1 Dateien, %2</translation>
-    </message>
-    <message>
         <source>%1 in %2 files</source>
         <translation>%1 in %2 Dateien</translation>
-    </message>
-    <message numerus="yes">
-        <source>Delete %n item(s) (%1) for good? Servers have no trash.</source>
-        <translation>
-            <numerusform>%n Element (%1) endgültig löschen? Server haben keinen Papierkorb.</numerusform>
-            <numerusform>%n Elemente (%1) endgültig löschen? Server haben keinen Papierkorb.</numerusform>
-        </translation>
     </message>
     <message numerus="yes">
         <source>Move %n item(s) (%1) to the trash?</source>
@@ -2014,12 +2016,12 @@
         <translation>Gleicher Inhalt, gefunden über die Größe, dann einen schnellen Blick, dann einen vollständigen Vergleich.</translation>
     </message>
     <message>
-        <source>Looking …</source>
-        <translation>Suche …</translation>
+        <source>Looking…</source>
+        <translation>Suche…</translation>
     </message>
     <message>
-        <source>Looking … %1 files, %2 compared</source>
-        <translation>Suche … %1 Dateien, %2 verglichen</translation>
+        <source>Looking… %1 files, %2 compared</source>
+        <translation>Suche… %1 Dateien, %2 verglichen</translation>
     </message>
     <message>
         <source>%1 copies · %2 each</source>
@@ -2253,8 +2255,8 @@
         <translation>%1 nach %2 kopieren</translation>
     </message>
     <message>
-        <source>Shift: move · Ctrl: copy</source>
-        <translation>Umschalt: verschieben · Strg: kopieren</translation>
+        <source>Shift: move   ·   Ctrl: copy</source>
+        <translation>Umschalt: verschieben   ·   Strg: kopieren</translation>
     </message>
 </context>
 <context>
@@ -2440,8 +2442,8 @@
 <context>
     <name>tandem::KeyChordPopup</name>
     <message>
-        <source>Pinned %1</source>
-        <translation>%1 angeheftet</translation>
+        <source>Bookmarked %1</source>
+        <translation>Lesezeichen für %1 gesetzt</translation>
     </message>
     <message>
         <source>Bookmarked %1 as “%2”</source>
@@ -2460,16 +2462,16 @@
         <translation>Taste eingeben</translation>
     </message>
     <message>
-        <source>“%1” moves here from %2   ·   %3Enter: save   ·   Esc</source>
-        <translation>„%1“ wechselt von %2 hierher   ·   %3Enter: speichern   ·   Esc</translation>
+        <source>“%1” moves here from %2   ·   %3Enter: save   ·   Esc: cancel</source>
+        <translation>„%1“ wandert hierher von %2   ·   %3Enter: speichern   ·   Esc: abbrechen</translation>
+    </message>
+    <message>
+        <source>Type a key or chain (e.g. cp)   ·   %1Enter: save   ·   Del: remove   ·   Esc: cancel</source>
+        <translation>Taste oder Tastenfolge eingeben (z. B. cp)   ·   %1Enter: speichern   ·   Entf: entfernen   ·   Esc: abbrechen</translation>
     </message>
     <message>
         <source>free: %1   ·   Tab: %2   ·   </source>
         <translation>frei: %1   ·   Tab: %2   ·   </translation>
-    </message>
-    <message>
-        <source>Type a key or chain (e.g. cp)   ·   %1Enter: save   ·   Delete: remove   ·   Esc</source>
-        <translation>Taste oder Tastenfolge eingeben (z. B. cp)   ·   %1Enter: speichern   ·   Delete: entfernen   ·   Esc</translation>
     </message>
 </context>
 <context>
@@ -3088,8 +3090,12 @@
         <translation>Aus %1 löschen</translation>
     </message>
     <message>
-        <source>Permanently delete %1?</source>
-        <translation>%1 endgültig löschen?</translation>
+        <source>1–%1: put it there   ·   Enter: shelf %2   ·   Esc: cancel</source>
+        <translation>1–%1: dort ablegen   ·   Enter: Regal %2   ·   Esc: abbrechen</translation>
+    </message>
+    <message>
+        <source>1–%1: copy here   ·   Shift+1–%1: move   ·   Enter: shelf %2   ·   Space: look inside   ·   Esc: cancel</source>
+        <translation>1–%1: hierher kopieren   ·   Umschalt+1–%1: verschieben   ·   Enter: Regal %2   ·   Leertaste: hineinschauen   ·   Esc: abbrechen</translation>
     </message>
     <message>
         <source>Move %1 to the trash?</source>
@@ -3245,10 +3251,6 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>%1 auf ein Regal legen</translation>
     </message>
     <message>
-        <source>1–%1: put it there   ·   Enter: shelf %2   ·   Esc</source>
-        <translation>1–%1: dort ablegen   ·   Enter: Regal %2   ·   Esc</translation>
-    </message>
-    <message>
         <source>The shelves are empty: %1 puts files on one</source>
         <translation>Die Regale sind leer: %1 legt Dateien auf eins</translation>
     </message>
@@ -3257,16 +3259,16 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Ein Regal hierher kopieren oder verschieben</translation>
     </message>
     <message>
-        <source>1–%1: copy here   ·   Shift+1–%1: move   ·   Enter: shelf %2   ·   Space: look inside   ·   Esc</source>
-        <translation>1–%1: hierher kopieren   ·   Shift+1–%1: verschieben   ·   Enter: Regal %2   ·   Leertaste: hineinschauen   ·   Esc</translation>
-    </message>
-    <message>
         <source>Extracting %1 …</source>
         <translation>%1 wird entpackt …</translation>
     </message>
     <message>
         <source>Find a file or run a command</source>
         <translation>Eine Datei finden oder einen Befehl ausführen</translation>
+    </message>
+    <message>
+        <source>Delete %1 permanently?</source>
+        <translation>%1 endgültig löschen?</translation>
     </message>
     <message>
         <source>Enter: run or open   ·   %1: visited folders   ·   %2: bookmarks</source>
@@ -3496,7 +3498,7 @@ F3 lädt es herunter und öffnet es</translation>
     </message>
     <message>
         <source>Marked what is newer or missing on the other side: %1 left, %2 right · %3 identical</source>
-        <translation>Markiert, was auf der anderen Seite neuer ist oder fehlt: %1 links, %2 rechts · %3 identisch</translation>
+        <translation>Markiert, was im anderen Panel neuer ist oder fehlt: %1 links, %2 rechts · %3 identisch</translation>
     </message>
     <message>
         <source>Synchronizing needs two plain folders</source>
@@ -4015,10 +4017,6 @@ F3 lädt es herunter und öffnet es</translation>
         </translation>
     </message>
     <message>
-        <source>Reading photo dates …</source>
-        <translation>Lese Aufnahmedaten …</translation>
-    </message>
-    <message>
         <source>%1 of %2 change</source>
         <translation>%1 von %2 ändern sich</translation>
     </message>
@@ -4052,6 +4050,10 @@ F3 lädt es herunter und öffnet es</translation>
     <message>
         <source>Rename</source>
         <translation>Umbenennen</translation>
+    </message>
+    <message>
+        <source>Reading photo dates…</source>
+        <translation>Lese Aufnahmedaten…</translation>
     </message>
     <message>
         <source>Nothing changes yet</source>
@@ -4315,14 +4317,6 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Lesezeichen „%1“: klicken, um die Taste zu ändern oder es zu entfernen</translation>
     </message>
     <message>
-        <source>Searching %1 for “%2” …  %3 found   (Esc stops)</source>
-        <translation>Durchsuche %1 nach „%2“ …  %3 gefunden   (Esc hält an)</translation>
-    </message>
-    <message>
-        <source>Loading %1 …   (Esc to cancel)</source>
-        <translation>%1 wird geladen …   (Esc zum Abbrechen)</translation>
-    </message>
-    <message>
         <source>%1 of %2 found</source>
         <translation>%1 von %2 gefunden</translation>
     </message>
@@ -4419,6 +4413,14 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Entf ⏏</translation>
     </message>
     <message>
+        <source>Ctrl+S: save   ·   Del: forget</source>
+        <translation>Strg+S: speichern   ·   Entf: vergessen</translation>
+    </message>
+    <message>
+        <source>Enter: open   ·   Esc: close</source>
+        <translation>Enter: öffnen   ·   Esc: schließen</translation>
+    </message>
+    <message>
         <source>Locations</source>
         <translation>Orte</translation>
     </message>
@@ -4437,6 +4439,14 @@ F3 lädt es herunter und öffnet es</translation>
     <message>
         <source>New tab with this folder</source>
         <translation>Neuer Tab mit diesem Ordner</translation>
+    </message>
+    <message>
+        <source>Searching %1 for “%2” …  %3 found   ·   Esc: stop</source>
+        <translation>Durchsuche %1 nach „%2“ …  %3 gefunden   ·   Esc: anhalten</translation>
+    </message>
+    <message>
+        <source>Loading %1 …   ·   Esc: stop</source>
+        <translation>%1 wird geladen …   ·   Esc: anhalten</translation>
     </message>
     <message>
         <source>Eject</source>
@@ -4491,10 +4501,6 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Wohin? Tippen zum Filtern, oder ein Pfad oder eine Serveradresse</translation>
     </message>
     <message>
-        <source>Enter opens · Esc closes</source>
-        <translation>Enter öffnet · Esc schließt</translation>
-    </message>
-    <message>
         <source>Tandem was built without GIO: mount with sshfs/rclone and browse the folder</source>
         <translation>Tandem wurde ohne GIO gebaut: mit sshfs/rclone einhängen und den Ordner öffnen</translation>
     </message>
@@ -4521,10 +4527,6 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
     <message>
         <source>Servers</source>
         <translation>Server</translation>
-    </message>
-    <message>
-        <source>Ctrl+S saves · Del forgets</source>
-        <translation>Strg+S speichert · Entf vergisst</translation>
     </message>
     <message>
         <source>%1: %2</source>
@@ -5041,44 +5043,44 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
         <translation>Nichts gefunden</translation>
     </message>
     <message>
-        <source>Drag out   ·   → open folder   ·   Space mark   ·   %1 copy</source>
-        <translation>Ziehen   ·   → öffnen   ·   Leertaste markieren   ·   %1 kopieren</translation>
+        <source>Drag out   ·   →: open folder   ·   Space: mark   ·   %1: copy</source>
+        <translation>Herausziehen   ·   →: Ordner öffnen   ·   Leertaste: markieren   ·   %1: kopieren</translation>
     </message>
     <message>
-        <source>Enter choose   ·   → open folder</source>
-        <translation>Enter wählen   ·   → öffnen</translation>
+        <source>Enter: choose   ·   →: open folder</source>
+        <translation>Enter: wählen   ·   →: Ordner öffnen</translation>
     </message>
     <message>
-        <source>Enter choose   ·   → open folder   ·   %1 this folder</source>
-        <translation>Enter wählen   ·   → öffnen   ·   %1 dieser Ordner</translation>
+        <source>Enter: choose   ·   →: open folder   ·   %1: this folder</source>
+        <translation>Enter: wählen   ·   →: Ordner öffnen   ·   %1: dieser Ordner</translation>
     </message>
     <message>
-        <source>%1 file type</source>
-        <translation>%1 Dateityp</translation>
+        <source>Tab: name or search   ·   →: open folder</source>
+        <translation>Tab: Name oder Suche   ·   →: Ordner öffnen</translation>
     </message>
     <message>
-        <source>Tab name or search   ·   → open folder</source>
-        <translation>Tab Name oder Suche   ·   → öffnen</translation>
+        <source>Space: mark</source>
+        <translation>Leertaste: markieren</translation>
     </message>
     <message>
-        <source>Space mark</source>
-        <translation>Leertaste markieren</translation>
+        <source>%1: file type</source>
+        <translation>%1: Dateityp</translation>
     </message>
     <message>
-        <source>%1 bookmarks</source>
-        <translation>%1 Lesezeichen</translation>
+        <source>%1: bookmarks</source>
+        <translation>%1: Lesezeichen</translation>
     </message>
     <message>
-        <source>%1 all folders</source>
-        <translation>%1 alle Ordner</translation>
+        <source>%1: visited folders</source>
+        <translation>%1: besuchte Ordner</translation>
     </message>
     <message>
-        <source>%1 hide preview</source>
-        <translation>%1 Vorschau aus</translation>
+        <source>%1: hide preview</source>
+        <translation>%1: Vorschau aus</translation>
     </message>
     <message>
-        <source>%1 preview</source>
-        <translation>%1 Vorschau</translation>
+        <source>%1: preview</source>
+        <translation>%1: Vorschau</translation>
     </message>
     <message>
         <source>Type a bookmark&apos;s key</source>
@@ -5184,9 +5186,12 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
 </context>
 <context>
     <name>tandem::RenameConfirmDialog</name>
-    <message>
-        <source>Rename from editor</source>
-        <translation>Aus Editor umbenennen</translation>
+    <message numerus="yes">
+        <source>Rename %n item(s)</source>
+        <translation>
+            <numerusform>%n Element umbenennen</numerusform>
+            <numerusform>%n Elemente umbenennen</numerusform>
+        </translation>
     </message>
     <message numerus="yes">
         <source>%n name(s) can&apos;t be used. Edit again to fix them.</source>
@@ -5276,6 +5281,10 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
         <translation>Port</translation>
     </message>
     <message>
+        <source>Servers and bookmarks</source>
+        <translation>Server und Lesezeichen</translation>
+    </message>
+    <message>
         <source>User</source>
         <translation>Benutzer</translation>
     </message>
@@ -5314,10 +5323,6 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
     <message>
         <source>empty: the home folder</source>
         <translation>leer: der Persönliche Ordner</translation>
-    </message>
-    <message>
-        <source>Locations</source>
-        <translation>Orte</translation>
     </message>
     <message>
         <source>Bookmarks</source>
@@ -5591,7 +5596,7 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
     </message>
     <message>
         <source>Below each panel</source>
-        <translation>Unter jeder Seite</translation>
+        <translation>Unter jedem Panel</translation>
     </message>
     <message>
         <source>Below both</source>
@@ -6035,8 +6040,8 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
         <translation>Alles von diesem Regal nehmen (die Dateien bleiben)</translation>
     </message>
     <message>
-        <source>Drag files in or out  ·  Enter copies here, Shift+Enter moves  ·  1–%1 another shelf  ·  Del takes off</source>
-        <translation>Dateien hinein- oder herausziehen  ·  Enter kopiert hierher, Shift+Enter verschiebt  ·  1–%1 anderes Regal  ·  Entf nimmt herunter</translation>
+        <source>Drag files in or out   ·   Enter: copy here   ·   Shift+Enter: move here   ·   1–%1: another shelf   ·   Del: take off</source>
+        <translation>Dateien hinein- oder herausziehen   ·   Enter: hierher kopieren   ·   Umschalt+Enter: hierher verschieben   ·   1–%1: anderes Regal   ·   Entf: herunternehmen</translation>
     </message>
     <message numerus="yes">
         <source>Shelf %1 · %n item(s)</source>
@@ -6074,6 +6079,25 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
     <message>
         <source>Compare again</source>
         <translation>Erneut vergleichen</translation>
+    </message>
+    <message>
+        <source>→ ←: direction   ·   Space: skip   ·   Del: delete   ·   Enter: show differences   ·   %1: sync</source>
+        <translation>→ ←: Richtung   ·   Leertaste: auslassen   ·   Entf: löschen   ·   Enter: Unterschiede zeigen   ·   %1: abgleichen</translation>
+    </message>
+    <message>
+        <source>Comparing…</source>
+        <translation>Vergleiche…</translation>
+    </message>
+    <message numerus="yes">
+        <source>Comparing… %n folder(s)</source>
+        <translation>
+            <numerusform>Vergleiche… %n Ordner</numerusform>
+            <numerusform>Vergleiche… %n Ordner</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Synchronizing…</source>
+        <translation>Gleiche ab…</translation>
     </message>
     <message>
         <source>Synchronize</source>
@@ -6136,23 +6160,8 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
         <translation>Diese Zeilen ein- oder ausblenden</translation>
     </message>
     <message>
-        <source>→ ← direction · Space skip · Del delete · Enter show differences · Ctrl+Enter sync</source>
-        <translation>→ ← Richtung · Leertaste auslassen · Entf löschen · Enter Unterschiede zeigen · Strg+Enter abgleichen</translation>
-    </message>
-    <message>
         <source>Sync</source>
         <translation>Abgleichen</translation>
-    </message>
-    <message>
-        <source>Comparing …</source>
-        <translation>Vergleiche …</translation>
-    </message>
-    <message numerus="yes">
-        <source>Comparing … %n folder(s)</source>
-        <translation>
-            <numerusform>Vergleiche … %n Ordner</numerusform>
-            <numerusform>Vergleiche … %n Ordner</numerusform>
-        </translation>
     </message>
     <message>
         <source>→ %1 to the right · %2</source>
@@ -6181,10 +6190,6 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
     <message>
         <source>✕ %1 to the trash</source>
         <translation>✕ %1 in den Papierkorb</translation>
-    </message>
-    <message>
-        <source>Synchronizing …</source>
-        <translation>Gleiche ab …</translation>
     </message>
     <message>
         <source>✓ The folders are in sync</source>
@@ -6276,8 +6281,8 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
         <translation>Größe</translation>
     </message>
     <message>
-        <source>Click to change · → ← direction · Space skip · Del delete</source>
-        <translation>Klicken zum Ändern · → ← Richtung · Leertaste auslassen · Entf löschen</translation>
+        <source>Click: change   ·   → ←: direction   ·   Space: skip   ·   Del: delete</source>
+        <translation>Klick: ändern   ·   → ←: Richtung   ·   Leertaste: auslassen   ·   Entf: löschen</translation>
     </message>
 </context>
 <context>
@@ -6373,8 +6378,19 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
         <translation>Papierkorb leeren…</translation>
     </message>
     <message>
-        <source>Enter restores · Del deletes for good</source>
-        <translation>Enter stellt wieder her · Entf löscht endgültig</translation>
+        <source>Enter: restore   ·   Del: delete permanently</source>
+        <translation>Enter: wiederherstellen   ·   Entf: endgültig löschen</translation>
+    </message>
+    <message>
+        <source>Reading the trash…</source>
+        <translation>Lese den Papierkorb…</translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete %n item(s) permanently? This cannot be undone.</source>
+        <translation>
+            <numerusform>%n Element endgültig löschen? Das lässt sich nicht rückgängig machen.</numerusform>
+            <numerusform>%n Elemente endgültig löschen? Das lässt sich nicht rückgängig machen.</numerusform>
+        </translation>
     </message>
     <message>
         <source>Delete permanently</source>
@@ -6404,10 +6420,6 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
         <translation>Der Papierkorb ist leer</translation>
     </message>
     <message>
-        <source>Reading the trash …</source>
-        <translation>Lese den Papierkorb …</translation>
-    </message>
-    <message>
         <source>(unknown)</source>
         <translation>(unbekannt)</translation>
     </message>
@@ -6423,13 +6435,6 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
         <translation>
             <numerusform>%n wiederherstellen</numerusform>
             <numerusform>%n wiederherstellen</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>Delete %n item(s) for good? This cannot be undone.</source>
-        <translation>
-            <numerusform>%n Element endgültig löschen? Das kann nicht rückgängig gemacht werden.</numerusform>
-            <numerusform>%n Elemente endgültig löschen? Das kann nicht rückgängig gemacht werden.</numerusform>
         </translation>
     </message>
 </context>
@@ -6505,7 +6510,7 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
     </message>
     <message>
         <source>Find (Enter / F3: next, Shift+F3: previous, Esc: close)</source>
-        <translation>Suchen (Enter / F3: weiter, Shift+F3: zurück, Esc: schließen)</translation>
+        <translation>Suchen (Enter / F3: weiter, Umschalt+F3: zurück, Esc: schließen)</translation>
     </message>
     <message>
         <source>Same type only</source>
@@ -6588,12 +6593,12 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
         <translation>Offset %1</translation>
     </message>
     <message>
-        <source>        Space: play / pause   ← / →: 5 seconds   M: sound   %1: next / previous file   T: same type only</source>
-        <translation>        Leertaste: abspielen / anhalten   ← / →: 5 Sekunden   M: Ton   %1: nächste / vorige Datei   T: nur gleicher Typ</translation>
+        <source>Space: play / pause   ← / →: 5 seconds   M: sound   %1: next / previous file   T: same type only</source>
+        <translation>Leertaste: Wiedergabe / Pause   ← / →: 5 Sekunden   M: Ton   %1: nächste / vorige Datei   T: nur gleicher Typ</translation>
     </message>
     <message>
-        <source>        %1: next / previous file   T: same type only   1 / 3 / 4: text / hex / image   F7: find</source>
-        <translation>        %1: nächste / vorige Datei   T: nur gleicher Typ   1 / 3 / 4: Text / Hex / Bild   F7: suchen</translation>
+        <source>%1: next / previous file   T: same type only   1 / 3 / 4: text / hex / image   F7: find</source>
+        <translation>%1: nächste / vorige Datei   T: nur gleicher Typ   1 / 3 / 4: Text / Hex / Bild   F7: suchen</translation>
     </message>
     <message>
         <source>↑ / ↓, N / P</source>

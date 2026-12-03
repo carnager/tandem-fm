@@ -1375,7 +1375,7 @@ void MainWindow::deleteSelected(bool permanent)
     QMessageBox box(this);
     box.setIcon(permanent ? QMessageBox::Warning : QMessageBox::Question);
     box.setWindowTitle(permanent ? tr("Delete permanently") : tr("Move to trash"));
-    box.setText(permanent ? tr("Permanently delete %1?").arg(describeItems(paths))
+    box.setText(permanent ? tr("Delete %1 permanently?").arg(describeItems(paths))
                           : tr("Move %1 to the trash?").arg(describeItems(paths)));
     if (permanent)
         box.setInformativeText(p->isRemote()   ? tr("This is on a server, which has no trash. It cannot be undone.")
@@ -4235,7 +4235,7 @@ void MainWindow::shelfPicker()
         return;
     KeyChordPopup::Choices c;
     c.title = tr("Put %1 on a shelf").arg(describeItems(selection));
-    c.hint = tr("1–%1: put it there   ·   Enter: shelf %2   ·   Esc").arg(Shelves::kCount).arg(Shelves::instance().lastUsed());
+    c.hint = tr("1–%1: put it there   ·   Enter: shelf %2   ·   Esc: cancel").arg(Shelves::kCount).arg(Shelves::instance().lastUsed());
     c.items = shelfChoices();
     c.enterPicks = Shelves::instance().lastUsed();
     c.pick = [this](int n, bool) { putOnShelf(n); };
@@ -4255,7 +4255,7 @@ void MainWindow::shelfTakePicker()
     const int first = used.contains(last) ? last : used.first();
     KeyChordPopup::Choices c;
     c.title = tr("Copy or move a shelf here");
-    c.hint = tr("1–%1: copy here   ·   Shift+1–%1: move   ·   Enter: shelf %2   ·   Space: look inside   ·   Esc")
+    c.hint = tr("1–%1: copy here   ·   Shift+1–%1: move   ·   Enter: shelf %2   ·   Space: look inside   ·   Esc: cancel")
                  .arg(Shelves::kCount)
                  .arg(first);
     c.items = shelfChoices();

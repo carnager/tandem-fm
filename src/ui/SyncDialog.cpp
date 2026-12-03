@@ -226,7 +226,7 @@ QVariant SyncModel::data(const QModelIndex& index, int role) const
         return {};
     case Qt::ToolTipRole:
         if (col == Action)
-            return tr("Click to change · → ← direction · Space skip · Del delete");
+            return tr("Click: change   ·   → ←: direction   ·   Space: skip   ·   Del: delete");
         return QStringLiteral("%1\n%2").arg(it.rel, reason(it));
     default:
         return {};
@@ -442,7 +442,7 @@ SyncDialog::SyncDialog(const QString& left, const QString& right, Runner runner,
     layout->addWidget(m_view, 1);
 
     auto* bottom = new QHBoxLayout;
-    auto* keys = new QLabel(tr("→ ← direction · Space skip · Del delete · Enter show differences · Ctrl+Enter sync"), this);
+    auto* keys = new QLabel(tr("→ ←: direction   ·   Space: skip   ·   Del: delete   ·   Enter: show differences   ·   %1: sync").arg(QKeySequence(Qt::CTRL | Qt::Key_Return).toString(QKeySequence::NativeText)), this);
     keys->setObjectName(QStringLiteral("keys"));
     m_syncButton = new QPushButton(tr("Sync"), this);
     m_syncButton->setDefault(true);
@@ -531,7 +531,7 @@ void SyncDialog::compare()
     m_cancel = std::make_shared<std::atomic<bool>>(false);
     m_comparing = true;
     m_syncButton->setEnabled(false);
-    m_status->setText(tr("Comparing …"));
+    m_status->setText(tr("Comparing…"));
     for (QToolButton* b : m_show)  // nothing to count yet
         b->hide();
     CompareOptions opt;
@@ -555,7 +555,7 @@ void SyncDialog::compare()
             tick.restart();
             postToUi([self, gen, n = folders] {
                 if (self && gen == self->m_gen)
-                    self->m_status->setText(plural(tr("Comparing … %n folder(s)", nullptr, n), n));
+                    self->m_status->setText(plural(tr("Comparing… %n folder(s)", nullptr, n), n));
             });
         };
         auto result = std::make_shared<CompareResult>(compareFolders(left, right, opt, cancel.get(), progress));
@@ -615,7 +615,7 @@ void SyncDialog::updateSummary()
     const int n = int(plan.copies.size() + plan.deletions.size());
     const bool busy = !m_running.isEmpty();
     if (busy)
-        m_status->setText(tr("Synchronizing …"));
+        m_status->setText(tr("Synchronizing…"));
     else if (n == 0)
         m_status->setText(m_model->items().empty() || m_model->groupCount(SyncModel::GroupEqual) == int(m_model->items().size())
                               ? tr("✓ The folders are in sync")

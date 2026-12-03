@@ -798,30 +798,30 @@ void PickWindow::showMarks()
     const QString sep = QStringLiteral("   ·   ");
     switch (m_request.kind) {
     case PickRequest::Kind::Drag:
-        keys = tr("Drag out   ·   → open folder   ·   Space mark   ·   %1 copy")
+        keys = tr("Drag out   ·   →: open folder   ·   Space: mark   ·   %1: copy")
                    .arg(QKeySequence(QKeySequence::Copy).toString(QKeySequence::NativeText));
         break;
     case PickRequest::Kind::Open:
-        keys = tr("Enter choose   ·   → open folder");
+        keys = tr("Enter: choose   ·   →: open folder");
         break;
     case PickRequest::Kind::Folder:
-        keys = tr("Enter choose   ·   → open folder   ·   %1 this folder")
+        keys = tr("Enter: choose   ·   →: open folder   ·   %1: this folder")
                    .arg(QKeySequence(Qt::CTRL | Qt::Key_Return).toString(QKeySequence::NativeText));
         break;
     case PickRequest::Kind::Save:
-        keys = tr("Tab name or search   ·   → open folder");
+        keys = tr("Tab: name or search   ·   →: open folder");
         break;
     }
     if (m_request.multiple)
-        keys += sep + tr("Space mark");
+        keys += sep + tr("Space: mark");
     if (m_request.filters.size() > 1)
-        keys += sep + tr("%1 file type").arg(QKeySequence(Qt::CTRL | Qt::Key_T).toString(QKeySequence::NativeText));
+        keys += sep + tr("%1: file type").arg(QKeySequence(Qt::CTRL | Qt::Key_T).toString(QKeySequence::NativeText));
     if (!m_bookmarkKeys.isEmpty())
-        keys += QStringLiteral("   ·   ") + tr("%1 bookmarks").arg(m_bookmarkKeys.first().toString(QKeySequence::NativeText));
+        keys += QStringLiteral("   ·   ") + tr("%1: bookmarks").arg(m_bookmarkKeys.first().toString(QKeySequence::NativeText));
     if (!m_jumpKeys.isEmpty())
-        keys += QStringLiteral("   ·   ") + tr("%1 all folders").arg(m_jumpKeys.first().toString(QKeySequence::NativeText));
+        keys += QStringLiteral("   ·   ") + tr("%1: visited folders").arg(m_jumpKeys.first().toString(QKeySequence::NativeText));
     if (!m_previewKeys.isEmpty())
-        keys += QStringLiteral("   ·   ") + (m_preview ? tr("%1 hide preview") : tr("%1 preview"))
+        keys += QStringLiteral("   ·   ") + (m_preview ? tr("%1: hide preview") : tr("%1: preview"))
                                               .arg(m_previewKeys.first().toString(QKeySequence::NativeText));
     if (!m_marked.isEmpty())
         keys = tr("%n marked", nullptr, int(m_marked.size())) + QStringLiteral("   ·   ") + keys;

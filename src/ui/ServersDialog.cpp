@@ -89,7 +89,7 @@ void storePassword(const SavedServer& s, const QString& password)
 
 ServersDialog::ServersDialog(QWidget* parent, const QString& uri) : QDialog(parent)
 {
-    setWindowTitle(tr("Locations"));
+    setWindowTitle(tr("Servers and bookmarks"));
     resize(1000, 640);
     rememberSize(this, QStringLiteral("servers"));
     setThemeStyle(this, QStringLiteral(

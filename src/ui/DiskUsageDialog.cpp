@@ -96,8 +96,8 @@ DiskUsageDialog::DiskUsageDialog(QString root, bool remote, QWidget* parent)
     layout->addWidget(m_list, 1);
 
     auto* bottom = new QHBoxLayout;
-    auto* keys = new QLabel(m_remote ? tr("Enter goes in · Backspace goes up · Del deletes (no trash on servers)")
-                                     : tr("Enter goes in · Backspace goes up · Del moves to the trash"),
+    auto* keys = new QLabel(m_remote ? tr("Enter: go in   ·   Backspace: go up   ·   Del: delete permanently (servers have no trash)")
+                                     : tr("Enter: go in   ·   Backspace: go up   ·   Del: move to the trash"),
                             this);
     setThemeStyle(keys, QStringLiteral("color: @dimText;"));
     bottom->addWidget(keys, 1);
@@ -126,7 +126,7 @@ DiskUsageDialog::DiskUsageDialog(QString root, bool remote, QWidget* parent)
 
     // Count once, then browse.
     m_counting = true;
-    m_summary->setText(tr("Counting …"));
+    m_summary->setText(tr("Counting…"));
     m_cancel = std::make_shared<std::atomic<bool>>(false);
     QPointer<DiskUsageDialog> self(this);
     auto cancel = m_cancel;
@@ -140,7 +140,7 @@ DiskUsageDialog::DiskUsageDialog(QString root, bool remote, QWidget* parent)
             tick.restart();
             postToUi([self, files, bytes] {
                 if (self && self->m_counting)
-                    self->m_summary->setText(tr("Counting … %1 files, %2").arg(files).arg(formatSize(bytes)));
+                    self->m_summary->setText(tr("Counting… %1 files, %2").arg(files).arg(formatSize(bytes)));
             });
         };
         auto tree = std::make_shared<std::unique_ptr<UsageNode>>(measureUsage(rootPath, cancel.get(), progress));
@@ -250,7 +250,7 @@ void DiskUsageDialog::deleteSelected(bool confirm)
         paths << n->path();
     }
     if (confirm) {
-        const QString text = m_remote ? plural(tr("Delete %n item(s) (%1) for good? Servers have no trash.", nullptr, int(paths.size())), int(paths.size()))
+        const QString text = m_remote ? plural(tr("Delete %n item(s) (%1) permanently? Servers have no trash.", nullptr, int(paths.size())), int(paths.size()))
                                             .arg(formatSize(bytes))
                                       : plural(tr("Move %n item(s) (%1) to the trash?", nullptr, int(paths.size())), int(paths.size()))
                                             .arg(formatSize(bytes));

@@ -207,7 +207,7 @@ void KeyChordPopup::keyPressEvent(QKeyEvent* e)
     case Qt::Key_Return:
     case Qt::Key_Enter:
         FolderHistory::instance().setBookmark(m_assignPath, m_typed);
-        emit message(m_typed.isEmpty() ? tr("Pinned %1").arg(m_assignPath)
+        emit message(m_typed.isEmpty() ? tr("Bookmarked %1").arg(m_assignPath)
                                        : tr("Bookmarked %1 as “%2”").arg(m_assignPath, m_typed),
                      false);
         close();
@@ -258,9 +258,9 @@ void KeyChordPopup::refresh()
         const QString free = m_free.isEmpty() ? QString()
                                               : tr("free: %1   ·   Tab: %2   ·   ").arg(m_free.join(QStringLiteral(", ")), m_free.first());
         m_hint->setText(!owner.isEmpty() && owner != m_assignPath
-                            ? tr("“%1” moves here from %2   ·   %3Enter: save   ·   Esc")
+                            ? tr("“%1” moves here from %2   ·   %3Enter: save   ·   Esc: cancel")
                                   .arg(m_typed, baseName(owner).isEmpty() ? owner : baseName(owner), free)
-                            : tr("Type a key or chain (e.g. cp)   ·   %1Enter: save   ·   Delete: remove   ·   Esc").arg(free));
+                            : tr("Type a key or chain (e.g. cp)   ·   %1Enter: save   ·   Del: remove   ·   Esc: cancel").arg(free));
     }
     // The other bookmarks, as Ctrl+D lists them: all of them, or those whose
     // keys clash with what's typed (the same, or one the start of the other).

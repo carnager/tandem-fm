@@ -1689,12 +1689,12 @@ void Panel::updateStatus()
         text = m_message;
         color = m_messageError ? t.error : t.text;
     } else if (tb && tb->isSearch() && tb->isSearching() && !tb->isLive()) {
-        text = tr("Searching %1 for “%2” …  %3 found   (Esc stops)")
+        text = tr("Searching %1 for “%2” …  %3 found   ·   Esc: stop")
                    .arg(tb->searchSpec().root, tb->searchSpec().query)
                    .arg(tb->searchFound());
         color = t.accent;
     } else if (tb && tb->isLoading() && !m_loadingTimer.isActive()) {
-        text = tr("Loading %1 …   (Esc to cancel)").arg(tb->loadingPath());
+        text = tr("Loading %1 …   ·   Esc: stop").arg(tb->loadingPath());
         color = t.accent;
     } else if (tb) {
         const FileModel::Stats s = tb->model()->stats();
@@ -2089,7 +2089,7 @@ QList<PopupItem> Panel::locationItems()
         if (u.path().size() > 1)
             where += u.path();
         add(recent, IconCache::themed("network-server", "folder-remote"), title, u.host().isEmpty() ? QString() : where,
-            QStringLiteral("recent:") + uri, [this, uri] { connectTo(uri); }, tr("Ctrl+S saves · Del forgets"),
+            QStringLiteral("recent:") + uri, [this, uri] { connectTo(uri); }, tr("Ctrl+S: save   ·   Del: forget"),
             kindBadge(u.scheme()));
         items.last().menu = {{tr("Connect"), [this, uri] { connectTo(uri); }},
                              {tr("Save…"), [this, uri] { emit serversRequested(uri); }},
@@ -2161,7 +2161,7 @@ void Panel::showLocations()
     }
     emit activated(this);
     m_locations->openUnder(m_mountButton, tr("Where to? Type to filter, or a path or server address"),
-                           locationItems(), tr("Enter opens · Esc closes"));
+                           locationItems(), tr("Enter: open   ·   Esc: close"));
 }
 
 // "smb://bob:secret@nas": the backend gets the password for this session,
