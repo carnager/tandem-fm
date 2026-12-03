@@ -15,6 +15,8 @@
 #include "ui/Panel.h"
 #include "ui/Theme.h"
 #include "core/Workspaces.h"
+#include "core/TomlSettings.h"
+#include "core/Util.h"
 #include "ui/DialogSize.h"
 
 #include <QAction>
@@ -938,6 +940,11 @@ QWidget* SettingsDialog::keysPage()
     v->addWidget(m_modalRow);
     m_keyNote = hint(tr("Pick a command, then press a key to add it."), w);
     v->addWidget(m_keyNote);
+    // Saved as text: anything this page does not cover can be written there.
+    auto* file = hint(tr("Saved in %1").arg(tildePath(keysFilePath())), w);
+    file->setObjectName(QStringLiteral("keysFile"));
+    file->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    v->addWidget(file);
     auto* resetAll = new QPushButton(tr("Reset all keys"), w);
     resetAll->setAutoDefault(false);
     auto* bottom = new QHBoxLayout;

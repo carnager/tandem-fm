@@ -328,12 +328,9 @@ ServersDialog::ServersDialog(QWidget* parent, const QString& uri) : QDialog(pare
     connect(browse, &QPushButton::clicked, this, [this] {
         const QString start = m_keyFile->text().isEmpty() ? QDir::homePath() + QStringLiteral("/.ssh")
                                                           : expandUserPath(m_keyFile->text());
-        QString file = QFileDialog::getOpenFileName(this, tr("Key file"), start);
-        if (file.isEmpty())
-            return;
-        if (file.startsWith(QDir::homePath() + QLatin1Char('/')))
-            file = QLatin1Char('~') + file.mid(QDir::homePath().size());
-        m_keyFile->setText(file);
+        const QString file = QFileDialog::getOpenFileName(this, tr("Key file"), start);
+        if (!file.isEmpty())
+            m_keyFile->setText(tildePath(file));
     });
     m_name->setObjectName(QStringLiteral("name"));
     m_host->setObjectName(QStringLiteral("host"));

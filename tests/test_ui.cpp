@@ -3285,6 +3285,10 @@ private slots:
         SettingsDialog dlg(m_window.get());
         dlg.show();
         dlg.showPage(4);
+        // The page names the file the keys are saved in.
+        auto* file = dlg.findChild<QLabel*>("keysFile");
+        QVERIFY(file);
+        QVERIFY(file->text().contains(QFileInfo(keysFilePath()).fileName()));
         auto find = [&](const QString& text) -> QTreeWidgetItem* {
             for (int i = 0; i < dlg.keyList()->topLevelItemCount(); ++i)
                 if (dlg.keyList()->topLevelItem(i)->text(0).endsWith(text))

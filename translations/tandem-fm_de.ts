@@ -5919,6 +5919,10 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
         <translation>Wähl einen Befehl und drück dann eine Taste, um sie hinzuzufügen.</translation>
     </message>
     <message>
+        <source>Saved in %1</source>
+        <translation>Gespeichert in %1</translation>
+    </message>
+    <message>
         <source>“%1”: %2</source>
         <translation>„%1“: %2</translation>
     </message>

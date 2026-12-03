@@ -135,6 +135,14 @@ QString baseName(const QString& path)
     return p.mid(p.lastIndexOf(QLatin1Char('/')) + 1);
 }
 
+QString tildePath(const QString& path)
+{
+    const QString home = QDir::homePath();
+    if (path == home)
+        return QStringLiteral("~");
+    return path.startsWith(home + QLatin1Char('/')) ? QLatin1Char('~') + path.mid(home.size()) : path;
+}
+
 QString expandUserPath(const QString& in)
 {
     QString p = in.trimmed();

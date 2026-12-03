@@ -1,4 +1,5 @@
 #include "core/Workspaces.h"
+#include "core/Util.h"
 
 #include <QDir>
 #include <QSettings>
@@ -149,14 +150,10 @@ bool Workspaces::rename(int id, const QString& name)
 
 QString Workspaces::describe(const Workspace& w)
 {
-    const QString home = QDir::homePath();
     auto folders = [&](const PanelTabs& t) {
         QStringList out;
-        for (QString p : t.paths) {
-            if (p == home || p.startsWith(home + QLatin1Char('/')))
-                p = QLatin1Char('~') + p.mid(home.size());
-            out << p;
-        }
+        for (const QString& p : t.paths)
+            out << tildePath(p);
         return out.join(QStringLiteral(", "));
     };
     return folders(w.left) + QStringLiteral("  │  ") + folders(w.right);

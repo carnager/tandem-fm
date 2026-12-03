@@ -1826,6 +1826,10 @@ private slots:
         QCOMPARE(normalizeLocation("SFTP://h"), QString("sftp://h/"));
         QCOMPARE(normalizeLocation("sftp://h//a/./b/../c/"), QString("sftp://h/a/c"));
         QCOMPARE(expandUserPath("sftp://h/a/../b"), QString("sftp://h/b"));
+        QCOMPARE(tildePath(QDir::homePath()), QString("~"));
+        QCOMPARE(tildePath(QDir::homePath() + "/a/b"), QString("~/a/b"));
+        QCOMPARE(tildePath(QDir::homePath() + "x/a"), QDir::homePath() + "x/a");  // not inside home
+        QCOMPARE(tildePath("/etc"), QString("/etc"));
         QCOMPARE(locationPath("sftp://h/a/b"), QString("/a/b"));
         QCOMPARE(locationAuthority("sftp://u@h:22/a"), QString("sftp://u@h:22"));
     }

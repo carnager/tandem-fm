@@ -50,14 +50,6 @@ constexpr int kMaxRows = 400;
 constexpr int kPlaces = 12;  // visited folders before anything is typed
 constexpr int kWidth = 600, kHeight = 460, kPreviewWidth = 460;
 
-QString shortPath(const QString& path)
-{
-    const QString home = QDir::homePath();
-    if (path == home)
-        return QStringLiteral("~");
-    return path.startsWith(home + QLatin1Char('/')) ? QLatin1Char('~') + path.mid(home.size()) : path;
-}
-
 // A button label from GTK: "_Open" means Open, "__" an underscore.
 QString plainLabel(QString label)
 {
@@ -399,7 +391,7 @@ void PickWindow::save()
                 self->openFolder(target);
                 self->m_name->setFocus();
             } else if (!parentOk) {
-                say(tr("There is no folder “%1”").arg(shortPath(parentPath(target))));
+                say(tr("There is no folder “%1”").arg(tildePath(parentPath(target))));
             } else if (exists && self->m_confirm != target) {
                 say(tr("“%1” already exists. Enter again replaces it.").arg(baseName(target)));
                 self->m_confirm = target;  // typing in the name clears it
@@ -480,7 +472,7 @@ void PickWindow::fillPlaces()
                 continue;
             PopupItem it;
             it.title = nameOf(path);
-            it.subtitle = shortPath(parentPath(path));
+            it.subtitle = tildePath(parentPath(path));
             it.key = path;
             it.section = tr("Shelf %1").arg(shelf);
             it.bonus = 20;
@@ -498,7 +490,7 @@ void PickWindow::fillPlaces()
             continue;
         PopupItem it;
         it.title = nameOf(f.path);
-        it.subtitle = it.title == f.path ? QString() : shortPath(parentPath(f.path));
+        it.subtitle = it.title == f.path ? QString() : tildePath(parentPath(f.path));
         it.key = f.path;
         it.icon = folder;
         it.section = f.pinned ? chosen : visited;
@@ -561,7 +553,7 @@ void PickWindow::showSort()
         text = m_request.filters[m_filter].name + QStringLiteral("   ·   ") + text;
     m_sortLabel->setText(text);
     const int room = width() - 40 - m_sortLabel->sizeHint().width();
-    m_path->setText(m_path->fontMetrics().elidedText(shortPath(m_folder), Qt::ElideMiddle, room));
+    m_path->setText(m_path->fontMetrics().elidedText(tildePath(m_folder), Qt::ElideMiddle, room));
 }
 
 // Tandem's sort keys: another column, or the same one again turns it around.
@@ -884,7 +876,7 @@ void PickWindow::jumpToFolder()
         PopupItem it;
         it.key = f.path;
         it.title = nameOf(f.path);
-        it.subtitle = shortPath(f.path);
+        it.subtitle = tildePath(f.path);
         it.matchSubtitle = true;
         it.icon = folder;
         it.bonus = int(12 * std::log2(1 + f.frecency)) + (f.pinned ? 24 : 0);

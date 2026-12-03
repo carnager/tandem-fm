@@ -266,7 +266,6 @@ void ShelfPanel::fill()
     for (int i = 0; i < m_list->count(); ++i)
         old.insert(m_list->item(i)->data(kPathRole).toString(), *m_list->item(i));
     m_list->clear();
-    const QString home = QDir::homePath();
     for (const QString& path : paths) {
         auto* it = new QListWidgetItem(m_list);
         if (const auto o = old.constFind(path); o != old.cend()) {
@@ -275,9 +274,7 @@ void ShelfPanel::fill()
             it->setText(baseName(path));
             it->setIcon(IconCache::themed("text-x-generic"));
         }
-        QString dir = parentPath(path);
-        if (dir == home || dir.startsWith(home + QLatin1Char('/')))
-            dir = QLatin1Char('~') + dir.mid(home.size());
+        const QString dir = tildePath(parentPath(path));
         it->setData(kPathRole, path);
         it->setData(kFolderRole, dir);
         it->setToolTip(path);

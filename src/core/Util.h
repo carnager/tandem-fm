@@ -43,6 +43,7 @@ QByteArray joinPath(const QByteArray& dir, const QByteArray& name);
 QString parentPath(const QString& path);
 QString baseName(const QString& path);
 QString expandUserPath(const QString& path);  // ~ expansion + cleanPath
+QString tildePath(const QString& path);       // the home folder as ~, for showing
 // "a.jpg", "a.jpg, b.jpg" or "a.jpg and 11 more": what a job works on.
 QString itemsSummary(const QStringList& paths);
 
