@@ -84,6 +84,9 @@ static void drawHighlighted(QPainter* p, const QRect& r, const QString& text, co
 {
     const QString shown = QFontMetrics(font).elidedText(text, Qt::ElideMiddle, r.width());
     QTextLayout layout(shown, font);
+    QTextOption one;
+    one.setWrapMode(QTextOption::NoWrap);  // a second line would not be drawn
+    layout.setTextOption(one);
     if (shown == text && !positions.isEmpty()) {
         QList<QTextLayout::FormatRange> ranges;
         QTextCharFormat f;
@@ -202,7 +205,11 @@ void PopupDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QM
         // Title, then the subtitle (category or path) dimmed beside it.
         QFont sub = opt.font;
         sub.setPointSizeF(sub.pointSizeF() * 0.92);
-        const int titleWidth = qMin(opt.fontMetrics.horizontalAdvance(it->title) + 2, r.width() * 4 / 5);
+        // Matched letters are drawn bold: room for them all being bold.
+        QFont bold = opt.font;
+        bold.setBold(true);
+        const QFontMetrics& fm = it->matchSubtitle || pos.isEmpty() ? opt.fontMetrics : QFontMetrics(bold);
+        const int titleWidth = qMin(fm.horizontalAdvance(it->title) + 2, r.width() * 4 / 5);
         const QRect first(r.left(), r.top(), titleWidth, r.height());
         const QRect second(r.left() + titleWidth + 12, r.top(), qMax(0, r.width() - titleWidth - 12), r.height());
         drawHighlighted(p, first, it->title, it->matchSubtitle ? QList<int>{} : pos, opt.font, t.text, t.accent);
