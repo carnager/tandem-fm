@@ -43,6 +43,9 @@ public:
     // letter (when it has one and `modal`), else its first shortcut.
     QString keyHint(const QString& commandId, bool modal = true) const;
     explicit MainWindow(const QStringList& startPaths);
+    // A folder or file handed over while Tandem runs (macOS: Finder's Open
+    // With, `open -a Tandem`, Default Folder X): a new tab on it, in front.
+    void openFromSystem(const QString& path);
     // "each" (below each panel), "bottom" (below both) or "right".
     void setPreviewPosition(const QString& code);
     // Zoom of the lists (percent) or the grids (thumbnail size), in both panels; remembered.
