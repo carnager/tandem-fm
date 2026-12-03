@@ -54,6 +54,10 @@ CompareResult compareFolders(const QString& left, const QString& right, const Co
                              const std::atomic<bool>* cancel = nullptr,
                              const std::function<void(const QString& rel)>& progress = {});
 
+// Two files by time and size alone: newer on one side, or the same time
+// (within tolerance) and Equal or Differs by size.
+Diff compareByTime(const CompareSide& left, const CompareSide& right, int tolerance = 2);
+
 // Blocking. nullopt when a file can't be read or the check was cancelled.
 std::optional<bool> sameContents(const QString& a, const QString& b, const std::atomic<bool>* cancel = nullptr);
 

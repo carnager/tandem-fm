@@ -5,6 +5,7 @@
 #include "core/Launch.h"
 
 #include "core/Archive.h"
+#include "core/FolderCompare.h"
 #include "core/Backend.h"
 #include "core/ServerFiles.h"
 #include "core/DesktopApps.h"
@@ -2876,23 +2877,23 @@ void MainWindow::compareFolders()
             if (const FileEntry* e = m->entry(r); e && !e->isParent)
                 byName[s].insert(e->name, e);
     }
+    // As the sync dialog compares, minus the folders' contents.
     QSet<QString> marks[2];
     int same = 0;
-    for (int s = 0; s < 2; ++s) {
-        for (auto it = byName[s].cbegin(); it != byName[s].cend(); ++it) {
-            const FileEntry* mine = it.value();
-            const FileEntry* theirs = byName[1 - s].value(it.key());
-            if (!theirs) {
+    auto side = [](const FileEntry* e) { return CompareSide{true, e->isDir, e->size, e->mtime}; };
+    for (int s = 0; s < 2; ++s)
+        for (auto it = byName[s].cbegin(); it != byName[s].cend(); ++it)
+            if (!byName[1 - s].contains(it.key()))
                 marks[s].insert(it.key());  // only here
-            } else if (!mine->isDir && !theirs->isDir) {
-                const int64_t dt = mine->mtime - theirs->mtime;
-                if (dt > 2)
-                    marks[s].insert(it.key());  // newer here
-                else if (s == 0 && dt >= -2 && mine->size == theirs->size)
-                    ++same;
-                else if (s == 0 && dt >= -2)
-                    marks[0].insert(it.key()), marks[1].insert(it.key());  // same time, other size
-            }
+    for (auto it = byName[0].cbegin(); it != byName[0].cend(); ++it) {
+        const FileEntry* right = byName[1].value(it.key());
+        if (!right || it.value()->isDir || right->isDir)
+            continue;
+        switch (compareByTime(side(it.value()), side(right))) {
+        case Diff::Equal: ++same; break;
+        case Diff::LeftNewer: marks[0].insert(it.key()); break;
+        case Diff::RightNewer: marks[1].insert(it.key()); break;
+        default: marks[0].insert(it.key()), marks[1].insert(it.key());  // same time, other size
         }
     }
     for (int s = 0; s < 2; ++s)

@@ -1727,6 +1727,12 @@ private slots:
         QCOMPARE(d.value("clash"), Diff::TypeMismatch);
         QVERIFY(!d.contains("sub"));  // folders on both sides only show their contents
 
+        // The rule Shift+F2 uses too, without the folders.
+        QCOMPARE(compareByTime({true, false, 4, 1000}, {true, false, 4, 1002}), Diff::Equal);
+        QCOMPARE(compareByTime({true, false, 4, 1000}, {true, false, 5, 1001}), Diff::Differs);
+        QCOMPARE(compareByTime({true, false, 4, 1000}, {true, false, 4, 1003}), Diff::RightNewer);
+        QCOMPARE(compareByTime({true, false, 4, 1003}, {true, false, 9, 1000}), Diff::LeftNewer);
+
         CompareOptions byContent;
         byContent.contents = true;
         QCOMPARE(diffs(compareFolders(L, R, byContent)).value("sametime.txt"), Diff::Differs);
