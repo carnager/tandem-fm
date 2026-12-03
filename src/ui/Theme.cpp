@@ -16,6 +16,7 @@
 #include <QTimer>
 #include <QWidget>
 #include <QFontDatabase>
+#include <QGraphicsDropShadowEffect>
 #include <QFontInfo>
 #include <QIcon>
 #include <QMenu>
@@ -520,6 +521,22 @@ void setThemeStyle(QWidget* w, const QString& tmpl)
 {
     w->setProperty("tandemStyle", tmpl);
     w->setStyleSheet(theme().css(tmpl));
+}
+
+void makeFloating(QWidget* w, const QString& name, const QString& insideStyle, bool shadow)
+{
+    w->setObjectName(name);
+    setThemeStyle(w, QStringLiteral("#%1 { background: @header; border: 1px solid @border; border-radius: 12px; }").arg(name) +
+                         insideStyle);
+    if (!shadow)
+        return;
+    auto* effect = new QGraphicsDropShadowEffect(w);
+    effect->setBlurRadius(28);
+    effect->setOffset(0, 6);
+    auto shade = [effect] { effect->setColor(QColor(0, 0, 0, theme().dark ? 160 : 70)); };
+    shade();
+    QObject::connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, effect, shade);
+    w->setGraphicsEffect(effect);
 }
 
 namespace {

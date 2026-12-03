@@ -4,7 +4,6 @@
 
 #include <QApplication>
 #include <QCheckBox>
-#include <QGraphicsDropShadowEffect>
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
@@ -56,18 +55,11 @@ QString expandCommand(const QString& command, const CommandContext& ctx)
 
 CommandBar::CommandBar(QWidget* window) : QFrame(window)
 {
-    const Theme& t = theme();
-    setObjectName(QStringLiteral("commandBar"));
-    setThemeStyle(this, QStringLiteral(
-        "#commandBar { background: @header; border: 1px solid @border; border-radius: 12px; }"
-        "QLineEdit { background: @base; color: @text; border: 1px solid @accent; border-radius: 8px; padding: 6px 10px;"
+    makeFloating(this, QStringLiteral("commandBar"), QStringLiteral(
+        "QLineEdit { background: @base; color: @text; border: 1px solid @border; border-radius: 8px; padding: 7px 10px;"
         "  font-family: monospace; }"
+        "QLineEdit:focus { border-color: @accent; }"
         "QLabel, QCheckBox { color: @dimText; }"));
-    auto* shadow = new QGraphicsDropShadowEffect(this);
-    shadow->setBlurRadius(28);
-    shadow->setOffset(0, 6);
-    shadow->setColor(QColor(0, 0, 0, t.dark ? 160 : 70));
-    setGraphicsEffect(shadow);
 
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(12, 10, 12, 8);

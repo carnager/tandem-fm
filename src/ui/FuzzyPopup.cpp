@@ -4,7 +4,6 @@
 #include "ui/Theme.h"
 
 #include <QApplication>
-#include <QGraphicsDropShadowEffect>
 #include <QHBoxLayout>
 #include <QHash>
 #include <QKeyEvent>
@@ -215,10 +214,7 @@ void PopupDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QM
 
 FuzzyPopup::FuzzyPopup(QWidget* window) : QFrame(window)
 {
-    const Theme& t = theme();
-    setObjectName(QStringLiteral("fuzzyPopup"));
-    setThemeStyle(this, QStringLiteral(
-        "#fuzzyPopup { background: @header; border: 1px solid @border; border-radius: 12px; }"
+    makeFloating(this, QStringLiteral("fuzzyPopup"), QStringLiteral(
         "QLineEdit { background: @base; color: @text; border: 1px solid @border; border-radius: 8px;"
         "  padding: 7px 10px; }"
         "QLineEdit:focus { border-color: @accent; }"
@@ -227,11 +223,6 @@ FuzzyPopup::FuzzyPopup(QWidget* window) : QFrame(window)
         "QToolButton#mode:hover { border-color: @accent; }"
         "QListView { background: transparent; border: none; outline: none; }"
         "QLabel { color: @dimText; }"));
-    auto* shadow = new QGraphicsDropShadowEffect(this);
-    shadow->setBlurRadius(32);
-    shadow->setOffset(0, 8);
-    shadow->setColor(QColor(0, 0, 0, t.dark ? 160 : 70));
-    setGraphicsEffect(shadow);
 
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(10, 10, 10, 8);

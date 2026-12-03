@@ -83,6 +83,10 @@ void applyTheme(QApplication& app);
 
 // A style sheet with @colour names that follows theme changes.
 void setThemeStyle(QWidget* w, const QString& tmpl);
+// What floats over the window (palette, popups, the shelf, jobs): the same
+// frame and shadow, plus the widget's own style for what is inside.
+// No shadow for a window of its own (a Qt::Popup).
+void makeFloating(QWidget* w, const QString& name, const QString& insideStyle, bool shadow = true);
 
 // Emits changed() after a theme was applied, for widgets that keep colours
 // beyond their style sheet.

@@ -8,7 +8,6 @@
 
 #include <QApplication>
 #include <QDir>
-#include <QGraphicsDropShadowEffect>
 #include <QGridLayout>
 #include <QKeyEvent>
 #include <QLabel>
@@ -19,11 +18,8 @@ namespace tandem {
 
 KeyChordPopup::KeyChordPopup(QWidget* window) : QFrame(window)
 {
-    const Theme& t = theme();
-    setObjectName(QStringLiteral("chordPopup"));
     setFocusPolicy(Qt::StrongFocus);
-    setThemeStyle(this, QStringLiteral(
-        "#chordPopup { background: @header; border: 1px solid @border; border-radius: 12px; }"
+    makeFloating(this, QStringLiteral("chordPopup"), QStringLiteral(
         "QLabel { color: @text; }"
         "QLabel#dim { color: @dimText; }"
         "QLabel#cap { color: @accent; background: @window; border: 1px solid @border; border-radius: 4px;"
@@ -32,11 +28,6 @@ KeyChordPopup::KeyChordPopup(QWidget* window) : QFrame(window)
         "  font-weight: 600; }"
         "QLabel#keyField { background: @base; border: 1px solid @accent; border-radius: 8px; padding: 7px 10px; }"
         "QListView { background: transparent; border: none; outline: none; }"));
-    auto* shadow = new QGraphicsDropShadowEffect(this);
-    shadow->setBlurRadius(28);
-    shadow->setOffset(0, 6);
-    shadow->setColor(QColor(0, 0, 0, t.dark ? 160 : 70));
-    setGraphicsEffect(shadow);
 
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(16, 12, 16, 10);

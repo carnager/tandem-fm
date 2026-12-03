@@ -10,7 +10,6 @@
 #include <QApplication>
 #include <QDir>
 #include <QDragEnterEvent>
-#include <QGraphicsDropShadowEffect>
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
@@ -130,21 +129,13 @@ private:
 
 ShelfPanel::ShelfPanel(QWidget* window) : QFrame(window)
 {
-    const Theme& t = theme();
-    setObjectName(QStringLiteral("shelfPanel"));
-    setThemeStyle(this, QStringLiteral(
-        "#shelfPanel { background: @header; border: 1px solid @border; border-radius: 12px; }"
+    makeFloating(this, QStringLiteral("shelfPanel"), QStringLiteral(
         "QListWidget { background: transparent; border: none; outline: none; }"
         "QLabel { color: @dimText; }"
         "QLabel#shelfTitle { color: @text; font-weight: 600; }"
         "QToolButton { color: @text; background: @base; border: 1px solid @border; border-radius: 8px; padding: 3px 10px; }"
         "QToolButton:hover { border-color: @accent; }"
         "QToolButton#shelfClose { background: transparent; border: none; color: @dimText; }"));
-    auto* shadow = new QGraphicsDropShadowEffect(this);
-    shadow->setBlurRadius(28);
-    shadow->setOffset(0, 6);
-    shadow->setColor(QColor(0, 0, 0, t.dark ? 150 : 60));
-    setGraphicsEffect(shadow);
 
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(10, 8, 8, 8);

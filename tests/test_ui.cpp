@@ -94,6 +94,7 @@
 #include <QTreeWidget>
 #include <QClipboard>
 #include <QContextMenuEvent>
+#include <QGraphicsDropShadowEffect>
 #include <QMenu>
 #include <QDialog>
 #include <QLineEdit>
@@ -3511,6 +3512,18 @@ private slots:
         p.end();
         QCOMPARE(img.pixelColor(20, 10).rgb(), theme().header.rgb());  // filled
         QCOMPARE(img.pixelColor(20, 0).rgb(), theme().control.rgb());  // edged
+    }
+
+    // What floats over the window shares a frame and a shadow.
+    void floatingPanelsLookAlike()
+    {
+        auto* popup = m_window->findChild<FuzzyPopup*>();
+        auto* chords = m_window->findChild<KeyChordPopup*>();
+        QVERIFY(popup && chords);
+        QVERIFY(qobject_cast<QGraphicsDropShadowEffect*>(popup->graphicsEffect()));
+        QVERIFY(qobject_cast<QGraphicsDropShadowEffect*>(chords->graphicsEffect()));
+        QVERIFY(popup->styleSheet().contains("border-radius: 12px"));
+        QVERIFY(chords->styleSheet().contains("border-radius: 12px"));
     }
 
     // Dialogs open at the size they had when last closed.
