@@ -283,6 +283,16 @@
     </message>
 </context>
 <context>
+    <name>tandem::Panel</name>
+    <message numerus="yes">
+        <source>%n folder(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>tandem::PermissionsDialog</name>
     <message numerus="yes">
         <source>Permissions of %n item(s)</source>

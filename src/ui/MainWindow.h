@@ -202,6 +202,7 @@ private:
     void showTrash();
     void showServers(const QString& uri = {}, bool bookmarks = false);  // the Locations window
     void openBookmarks(const QString& keys = {});  // Ctrl+D: keys jump, Tab searches; keys: typed already (g + key)
+    QList<PopupItem> bookmarkItems();
     void findDuplicates();
     void showDiskUsage();
     void showChecksums();

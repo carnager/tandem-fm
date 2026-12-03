@@ -151,8 +151,7 @@ signals:
     void paletteRequested();
     void bookmarkJumpRequested(const QString& keys);
     void bookmarkAssignRequested();
-    void bookmarkEditRequested(const QString& path);  // its key, from Locations
-    void bookmarksWindowRequested();
+    void bookmarksRequested();  // the bookmark list (Ctrl+D), from Locations
     void commandRequested();
 
 protected:

@@ -215,11 +215,10 @@ MainWindow::MainWindow(const QStringList& startPaths)
         connect(p, &Panel::paletteRequested, this, &MainWindow::commandPalette);
         connect(p, &Panel::bookmarkJumpRequested, this, [this](const QString& keys) { openBookmarks(keys); });
         connect(p, &Panel::bookmarkAssignRequested, this, [this] { m_chords->openAssign(active()->path(), active()->starButton()); });
-        connect(p, &Panel::bookmarkEditRequested, this, [this](const QString& path) { m_chords->openAssign(path); });
         connect(p, &Panel::commandRequested, this, &MainWindow::openCommandBar);
         connect(p, &Panel::trashRequested, this, &MainWindow::showTrash);
         connect(p, &Panel::serversRequested, this, [this](const QString& uri) { showServers(uri); });
-        connect(p, &Panel::bookmarksWindowRequested, this, [this] { showServers({}, true); });
+        connect(p, &Panel::bookmarksRequested, this, [this] { openBookmarks(); });
         connect(p, &Panel::archiveRenameRequested, this, [this, p](const QString& from, const QString& to) {
             ArchiveChanges c;
             c.rename.append({p->innerPath(from), p->innerPath(to)});
@@ -2157,7 +2156,9 @@ void MainWindow::jumpToFolder()
 }
 
 // Bookmarks like the palette: keys jump at once, a space first searches by name.
-void MainWindow::openBookmarks(const QString& keys)
+// The one list of bookmarks: go to one (by its key or its name), change its
+// key, remove it; the editor for all at once is its last row.
+QList<PopupItem> MainWindow::bookmarkItems()
 {
     QList<PopupItem> items;
     for (const FolderHistory::Bookmark& b : FolderHistory::instance().pinnedBookmarks()) {
@@ -2170,16 +2171,40 @@ void MainWindow::openBookmarks(const QString& keys)
         it.chord = b.key;
         it.key = b.path;
         it.run = [this, path = b.path] { active()->navigate(path); };
+        it.menu = {{tr("Open"), it.run},
+                   {tr("Change key…"), [this, path = b.path] { m_chords->openAssign(path); }},
+                   {tr("Remove bookmark"), [path = b.path] { FolderHistory::instance().setPinned(path, false); }}};
         items << it;
     }
+    PopupItem edit;
+    edit.icon = IconCache::themed("bookmarks-organize", "folder");
+    edit.title = tr("Edit bookmarks…");
+    edit.subtitle = tr("keys, folders and their order, all at once");
+    edit.run = [this] { showServers({}, true); };
+    items << edit;
+    return items;
+}
+
+void MainWindow::openBookmarks(const QString& keys)
+{
     m_popup->queryItem = nullptr;
     m_popup->keyHandler = [this](QKeyEvent* e, const PopupItem* it) {
         if (switchPopup(e, "bookmarks-key-chains"))
             return true;
+        const QString path = it ? it->key : QString();  // empty: the editor row
+        if (!path.isEmpty() && e->key() == Qt::Key_Delete && e->modifiers() == Qt::NoModifier) {
+            FolderHistory::instance().setPinned(path, false);
+            m_popup->setItems(bookmarkItems());
+            return true;
+        }
+        if (!path.isEmpty() && e->key() == Qt::Key_E && e->modifiers() == Qt::ControlModifier) {
+            m_popup->hide();
+            m_chords->openAssign(path);
+            return true;
+        }
         // Shift+Enter: in the other panel; Ctrl+Enter: in a new tab.
-        if (it && (e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter) &&
+        if (!path.isEmpty() && (e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter) &&
             (e->modifiers() & (Qt::ShiftModifier | Qt::ControlModifier))) {
-            const QString path = it->key;
             const bool newTab = e->modifiers() & Qt::ControlModifier;
             m_popup->hide();
             Panel* other = active() == m_left ? m_right : m_left;
@@ -2201,8 +2226,9 @@ void MainWindow::openBookmarks(const QString& keys)
         }
         return false;
     };
-    m_popup->open(tr("Type a bookmark's key"), items,
-                  tr("Enter: go   ·   Shift+Enter: other panel   ·   Ctrl+Enter: new tab   ·   Tab: search   ·   %1: add this folder")
+    m_popup->open(tr("Type a bookmark's key"), bookmarkItems(),
+                  tr("Enter: go   ·   Shift+Enter: other panel   ·   Ctrl+Enter: new tab   ·   Tab: search   ·   "
+                     "%1: add this folder   ·   Ctrl+E: change key   ·   Del: remove")
                       .arg(keyHint(QStringLiteral("bookmark-this-folder"), false)));
     if (!keys.isEmpty())
         m_popup->setQuery(keys);

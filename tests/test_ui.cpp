@@ -3925,8 +3925,9 @@ private slots:
         QTRY_COMPARE(rightModel()->path(), R());
     }
 
-    // Locations lists bookmarks with their keys; Ctrl+E changes the key, Del removes it.
-    void locationsBookmarks()
+    // Ctrl+D is the one list of bookmarks: Ctrl+E changes a key, Del removes
+    // one. Locations has a row that opens it.
+    void bookmarkList()
     {
         FolderHistory& h = FolderHistory::instance();
         QTRY_VERIFY(h.isLoaded());
@@ -3935,21 +3936,28 @@ private slots:
         m_window->activateWindow();
         QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
         m_left->view()->setFocus();
-        auto openWith = [&](const QString& query) -> FuzzyPopup* {
-            m_left->showLocations();
-            FuzzyPopup* popup = nullptr;
+        auto visiblePopup = [&]() -> FuzzyPopup* {
             for (auto* p : m_window->findChildren<FuzzyPopup*>())
                 if (p->isVisible())
-                    popup = p;
-            if (popup)
-                QTest::keyClicks(popup->findChild<QLineEdit*>(), query);
-            return popup;
+                    return p;
+            return nullptr;
         };
-        FuzzyPopup* popup = openWith("sub");
-        QVERIFY(popup);
-        QTRY_VERIFY(popup->currentItem() && popup->currentItem()->key == "bookmark:" + L("sub"));
+        // Locations: one row for them all, none for each.
+        m_left->showLocations();
+        FuzzyPopup* locations = visiblePopup();
+        QVERIFY(locations);
+        QTest::keyClicks(locations->findChild<QLineEdit*>(), QObject::tr("Bookmarks…").chopped(1));
+        QTRY_VERIFY(locations->currentItem() && locations->currentItem()->title == QObject::tr("Bookmarks…"));
+        QTest::keyClick(locations->findChild<QLineEdit*>(), Qt::Key_Return);
+        FuzzyPopup* popup = nullptr;
+        QTRY_VERIFY((popup = visiblePopup()) && popup != locations);
+        auto* edit = popup->findChild<QLineEdit*>();
+        QCOMPARE(edit->placeholderText(), QObject::tr("Type a bookmark's key"));
+        QTest::keyClick(edit, Qt::Key_Tab);  // search by name
+        QTest::keyClicks(edit, "sub");
+        QTRY_VERIFY(popup->currentItem() && popup->currentItem()->key == L("sub"));
         QCOMPARE(popup->currentItem()->hint, QString("lb"));
-        QTest::keyClick(popup->findChild<QLineEdit*>(), Qt::Key_E, Qt::ControlModifier);
+        QTest::keyClick(edit, Qt::Key_E, Qt::ControlModifier);
         auto* chords = m_window->findChild<KeyChordPopup*>();
         QTRY_VERIFY(chords->isVisible());
         QTest::keyClick(chords, Qt::Key_Backspace);
@@ -3957,14 +3965,16 @@ private slots:
         QTest::keyClick(chords, Qt::Key_Return);
         QCOMPARE(h.pathForKey("lc"), L("sub"));
         QTRY_VERIFY(!chords->isVisible());
-        popup = openWith("sub");
-        QTRY_VERIFY(popup->currentItem() && popup->currentItem()->key == "bookmark:" + L("sub"));
-        QTest::keyClick(popup->findChild<QLineEdit*>(), Qt::Key_Escape);
-        popup = openWith(baseName(L()) + " sub");  // a part of the path finds it too
-        QTRY_VERIFY(popup->currentItem() && popup->currentItem()->key == "bookmark:" + L("sub"));
-        QTest::keyClick(popup->findChild<QLineEdit*>(), Qt::Key_Delete);
+
+        QTest::keyClick(m_left->view(), Qt::Key_D, Qt::ControlModifier);
+        QTRY_VERIFY(popup->isVisible());
+        QTest::keyClick(edit, Qt::Key_Tab);
+        QTest::keyClicks(edit, baseName(L()) + " sub");  // a part of the path finds it too
+        QTRY_VERIFY(popup->currentItem() && popup->currentItem()->key == L("sub"));
+        QTest::keyClick(edit, Qt::Key_Delete);
         QVERIFY(!h.isPinned(L("sub")));
-        QTest::keyClick(popup->findChild<QLineEdit*>(), Qt::Key_Escape);
+        QTest::keyClick(edit, Qt::Key_Escape);
+        QTRY_VERIFY(!popup->isVisible());
     }
 
     // Dragging files out: on macOS Finder can't see Option, so drags copy

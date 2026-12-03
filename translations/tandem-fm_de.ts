@@ -3158,6 +3158,22 @@ Enter: im Hintergrund   ·   Strg+Enter: im Terminal   ·   ↑↓: Verlauf</tra
         <translation>Aus %1 löschen</translation>
     </message>
     <message>
+        <source>Change key…</source>
+        <translation>Taste ändern…</translation>
+    </message>
+    <message>
+        <source>Remove bookmark</source>
+        <translation>Lesezeichen entfernen</translation>
+    </message>
+    <message>
+        <source>keys, folders and their order, all at once</source>
+        <translation>Tasten, Ordner und Reihenfolge, alle auf einmal</translation>
+    </message>
+    <message>
+        <source>Enter: go   ·   Shift+Enter: other panel   ·   Ctrl+Enter: new tab   ·   Tab: search   ·   %1: add this folder   ·   Ctrl+E: change key   ·   Del: remove</source>
+        <translation>Enter: öffnen   ·   Umschalt+Enter: anderes Panel   ·   Strg+Enter: neuer Tab   ·   Tab: suchen   ·   %1: diesen Ordner hinzufügen   ·   Strg+E: Taste ändern   ·   Entf: entfernen</translation>
+    </message>
+    <message>
         <source>No preview open (%1)</source>
         <translation>Keine Vorschau offen (%1)</translation>
     </message>
@@ -3530,10 +3546,6 @@ F3 lädt es herunter und öffnet es</translation>
     <message>
         <source>Type a bookmark&apos;s key</source>
         <translation>Taste eines Lesezeichens eingeben</translation>
-    </message>
-    <message>
-        <source>Enter: go   ·   Shift+Enter: other panel   ·   Ctrl+Enter: new tab   ·   Tab: search   ·   %1: add this folder</source>
-        <translation>Enter: öffnen   ·   Umschalt+Enter: anderes Panel   ·   Strg+Enter: neuer Tab   ·   Tab: suchen   ·   %1: diesen Ordner hinzufügen</translation>
     </message>
     <message>
         <source>The folder changed while editing; nothing renamed</source>
@@ -4465,26 +4477,6 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>wiederherstellen oder endgültig löschen</translation>
     </message>
     <message>
-        <source>Bookmarks</source>
-        <translation>Lesezeichen</translation>
-    </message>
-    <message>
-        <source>Change key…</source>
-        <translation>Taste ändern…</translation>
-    </message>
-    <message>
-        <source>Remove bookmark</source>
-        <translation>Lesezeichen entfernen</translation>
-    </message>
-    <message>
-        <source>Edit bookmarks…</source>
-        <translation>Lesezeichen bearbeiten…</translation>
-    </message>
-    <message>
-        <source>keys, folders and their order, all at once</source>
-        <translation>Tasten, Ordner und Reihenfolge, alle auf einmal</translation>
-    </message>
-    <message>
         <source>Del ⏏</source>
         <translation>Entf ⏏</translation>
     </message>
@@ -4519,6 +4511,21 @@ F3 lädt es herunter und öffnet es</translation>
     <message>
         <source>Loading %1 …   ·   Esc: stop</source>
         <translation>%1 wird geladen …   ·   Esc: anhalten</translation>
+    </message>
+    <message>
+        <source>Bookmarks…</source>
+        <translation>Lesezeichen…</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n folder(s)</source>
+        <translation>
+            <numerusform>%n Ordner</numerusform>
+            <numerusform>%n Ordner</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>none yet: %1 bookmarks this folder</source>
+        <translation>noch keine: %1 setzt ein Lesezeichen auf diesen Ordner</translation>
     </message>
     <message>
         <source>Eject</source>

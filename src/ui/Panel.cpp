@@ -2027,23 +2027,12 @@ QList<PopupItem> Panel::locationItems()
     add(places, IconCache::themed("user-trash", "user-trash-full"), tr("Trash"), tr("restore or delete for good"), {},
         [this] { emit trashRequested(); });
 
-    // Bookmarks, with their keys; also the ones without a key.
-    for (const FolderHistory::Item& b : FolderHistory::instance().items()) {
-        if (!b.pinned)
-            break;  // pinned ones come first
-        const bool remote = b.path.contains(QLatin1String("://"));
-        const QString name = baseName(b.path).isEmpty() ? b.path : baseName(b.path);
-        add(tr("Bookmarks"), IconCache::themed(remote ? "folder-remote" : "folder", "folder"), name,
-            name == b.path ? QString() : b.path, QStringLiteral("bookmark:") + b.path,
-            [this, p = b.path] { navigate(p); }, b.key);
-        items.last().hintWhenCurrent = false;  // the key, always shown
-        items.last().matchSubtitle = !items.last().subtitle.isEmpty();  // the whole path, not only its name
-        items.last().menu = {{tr("Open"), [this, p = b.path] { navigate(p); }},
-                             {tr("Change key…"), [this, p = b.path] { emit bookmarkEditRequested(p); }},
-                             {tr("Remove bookmark"), [p = b.path] { FolderHistory::instance().setPinned(p, false); }}};
-    }
-    add(tr("Bookmarks"), IconCache::themed("bookmarks-organize", "folder"), tr("Edit bookmarks…"),
-        tr("keys, folders and their order, all at once"), {}, [this] { emit bookmarksWindowRequested(); });
+    // The bookmarks have a list of their own: one place to go, change and remove them.
+    const int bookmarks = int(FolderHistory::instance().pinnedBookmarks().size());
+    add(places, IconCache::themed("bookmarks", "folder"), tr("Bookmarks…"),
+        bookmarks ? plural(tr("%n folder(s)", nullptr, bookmarks), bookmarks) : tr("none yet: %1 bookmarks this folder")
+                                                                  .arg(Keymap::instance().keyText(QStringLiteral("bookmark-this-folder"))),
+        {}, [this] { emit bookmarksRequested(); }, Keymap::instance().keyText(QStringLiteral("bookmarks-key-chains")));
 
     for (const MountPoint& m : listMounts()) {
         if (m.path == QLatin1String("/") || isSystemMount(m))
@@ -2139,12 +2128,6 @@ void Panel::showLocations()
             return it;
         };
         m_locations->keyHandler = [this](QKeyEvent* e, const PopupItem* it) {
-            if (it && it->key.startsWith(QLatin1String("bookmark:")) && e->modifiers() == Qt::ControlModifier &&
-                e->key() == Qt::Key_E) {
-                m_locations->hide();
-                emit bookmarkEditRequested(it->key.mid(9));
-                return true;
-            }
             const bool saved = it && it->key.startsWith(QLatin1String("saved:"));
             const bool recent = it && it->key.startsWith(QLatin1String("recent:"));
             if (e->modifiers() == Qt::ControlModifier &&
@@ -2158,11 +2141,6 @@ void Panel::showLocations()
                 return false;
             if (it->key.startsWith(QLatin1String("recent:"))) {
                 Network::instance().forgetServer(it->key.mid(7));
-                m_locations->setItems(locationItems());
-                return true;
-            }
-            if (it->key.startsWith(QLatin1String("bookmark:"))) {
-                FolderHistory::instance().setPinned(it->key.mid(9), false);
                 m_locations->setItems(locationItems());
                 return true;
             }
