@@ -276,8 +276,7 @@ SettingsDialog::SettingsDialog(MainWindow* window) : QDialog(window), m_window(w
         "QToolButton#segment:hover:!checked { background: @altBase; border-color: @accent; }"
         "QToolButton#segment:checked { background: @accent; color: @accentText; border-color: @accent; }"));
 
-    auto* outer = new QVBoxLayout(this);
-    outer->setContentsMargins(16, 16, 16, 12);
+    auto* outer = dialogLayout(this);
     auto* body = new QHBoxLayout;
     body->setSpacing(18);
     m_nav = new QListWidget(this);

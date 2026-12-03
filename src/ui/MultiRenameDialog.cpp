@@ -276,9 +276,7 @@ MultiRenameDialog::MultiRenameDialog(QList<RenameItem> items, QString folder, QS
     rememberSize(this, QStringLiteral("multiRename"));
     const Theme& t = theme();
 
-    auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(18, 16, 18, 14);
-    layout->setSpacing(10);
+    auto* layout = dialogLayout(this);
     auto dim = [this, &t](const QString& text) {
         auto* l = new QLabel(text, this);
         setThemeStyle(l, QStringLiteral("color: @dimText;"));

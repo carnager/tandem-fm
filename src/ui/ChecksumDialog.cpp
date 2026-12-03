@@ -43,9 +43,7 @@ ChecksumDialog::ChecksumDialog(QStringList paths, QWidget* parent) : QDialog(par
         "QToolButton#segment:hover:!checked { background: @altBase; border-color: @accent; }"
         "QToolButton#segment:checked { background: @accent; color: @accentText; border-color: @accent; }"
         "QTreeWidget::item { padding: 3px 2px; }"));
-    auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(18, 16, 18, 14);
-    layout->setSpacing(10);
+    auto* layout = dialogLayout(this);
 
     if (!m_verify) {
         auto* algos = new QHBoxLayout;

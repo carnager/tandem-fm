@@ -1,4 +1,5 @@
 #include "ui/PermissionsDialog.h"
+#include "ui/DialogSize.h"
 
 #include "core/Util.h"
 #include "ui/IconCache.h"
@@ -109,8 +110,7 @@ PermissionsDialog::PermissionsDialog(QStringList paths, QList<PermInfo> infos, b
     setWindowTitle(n == 1 ? tr("Permissions of %1").arg(baseName(m_paths.first()))
                           : plural(tr("Permissions of %n item(s)", nullptr, n), n));
     resize(620, 0);
-    auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(20, 16, 20, 14);
+    auto* layout = dialogLayout(this);
     layout->setSpacing(6);
 
     // Which items, and where.

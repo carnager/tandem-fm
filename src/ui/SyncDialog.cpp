@@ -331,9 +331,7 @@ SyncDialog::SyncDialog(const QString& left, const QString& right, Runner runner,
         "QLabel#paths { font-weight: 600; }"
         "QLabel#status, QLabel#keys { color: @dimText; }"));
 
-    auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(18, 16, 18, 14);
-    layout->setSpacing(10);
+    auto* layout = dialogLayout(this);
 
     // Top: the two folders, the direction, the rest tucked into a menu.
     auto* top = new QHBoxLayout;

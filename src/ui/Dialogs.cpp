@@ -1,4 +1,5 @@
 #include "ui/Dialogs.h"
+#include "ui/DialogSize.h"
 
 #include "core/Archive.h"
 #include "core/Util.h"
@@ -24,9 +25,7 @@ QString askDestination(QWidget* parent, const QString& title, const QString& lab
     QDialog dlg(parent);
     dlg.setWindowTitle(title);
     dlg.setMinimumWidth(560);
-    auto* layout = new QVBoxLayout(&dlg);
-    layout->setContentsMargins(18, 16, 18, 14);
-    layout->setSpacing(10);
+    auto* layout = dialogLayout(&dlg);
     auto* lbl = new QLabel(label, &dlg);
     lbl->setWordWrap(true);
     auto* edit = new QLineEdit(initial, &dlg);
@@ -80,9 +79,7 @@ std::optional<PackChoice> askPack(QWidget* parent, const QString& what, const QS
     QDialog dlg(parent);
     dlg.setWindowTitle(QObject::tr("Pack"));
     dlg.setMinimumWidth(600);
-    auto* layout = new QVBoxLayout(&dlg);
-    layout->setContentsMargins(18, 16, 18, 14);
-    layout->setSpacing(10);
+    auto* layout = dialogLayout(&dlg);
     auto* intro = new QLabel(QObject::tr("Pack %1 into:").arg(what), &dlg);
     intro->setWordWrap(true);
     layout->addWidget(intro);
@@ -216,9 +213,7 @@ PromptDialog::PromptDialog(const PromptRequest& req, QWidget* parent) : QDialog(
 {
     setWindowTitle(req.jobTitle);
     setMinimumWidth(520);
-    auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(18, 16, 18, 14);
-    layout->setSpacing(10);
+    auto* layout = dialogLayout(this);
 
     auto* title = new QLabel(req.message, this);
     QFont f = title->font();

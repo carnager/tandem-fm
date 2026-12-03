@@ -223,8 +223,7 @@ ShortcutsDialog::ShortcutsDialog(QWidget* parent) : QDialog(parent)
     const QSize avail = parent ? parent->window()->size() : QSize(1300, 860);
     resize(qMin(1240, avail.width() - 60), qMin(820, avail.height() - 60));
     rememberSize(this, QStringLiteral("shortcuts"));
-    auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(22, 18, 22, 16);
+    auto* layout = dialogLayout(this);
     layout->setSpacing(12);
     m_filter = new QLineEdit(this);
     m_filter->setPlaceholderText(tr("Find a shortcut: type what you want to do, or a key"));

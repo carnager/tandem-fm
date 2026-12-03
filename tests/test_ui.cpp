@@ -3476,6 +3476,16 @@ private slots:
         QCOMPARE(dlg.visibleEntries(), 0);
     }
 
+    // Dialogs share their margins.
+    void dialogsShareMargins()
+    {
+        ShortcutsDialog shortcuts(m_window.get());
+        SettingsDialog settings(m_window.get());
+        const QMargins m = shortcuts.layout()->contentsMargins();
+        QCOMPARE(settings.layout()->contentsMargins(), m);
+        QVERIFY(m.left() > 0);
+    }
+
     // Dialogs open at the size they had when last closed.
     void dialogRemembersSize()
     {

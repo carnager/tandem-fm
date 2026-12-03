@@ -105,8 +105,7 @@ ServersDialog::ServersDialog(QWidget* parent, const QString& uri) : QDialog(pare
         "QToolButton#segment[edge=\"last\"] { border-top-right-radius: 6px; border-bottom-right-radius: 6px;"
         "  border-left: none; }"
         "QFrame#divider { background: @border; }"));
-    auto* outer = new QVBoxLayout(this);
-    outer->setContentsMargins(16, 16, 16, 12);
+    auto* outer = dialogLayout(this);
     outer->setSpacing(12);
 
     // Bookmarks | Servers, like the type switch in the form.
@@ -614,8 +613,7 @@ void ServersDialog::importFromSsh()
     dlg.setWindowTitle(tr("Import from SSH config"));
     dlg.resize(520, 420);
     rememberSize(&dlg, QStringLiteral("sshImport"));
-    auto* layout = new QVBoxLayout(&dlg);
-    layout->setContentsMargins(18, 16, 18, 14);
+    auto* layout = dialogLayout(&dlg);
     auto* intro = new QLabel(hosts.isEmpty() ? tr("No hosts found in %1.").arg(sshConfigPath.isEmpty()
                                                                          ? QDir::homePath() + QStringLiteral("/.ssh/config")
                                                                          : sshConfigPath)

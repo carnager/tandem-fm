@@ -2613,8 +2613,7 @@ void MainWindow::createLink()
     QDialog dlg(this);
     dlg.setWindowTitle(single ? tr("Link to %1").arg(baseName(targets.first())) : plural(tr("Links to %n item(s)", nullptr, int(targets.size())), int(targets.size())));
     dlg.setMinimumWidth(560);
-    auto* layout = new QVBoxLayout(&dlg);
-    layout->setContentsMargins(18, 16, 18, 14);
+    auto* layout = dialogLayout(&dlg);
     layout->setSpacing(8);
     layout->addWidget(new QLabel(single ? tr("Create the link as:") : tr("Create the links in:"), &dlg));
     auto* where = new QLineEdit(single ? joinPath(other()->path(), baseName(targets.first())) : other()->path(), &dlg);

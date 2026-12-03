@@ -68,9 +68,7 @@ DiskUsageDialog::DiskUsageDialog(QString root, bool remote, QWidget* parent)
     setWindowTitle(tr("Disk usage"));
     resize(900, 640);
     rememberSize(this, QStringLiteral("diskUsage"));
-    auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(18, 16, 18, 14);
-    layout->setSpacing(10);
+    auto* layout = dialogLayout(this);
     m_crumbs = new QHBoxLayout;
     m_crumbs->setSpacing(2);
     layout->addLayout(m_crumbs);
