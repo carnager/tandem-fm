@@ -2062,31 +2062,7 @@ void MainWindow::commandPalette()
             items.append(it);
         }
     }
-    // The jump key (Ctrl+J) goes on to the folders, keeping what was typed;
-    // the bookmarks key (Ctrl+D) to the bookmarks. The list's own Ctrl+J
-    // (down) would take it otherwise.
-    m_popup->keyHandler = [this](QKeyEvent* e, const PopupItem*) {
-        auto is = [&](const char* id) {
-            for (QAction* a : actions())
-                if (a->property("commandId").toString() == QLatin1String(id))
-                    for (const QKeySequence& k : a->shortcuts())
-                        if (k.count() == 1 && k[0] == e->keyCombination())
-                            return true;
-            return false;
-        };
-        if (is("bookmarks-key-chains")) {
-            QTimer::singleShot(0, this, [this] { openBookmarks(); });
-            return true;
-        }
-        if (!is("jump-to-folder-search"))
-            return false;
-        const QString query = m_popup->query();
-        QTimer::singleShot(0, this, [this, query] {  // not from inside the handler it replaces
-            jumpToFolder();
-            m_popup->setQuery(query);
-        });
-        return true;
-    };
+    m_popup->keyHandler = [this](QKeyEvent* e, const PopupItem*) { return switchPopup(e); };
     m_popup->queryItem = nullptr;
     const QString placeholder = tr("Find a file or run a command");
     const QString jumpKey = keyHint(QStringLiteral("jump-to-folder-search"), false);
@@ -2098,6 +2074,35 @@ void MainWindow::commandPalette()
         m_popup->openOver(m_searchField, placeholder, items, footer);
     else
         m_popup->open(placeholder, items, footer);
+}
+
+// The jump key (Ctrl+J) goes on to the folders, keeping what was typed;
+// the bookmarks key (Ctrl+D) to the bookmarks. The list's own Ctrl+J
+// (down) would take it otherwise.
+bool MainWindow::switchPopup(QKeyEvent* e, const char* current)
+{
+    auto is = [&](const char* id) {
+        for (QAction* a : actions())
+            if (a->property("commandId").toString() == QLatin1String(id))
+                for (const QKeySequence& k : a->shortcuts())
+                    if (k.count() == 1 && k[0] == e->keyCombination())
+                        return true;
+        return false;
+    };
+    if (current && is(current))
+        return true;
+    if (is("bookmarks-key-chains")) {
+        QTimer::singleShot(0, this, [this] { openBookmarks(); });
+        return true;
+    }
+    if (!is("jump-to-folder-search"))
+        return false;
+    const QString query = m_popup->query();
+    QTimer::singleShot(0, this, [this, query] {  // not from inside the handler it replaces
+        jumpToFolder();
+        m_popup->setQuery(query);
+    });
+    return true;
 }
 
 QList<PopupItem> MainWindow::folderItems() const
@@ -2125,6 +2130,8 @@ void MainWindow::jumpToFolder()
 {
     m_popup->queryItem = nullptr;
     m_popup->keyHandler = [this](QKeyEvent* e, const PopupItem* it) {
+        if (switchPopup(e, "jump-to-folder-search"))
+            return true;
         if (!it)
             return false;
         if ((e->modifiers() & Qt::ShiftModifier) && e->key() == Qt::Key_Delete) {
@@ -2157,6 +2164,8 @@ void MainWindow::openBookmarks(const QString& keys)
     }
     m_popup->queryItem = nullptr;
     m_popup->keyHandler = [this](QKeyEvent* e, const PopupItem* it) {
+        if (switchPopup(e, "bookmarks-key-chains"))
+            return true;
         // Shift+Enter: in the other panel; Ctrl+Enter: in a new tab.
         if (it && (e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter) &&
             (e->modifiers() & (Qt::ShiftModifier | Qt::ControlModifier))) {

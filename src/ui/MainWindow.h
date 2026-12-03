@@ -176,6 +176,10 @@ private:
     void commandPalette();
     void jumpToFolder();
     QList<PopupItem> folderItems() const;
+    // In the palette, folder and bookmark lists: their keys go on to each
+    // other, keeping what was typed. True when the key was one of them.
+    // The list's own key (current) does nothing.
+    bool switchPopup(QKeyEvent* e, const char* current = nullptr);
     void toggleQuickView();
     void updateQuickView();
     void setIconTheme(const QString& id);

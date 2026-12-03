@@ -2084,6 +2084,19 @@ private slots:
         QTRY_COMPARE(leftModel()->path(), L("sub/deep"));
         m_left->navigate(L());
         QTRY_COMPARE(leftModel()->path(), L());
+
+        // And between the folders and the bookmarks, both ways, as their
+        // footers say; a list's own key leaves it as it is.
+        QTest::keyClick(m_left->view(), Qt::Key_J, Qt::ControlModifier);
+        QTRY_VERIFY(popup->isVisible());
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_J, Qt::ControlModifier);
+        QVERIFY(popup->findChild<QLineEdit*>()->placeholderText().startsWith(QObject::tr("Jump to a folder")));
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_D, Qt::ControlModifier);
+        QTRY_COMPARE(popup->findChild<QLineEdit*>()->placeholderText(), QObject::tr("Type a bookmark's key"));
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_J, Qt::ControlModifier);
+        QTRY_VERIFY(popup->findChild<QLineEdit*>()->placeholderText().startsWith(QObject::tr("Jump to a folder")));
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_Escape);
+        QTRY_VERIFY(!popup->isVisible());
     }
 
     // Hints name the keys as they are: with modal keys on, the letters.
