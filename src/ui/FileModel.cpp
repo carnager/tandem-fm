@@ -450,15 +450,7 @@ bool FileModel::matchesFilter(const FileEntry& e) const
 {
     if (e.isParent)
         return true;
-    for (const QRegularExpression& rx : m_filterTerms)
-        if (!rx.match(e.name).hasMatch())
-            return false;
-    if (m_filterPatterns.isEmpty())
-        return true;
-    for (const QRegularExpression& rx : m_filterPatterns)
-        if (rx.match(e.name).hasMatch())
-            return true;
-    return false;
+    return m_matcher.matches(e.name);
 }
 
 // Splits `all` (sorted, without "..") into visible and hidden.
@@ -483,16 +475,7 @@ void FileModel::setFilter(const QString& text)
     if (text == m_filter)
         return;
     m_filter = text;
-    m_filterTerms.clear();
-    m_filterPatterns.clear();
-    for (const QString& term : text.split(QLatin1Char(' '), Qt::SkipEmptyParts)) {
-        if (term.contains(QLatin1Char('*')) || term.contains(QLatin1Char('?')))
-            m_filterPatterns.append(QRegularExpression(QRegularExpression::wildcardToRegularExpression(term),
-                                                       QRegularExpression::CaseInsensitiveOption));
-        else
-            m_filterTerms.append(
-                QRegularExpression(QRegularExpression::escape(term), QRegularExpression::CaseInsensitiveOption));
-    }
+    m_matcher = PathMatcher(text);
     beginResetModel();
     std::vector<FileEntry> all;
     all.reserve(m_entries.size() + m_hidden.size());

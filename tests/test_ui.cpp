@@ -2306,6 +2306,16 @@ private slots:
         for (int i = 0; i < 6; ++i)
             QTest::keyClick(QApplication::focusWidget(), Qt::Key_Backspace);
         QTRY_COMPARE(visible(), QStringList({"alpine.jpg"}));
+        // As through all subfolders: a capital makes the case count.
+        auto* field = qobject_cast<QLineEdit*>(QApplication::focusWidget());
+        QVERIFY(field);
+        const QString kept = field->text();
+        field->setText("ALP");
+        QTRY_COMPARE(visible(), QStringList());
+        field->setText("alp");
+        QTRY_COMPARE(visible(), QStringList({"alpha.txt", "alpine.jpg"}));
+        field->setText(kept);
+        QTRY_COMPARE(visible(), QStringList({"alpine.jpg"}));
 
         // Live updates respect the filter.
         writeFile(L("flt/also.jpg"), "x");     // "al" + jpg: shows up
