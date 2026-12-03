@@ -184,15 +184,13 @@ ViewerWindow::ViewerWindow(const QStringList& files, int index, QWidget* parent,
         auto* titles = new QVBoxLayout;
         titles->setSpacing(0);
         auto* caption = new QLabel(tr("PREVIEW"), top);
-        QFont cf = caption->font();
-        cf = sized(cf, TextSize::Badge);
+        QFont cf = sized(caption->font(), TextSize::Badge);
         cf.setWeight(QFont::DemiBold);
         cf.setLetterSpacing(QFont::PercentageSpacing, 112);
         caption->setFont(cf);
         setThemeStyle(caption, QStringLiteral("color: @dimText;"));
         titles->addWidget(caption);
-        QFont big = m_title->font();
-        big = sized(big, TextSize::Heading);
+        QFont big = sized(m_title->font(), TextSize::Heading);
         m_title->setFont(big);
         titles->addSpacing(2);
         titles->addWidget(m_title);
@@ -382,8 +380,7 @@ ViewerWindow::ViewerWindow(const QStringList& files, int index, QWidget* parent,
             keys << tr("%1: details").arg(k);
         auto* hints = new QLabel(keys.join(QStringLiteral("   ·   ")), m_extras);
         setThemeStyle(hints, QStringLiteral("color: @dimText;"));
-        QFont hf = hints->font();
-        hf = sized(hf, TextSize::Small);
+        QFont hf = sized(hints->font(), TextSize::Small);
         hints->setFont(hf);
         el->addWidget(hints);
         m_extras->hide();
@@ -1077,8 +1074,7 @@ void ViewerWindow::fillInfo(const FileInfo& info)
     for (const FileInfoRow& r : info.rows) {
         if (r.key.isEmpty()) {  // section title
             auto* title = new QLabel(r.value.toUpper(), body);
-            QFont f = title->font();
-            f = sized(f, TextSize::Badge);
+            QFont f = sized(title->font(), TextSize::Badge);
             f.setWeight(QFont::DemiBold);
             f.setLetterSpacing(QFont::PercentageSpacing, 112);
             title->setFont(f);

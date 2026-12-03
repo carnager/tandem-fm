@@ -216,8 +216,7 @@ PromptDialog::PromptDialog(const PromptRequest& req, QWidget* parent) : QDialog(
     auto* layout = dialogLayout(this);
 
     auto* title = new QLabel(req.message, this);
-    QFont f = title->font();
-    f = sized(f, TextSize::Larger);
+    QFont f = sized(title->font(), TextSize::Larger);
     f.setWeight(QFont::DemiBold);
     title->setFont(f);
     title->setWordWrap(true);

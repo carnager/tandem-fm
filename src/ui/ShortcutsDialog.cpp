@@ -166,8 +166,7 @@ public:
             last = int(m.capturedEnd());
         }
         addKeys(keys.mid(last));
-        QFont f = font();
-        f = sized(f, TextSize::Small);
+        QFont f = sized(font(), TextSize::Small);
         setFont(f);
         setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     }
@@ -300,8 +299,7 @@ void ShortcutsDialog::rebuild()
         // Shortest column next, so the columns end at about the same height.
         const int c = int(std::min_element(heights.begin(), heights.end()) - heights.begin());
         auto* head = new QLabel(name.toUpper(), m_page);
-        QFont hf = head->font();
-        hf = sized(hf, TextSize::Badge);
+        QFont hf = sized(head->font(), TextSize::Badge);
         hf.setBold(true);
         hf.setLetterSpacing(QFont::PercentageSpacing, 108);
         head->setFont(hf);

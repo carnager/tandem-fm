@@ -130,8 +130,7 @@ void PopupDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QM
     QStyleOptionViewItem o = opt;
     if (const QString header = model->header(idx.row()); !header.isEmpty()) {
         const int h = opt.fontMetrics.height() + 14;
-        QFont f = opt.font;
-        f = sized(f, TextSize::Small);
+        QFont f = sized(opt.font, TextSize::Small);
         f.setBold(true);
         f.setLetterSpacing(QFont::PercentageSpacing, 108);
         p->setFont(f);
@@ -163,8 +162,7 @@ void PopupDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QM
     // Badge (kind of place) as a tinted tag at the right edge; its hue
     // follows the text, so the same kind always looks the same.
     if (!it->badge.isEmpty()) {
-        QFont bf = opt.font;
-        bf = sized(bf, TextSize::Badge);
+        QFont bf = sized(opt.font, TextSize::Badge);
         bf.setBold(true);
         bf.setLetterSpacing(QFont::PercentageSpacing, 106);
         const QFontMetrics bfm(bf);
@@ -184,8 +182,7 @@ void PopupDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QM
     }
     // Hint (shortcut) as a small key cap on the right.
     if (!it->hint.isEmpty() && (!it->hintWhenCurrent || (opt.state & QStyle::State_Selected))) {
-        QFont hf = opt.font;
-        hf = sized(hf, TextSize::Small);
+        QFont hf = sized(opt.font, TextSize::Small);
         const QFontMetrics hfm(hf);
         const int w = hfm.horizontalAdvance(it->hint) + 14;
         const QRect cap(r.right() - w, r.top() + (r.height() - hfm.height() - 6) / 2, w, hfm.height() + 6);
@@ -203,8 +200,7 @@ void PopupDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QM
         drawHighlighted(p, r, it->title, pos, opt.font, t.text, t.accent);
     } else {
         // Title, then the subtitle (category or path) dimmed beside it.
-        QFont sub = opt.font;
-        sub = sized(sub, TextSize::Small);
+        QFont sub = sized(opt.font, TextSize::Small);
         // Matched letters are drawn bold: room for them all being bold.
         QFont bold = opt.font;
         bold.setBold(true);

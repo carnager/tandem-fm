@@ -73,8 +73,7 @@ protected:
             p.drawRoundedRect(QRectF(rect()).adjusted(1.5, 1.5, -1.5, -1.5), 8, 8);
         }
         const QFontMetrics fm(font());
-        QFont kf = font();
-        kf = sized(kf, TextSize::Badge);
+        QFont kf = sized(font(), TextSize::Badge);
         kf.setWeight(QFont::DemiBold);
         const QFontMetrics kfm(kf);
         int x = 12;
@@ -109,8 +108,7 @@ private:
     QString text() const { return m_detail.isEmpty() ? m_label : m_label + QLatin1Char(' ') + m_detail; }
     int capsWidth() const
     {
-        QFont kf = font();
-        kf = sized(kf, TextSize::Badge);
+        QFont kf = sized(font(), TextSize::Badge);
         const QFontMetrics kfm(kf);
         int w = 0;
         for (const QString& k : m_keys)
