@@ -254,7 +254,8 @@ void DiskUsageDialog::deleteSelected(bool confirm)
                                             .arg(formatSize(bytes))
                                       : plural(tr("Move %n item(s) (%1) to the trash?", nullptr, int(paths.size())), int(paths.size()))
                                             .arg(formatSize(bytes));
-        if (QMessageBox::question(this, windowTitle(), text) != QMessageBox::Yes)
+        const auto keep = m_remote ? QMessageBox::No : QMessageBox::Yes;  // Enter undoes nothing for good
+        if (QMessageBox::question(this, windowTitle(), text, QMessageBox::Yes | QMessageBox::No, keep) != QMessageBox::Yes)
             return;
     }
     emit deleteRequested(paths, !m_remote);

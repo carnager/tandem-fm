@@ -5417,13 +5417,15 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(readFile(srv + "/www/renamed.txt"), QByteArray("edited"), 10000);
         QSettings().remove("tools/editor");
 
-        // F8 on a server: permanent (no trash), says so.
+        // F8 on a server: permanent (no trash), says so; Enter alone keeps it.
         m_window->activateWindow();
         QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
         QString info;
+        bool enterKeeps = false;
         answerNextDialog([&](QWidget* w) {
             if (auto* box = qobject_cast<QMessageBox*>(w)) {
                 info = box->informativeText();
+                enterKeeps = box->defaultButton() == box->button(QMessageBox::No);
                 box->button(QMessageBox::Yes)->click();
             }
         });
@@ -5432,6 +5434,7 @@ private slots:
         QTest::keyClick(m_right->view(), Qt::Key_F8);
         QTRY_VERIFY(!QFile::exists(srv + "/www/assets"));
         QVERIFY(info.contains("no trash"));
+        QVERIFY(enterKeeps);
         QTRY_COMPARE(rightModel()->rowOf("assets"), -1);
 
         // Up to the server root, which can't go further.

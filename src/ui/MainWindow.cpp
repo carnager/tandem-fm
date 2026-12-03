@@ -1380,7 +1380,8 @@ void MainWindow::deleteSelected(bool permanent)
                                : shareNoTrash ? tr("This is on a network share, which has no trash. It cannot be undone.")
                                               : tr("This cannot be undone."));
     box.setStandardButtons(QMessageBox::Yes | QMessageBox::No);
-    box.setDefaultButton(QMessageBox::Yes);
+    // Enter confirms, as in Total Commander; not when it can't be undone.
+    box.setDefaultButton(permanent ? QMessageBox::No : QMessageBox::Yes);
     if (box.exec() != QMessageBox::Yes)
         return;
     m_jobs->add(new DeleteJob(paths, !permanent));
