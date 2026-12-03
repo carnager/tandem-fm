@@ -2129,6 +2129,11 @@ private slots:
         QTRY_VERIFY(popup->isVisible());
         QTest::keyClicks(QApplication::focusWidget(), "deep");
         QTRY_VERIFY(!popup->currentItem() || popup->currentItem()->key != L("sub/deep"));
+        // Nor the files here: quick search and the filter have them.
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_A, Qt::ControlModifier);
+        QTest::keyClicks(QApplication::focusWidget(), "file10.txt");
+        QTest::qWait(100);
+        QVERIFY(!popup->currentItem() || popup->currentItem()->title != QString("file10.txt"));
         QTest::keyClick(QApplication::focusWidget(), Qt::Key_D, Qt::ControlModifier);
         QTRY_COMPARE(popup->findChild<QLineEdit*>()->placeholderText(), QObject::tr("Type a bookmark's key"));
         QTest::keyClick(QApplication::focusWidget(), Qt::Key_Escape);

@@ -3158,6 +3158,18 @@ Enter: im Hintergrund   ·   Strg+Enter: im Terminal   ·   ↑↓: Verlauf</tra
         <translation>Aus %1 löschen</translation>
     </message>
     <message>
+        <source>Run a command</source>
+        <translation>Befehl ausführen</translation>
+    </message>
+    <message>
+        <source>Enter: run</source>
+        <translation>Enter: ausführen</translation>
+    </message>
+    <message>
+        <source>Enter: run   ·   %1: visited folders   ·   %2: bookmarks</source>
+        <translation>Enter: ausführen   ·   %1: besuchte Ordner   ·   %2: Lesezeichen</translation>
+    </message>
+    <message>
         <source>Change key…</source>
         <translation>Taste ändern…</translation>
     </message>
@@ -3300,10 +3312,6 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Zuletzt benutzt</translation>
     </message>
     <message>
-        <source>Enter: run or open</source>
-        <translation>Enter: ausführen oder öffnen</translation>
-    </message>
-    <message>
         <source>Jump to a folder: type parts of its path</source>
         <translation>Zu einem Ordner springen: Teile des Pfads eingeben</translation>
     </message>
@@ -3351,16 +3359,8 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>%1 wird entpackt …</translation>
     </message>
     <message>
-        <source>Find a file or run a command</source>
-        <translation>Eine Datei finden oder einen Befehl ausführen</translation>
-    </message>
-    <message>
         <source>Delete %1 permanently?</source>
         <translation>%1 endgültig löschen?</translation>
-    </message>
-    <message>
-        <source>Enter: run or open   ·   %1: visited folders   ·   %2: bookmarks</source>
-        <translation>Enter: ausführen oder öffnen   ·   %1: besuchte Ordner   ·   %2: Lesezeichen</translation>
     </message>
     <message>
         <source>Enter: go   ·   Shift+Del: forget   ·   %1: bookmarks</source>
@@ -3538,10 +3538,6 @@ F3 lädt es herunter und öffnet es</translation>
     <message>
         <source>Commands</source>
         <translation>Befehle</translation>
-    </message>
-    <message>
-        <source>Files in %1</source>
-        <translation>Dateien in %1</translation>
     </message>
     <message>
         <source>Type a bookmark&apos;s key</source>

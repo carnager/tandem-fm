@@ -1957,7 +1957,7 @@ QWidget* MainWindow::createTopBar(QWidget* parent)
     m_menuButton = menuButton;
     l->addStretch(1);
     m_searchField = new QPushButton(IconCache::themed("edit-find", "system-search"),
-                                    tr("Find a file or run a command"), bar);
+                                    tr("Run a command"), bar);
     m_searchField->setObjectName(QStringLiteral("searchField"));
     m_searchField->setFocusPolicy(Qt::NoFocus);
     m_searchField->setCursor(Qt::IBeamCursor);
@@ -2049,37 +2049,16 @@ void MainWindow::commandPalette()
     });
     for (PopupItem& it : items)
         it.section = rank(it) < kRecentShown ? tr("Recently used") : tr("Commands");
-    // Folders have their own lists (Ctrl+J, Ctrl+D): here they crowded out
-    // the commands, the often visited ones most of all.
-    Panel* p = active();
-    if (DirTab* t = p->tab(); t && !t->isSearch()) {
-        const QString dir = p->path();
-        const QString here = tr("Files in %1").arg(baseName(dir));
-        for (int r = 0; r < t->model()->count() && r < 2000; ++r) {
-            const FileEntry* e = t->model()->entry(r);
-            if (!e || e->isParent)
-                continue;
-            PopupItem it;
-            it.title = e->name;
-            it.icon = IconCache::forEntry(*e);
-            it.section = here;
-            const QString name = e->name;
-            QPointer<Panel> panel(p);
-            it.run = [panel, dir, name] {
-                if (panel)
-                    panel->navigate(dir, name);  // the cursor goes to it
-            };
-            items.append(it);
-        }
-    }
+    // Folders have their own lists (Ctrl+J, Ctrl+D), the files in this one
+    // quick search and the filter: here they crowded out the commands.
     m_popup->keyHandler = [this](QKeyEvent* e, const PopupItem*) { return switchPopup(e); };
     m_popup->queryItem = nullptr;
-    const QString placeholder = tr("Find a file or run a command");
+    const QString placeholder = tr("Run a command");
     const QString jumpKey = keyHint(QStringLiteral("jump-to-folder-search"), false);
     const QString marksKey = keyHint(QStringLiteral("bookmarks-key-chains"), false);
     const QString footer = jumpKey.isEmpty() || marksKey.isEmpty()
-                               ? tr("Enter: run or open")
-                               : tr("Enter: run or open   ·   %1: visited folders   ·   %2: bookmarks").arg(jumpKey, marksKey);
+                               ? tr("Enter: run")
+                               : tr("Enter: run   ·   %1: visited folders   ·   %2: bookmarks").arg(jumpKey, marksKey);
     if (m_searchField && m_searchField->isVisible())
         m_popup->openOver(m_searchField, placeholder, items, footer);
     else
