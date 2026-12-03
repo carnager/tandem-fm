@@ -131,6 +131,18 @@ private:
     QString m_full, m_brief;
 };
 
+// A folder in a picker: its name, the whole path below to match on too.
+PopupItem folderRow(const QString& path)
+{
+    PopupItem it;
+    it.key = path;
+    it.title = baseName(path).isEmpty() || path == QLatin1String("/") ? path : baseName(path);
+    it.subtitle = it.title == path ? QString() : path;
+    it.matchSubtitle = !it.subtitle.isEmpty();
+    it.icon = IconCache::themed(isRemoteLocation(path) ? "folder-remote" : "folder", "folder");
+    return it;
+}
+
 QString describeItems(const QStringList& paths)
 {
     if (paths.size() == 1)
@@ -1263,11 +1275,7 @@ void MainWindow::copyOrMoveTo(CopyJob::Mode mode, QWidget* anchor)
         if (path.isEmpty() || seen.contains(path))
             return;
         seen.insert(path);
-        PopupItem it;
-        it.key = path;
-        it.title = path == QLatin1String("/") ? path : baseName(path);
-        it.subtitle = path;
-        it.matchSubtitle = true;
+        PopupItem it = folderRow(path);
         it.hint = hint;
         it.icon = icon;
         it.section = section;
@@ -2096,15 +2104,9 @@ bool MainWindow::switchPopup(QKeyEvent* e, const char* current)
 
 QList<PopupItem> MainWindow::folderItems() const
 {
-    static const QIcon folder = IconCache::themed("folder");
     QList<PopupItem> items;
     for (const FolderHistory::Item& f : FolderHistory::instance().items()) {
-        PopupItem it;
-        it.key = f.path;
-        it.title = f.path == QLatin1String("/") ? f.path : baseName(f.path);
-        it.subtitle = f.path;
-        it.matchSubtitle = true;
-        it.icon = folder;
+        PopupItem it = folderRow(f.path);
         // How well it matches comes first; frecency nudges (zoxide-like), and
         // being a bookmark a little more. Bookmarks have Ctrl+D of their own.
         it.bonus = int(12 * std::log2(1 + f.frecency)) + (f.pinned ? 24 : 0);
@@ -2135,21 +2137,15 @@ void MainWindow::jumpToFolder()
                       .arg(keyHint(QStringLiteral("bookmarks-key-chains"), false)));
 }
 
-// Bookmarks like the palette: keys jump at once, a space first searches by name.
 // The one list of bookmarks: go to one (by its key or its name), change its
 // key, remove it; the editor for all at once is its last row.
 QList<PopupItem> MainWindow::bookmarkItems()
 {
     QList<PopupItem> items;
     for (const FolderHistory::Bookmark& b : FolderHistory::instance().pinnedBookmarks()) {
-        PopupItem it;
-        it.icon = IconCache::themed(b.path.contains(QLatin1String("://")) ? "folder-remote" : "folder", "folder");
-        it.title = baseName(b.path).isEmpty() ? b.path : baseName(b.path);
-        it.subtitle = it.title == b.path ? QString() : b.path;
-        it.matchSubtitle = !it.subtitle.isEmpty();  // the whole path, not only its name
+        PopupItem it = folderRow(b.path);
         it.hint = b.key;
         it.chord = b.key;
-        it.key = b.path;
         it.run = [this, path = b.path] { active()->navigate(path); };
         it.menu = {{tr("Open"), it.run},
                    {tr("Change key…"), [this, path = b.path] { m_chords->openAssign(path); }},
