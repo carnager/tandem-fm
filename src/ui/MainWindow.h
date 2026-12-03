@@ -115,7 +115,6 @@ private:
     Workspace currentWorkspace() const;
     void openWorkspace(const Workspace& workspace);
     void showWorkspaces();
-    void saveWorkspacePicker();
     void saveCurrentAsWorkspace(int id, const QString& name);
     void installWorkspaceCommands();
     void makeFile(const QString& given = {});

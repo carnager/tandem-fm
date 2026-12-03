@@ -705,6 +705,23 @@ private slots:
         QTRY_VERIFY(m_right->isActive());
         QTRY_COMPARE(leftModel()->path(), L("sub"));
 
+        // Alt+W, Ctrl+S: the open tabs in its place.
+        m_right->replaceTabs({R(), L()}, 1);
+        QTRY_COMPARE(rightModel()->path(), L());
+        m_right->view()->setFocus();
+        QTRY_VERIFY(m_right->isActive());
+        QTest::keyClick(m_right->view(), Qt::Key_W, Qt::AltModifier);
+        QTRY_VERIFY((popup = visiblePopup()));
+        QTest::keyClicks(QApplication::focusWidget(), "Project");
+        QTRY_VERIFY(popup->currentItem() && popup->currentItem()->title == "Project");
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_S, Qt::ControlModifier);
+        QTRY_VERIFY(!popup->isVisible());
+        QCOMPARE(Workspaces::all().size(), 1);
+        QCOMPARE(Workspaces::byId(saved.id)->right.paths, QStringList({R(), L()}));
+        Workspaces::save(saved);  // as it was, for what follows
+        m_right->replaceTabs({R()}, 0);
+        QTRY_COMPARE(rightModel()->path(), R());
+
         // Settings › Startup: renamed in place, the command follows; deleted, it goes.
         {
             SettingsDialog settings(m_window.get());

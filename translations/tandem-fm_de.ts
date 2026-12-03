@@ -2893,10 +2893,6 @@ Enter: im Hintergrund   ·   Strg+Enter: im Terminal   ·   ↑↓: Verlauf</tra
         <translation>Arbeitsbereiche…</translation>
     </message>
     <message>
-        <source>Save workspace…</source>
-        <translation>Arbeitsbereich speichern…</translation>
-    </message>
-    <message>
         <source>Open workspace</source>
         <translation>Arbeitsbereich öffnen</translation>
     </message>
@@ -3190,6 +3186,10 @@ Enter: im Hintergrund   ·   Strg+Enter: im Terminal   ·   ↑↓: Verlauf</tra
         <translation>Keine Vorschau offen (%1)</translation>
     </message>
     <message>
+        <source>Enter: open, in place of the tabs in both panels   ·   Ctrl+S: save the open tabs in its place   ·   Settings › Startup: rename, delete</source>
+        <translation>Enter: öffnen, anstelle der Tabs in beiden Panels   ·   Strg+S: die offenen Tabs an seiner Stelle speichern   ·   Einstellungen › Start: umbenennen, löschen</translation>
+    </message>
+    <message>
         <source>1–%1: put it there   ·   Enter: shelf %2   ·   Esc: cancel</source>
         <translation>1–%1: dort ablegen   ·   Enter: Regal %2   ·   Esc: abbrechen</translation>
     </message>
@@ -3314,10 +3314,6 @@ F3 lädt es herunter und öffnet es</translation>
     <message>
         <source>Jump to a folder: type parts of its path</source>
         <translation>Zu einem Ordner springen: Teile des Pfads eingeben</translation>
-    </message>
-    <message>
-        <source>Enter: save   ·   %1 opens one</source>
-        <translation>Enter: speichern   ·   %1 öffnet einen</translation>
     </message>
     <message>
         <source>Already on shelf %1</source>
@@ -3918,20 +3914,8 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Arbeitsbereich öffnen, oder einen neuen Namen tippen, um die offenen Tabs zu speichern</translation>
     </message>
     <message>
-        <source>Enter: open, in place of the tabs in both panels   ·   Settings › Startup: rename, delete</source>
-        <translation>Enter: öffnen, anstelle der Tabs in beiden Panels   ·   Einstellungen › Start: umbenennen, löschen</translation>
-    </message>
-    <message>
         <source>Replace with the open tabs</source>
         <translation>Durch die offenen Tabs ersetzen</translation>
-    </message>
-    <message>
-        <source>Save as “%1”</source>
-        <translation>Als „%1“ speichern</translation>
-    </message>
-    <message>
-        <source>Save the open tabs as a workspace: type a name</source>
-        <translation>Offene Tabs als Arbeitsbereich speichern: tippe einen Namen</translation>
     </message>
     <message>
         <source>Workspaces</source>

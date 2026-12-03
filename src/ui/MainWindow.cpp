@@ -482,7 +482,6 @@ void MainWindow::createMenus()
                    QStringLiteral("tab-%1").arg(i));
     tabs->addSeparator();
     addCommand(tabs, QT_TR_NOOP("Workspaces…"), {K(Qt::ALT | Qt::Key_W)}, [this] { showWorkspaces(); });
-    addCommand(tabs, QT_TR_NOOP("Save workspace…"), {}, [this] { saveWorkspacePicker(); });
     m_workspaceMenu = tabs->addMenu(tr("Open workspace"));
     installWorkspaceCommands();
 
@@ -3897,7 +3896,8 @@ void MainWindow::saveCurrentAsWorkspace(int id, const QString& name)
     active()->showMessage(tr("Workspace “%1” saved").arg(w.name));
 }
 
-// Alt+W: open one; a name that isn't there yet saves the open tabs under it.
+// Alt+W: open one; a name that isn't there yet saves the open tabs under it,
+// Ctrl+S saves them in place of the one picked.
 void MainWindow::showWorkspaces()
 {
     QList<PopupItem> items;
@@ -3910,10 +3910,20 @@ void MainWindow::showWorkspaces()
         for (QAction* a : std::as_const(m_workspaceActions))
             if (a->property("commandId").toString() == QStringLiteral("workspace-%1").arg(w.id))
                 it.hint = a->shortcut().toString(QKeySequence::NativeText);
+        it.key = QString::number(w.id);
         it.run = [this, w] { openWorkspace(w); };
+        it.menu = {{tr("Open"), it.run}, {tr("Replace with the open tabs"), [this, w] { saveCurrentAsWorkspace(w.id, w.name); }}};
         items.append(it);
     }
-    m_popup->keyHandler = nullptr;
+    m_popup->keyHandler = [this](QKeyEvent* e, const PopupItem* it) {
+        if (!it || it->key.isEmpty() || e->key() != Qt::Key_S || e->modifiers() != Qt::ControlModifier)
+            return false;
+        if (const std::optional<Workspace> w = Workspaces::byId(it->key.toInt())) {
+            m_popup->hide();
+            saveCurrentAsWorkspace(w->id, w->name);
+        }
+        return true;
+    };
     m_popup->queryItem = [this](const QString& query) -> std::optional<PopupItem> {
         const QString name = query.trimmed();
         if (name.isEmpty() || Workspaces::byName(name))
@@ -3927,38 +3937,8 @@ void MainWindow::showWorkspaces()
     };
     m_popup->open(items.isEmpty() ? tr("No workspaces yet: type a name to save the open tabs")
                                   : tr("Open a workspace, or type a new name to save the open tabs"),
-                  items, tr("Enter: open, in place of the tabs in both panels   ·   Settings › Startup: rename, delete"));
-}
-
-// Saves the open tabs: under a new name, or in place of a workspace.
-void MainWindow::saveWorkspacePicker()
-{
-    QList<PopupItem> items;
-    const QIcon icon = IconCache::themed("view-split-left-right", "folder");
-    for (const Workspace& w : Workspaces::all()) {
-        PopupItem it;
-        it.title = w.name;
-        it.subtitle = tr("Replace with the open tabs");
-        it.icon = icon;
-        const int id = w.id;
-        const QString name = w.name;
-        it.run = [this, id, name] { saveCurrentAsWorkspace(id, name); };
-        items.append(it);
-    }
-    m_popup->keyHandler = nullptr;
-    m_popup->queryItem = [this](const QString& query) -> std::optional<PopupItem> {
-        const QString name = query.trimmed();
-        if (name.isEmpty() || Workspaces::byName(name))
-            return std::nullopt;
-        PopupItem it;
-        it.title = tr("Save as “%1”").arg(name);
-        it.icon = IconCache::themed("document-save", "document-save");
-        it.bonus = 1000;
-        it.run = [this, name] { saveCurrentAsWorkspace(0, name); };
-        return it;
-    };
-    m_popup->open(tr("Save the open tabs as a workspace: type a name"), items,
-                  tr("Enter: save   ·   %1 opens one").arg(keyHint(QStringLiteral("workspaces"), false)));
+                  items, tr("Enter: open, in place of the tabs in both panels   ·   Ctrl+S: save the open tabs in its place   ·   "
+                            "Settings › Startup: rename, delete"));
 }
 
 // Each workspace is a command too, so it can have a key (Keys page, keys.toml).
