@@ -104,6 +104,7 @@ public:
     void startSearchBar();  // Alt+F7
     void clearFilter();
     void showMountMenu();
+    void updateKeyHints();  // tooltips naming keys, after they changed
     void showLocations();
     void toggleThumbnails();  // remembered for this folder
     void applyViewMode();

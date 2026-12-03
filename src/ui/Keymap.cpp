@@ -301,6 +301,18 @@ void Keymap::ensureFile()
     load();
 }
 
+QString Keymap::keyText(const QString& id) const
+{
+    QStringList keys;
+    if (const auto set = commandKeys(id))
+        keys = *set;
+    else
+        for (const Command& c : m_commands)
+            if (c.id == id)
+                keys = c.defaults;
+    return keys.isEmpty() ? QString() : QKeySequence(keys.first(), QKeySequence::PortableText).toString(QKeySequence::NativeText);
+}
+
 std::optional<QStringList> Keymap::commandKeys(const QString& id) const
 {
     const auto it = m_commandKeys.constFind(id);

@@ -3163,6 +3163,22 @@ private slots:
         write(text);
         QTRY_COMPARE(copy->shortcuts(), QList<QKeySequence>({QKeySequence(Qt::Key_F2), QKeySequence(Qt::CTRL | Qt::Key_F5)}));
 
+        // Hints name the keys as they are now, also outside the menus.
+        const auto locationsTip = [&] {
+            for (auto* b : m_left->findChildren<QToolButton*>())
+                if (b->toolTip().startsWith("Locations"))
+                    return b->toolTip();
+            return QString();
+        };
+        QCOMPARE(locationsTip(), QString("Locations (Alt+F1 / Alt+F2)"));
+        QCOMPARE(km.keyText("preview"), QString("Ctrl+Q"));
+        write(QString(text).replace("# locations-left = \"Alt+F1\"", "locations-left = \"Alt+L\"")
+                  .replace("# preview = \"Ctrl+Q\"", "preview = \"Ctrl+Alt+V\""));
+        QTRY_COMPARE(locationsTip(), QString("Locations (Alt+L / Alt+F2)"));
+        QCOMPARE(km.keyText("preview"), QString("Ctrl+Alt+V"));
+        write(text);
+        QTRY_COMPARE(km.keyText("preview"), QString("Ctrl+Q"));
+
         m_left->navigate(L());
         QTRY_COMPARE(leftModel()->path(), L());
         QTRY_VERIFY(!m_left->tab()->isLoading());

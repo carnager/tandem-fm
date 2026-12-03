@@ -11,6 +11,7 @@
 #include "core/FileOps.h"
 #include "core/Util.h"
 #include "ui/IconCache.h"
+#include "ui/Keymap.h"
 #include "ui/Theme.h"
 #include "ui/viewer/BlockCache.h"
 #include "ui/viewer/FileInfo.h"
@@ -235,7 +236,9 @@ ViewerWindow::ViewerWindow(const QStringList& files, int index, QWidget* parent,
         m_segPreview->setText(tr("Preview"));
         m_segDetails = new QToolButton(m_segment);
         m_segDetails->setText(tr("Details"));
-        m_segDetails->setToolTip(tr("Everything about the file (Ctrl+I)"));
+        const QString detailsKey = Keymap::instance().keyText(QStringLiteral("preview-details-instead-of-content"));
+        m_segDetails->setToolTip(detailsKey.isEmpty() ? tr("Everything about the file")
+                                                       : tr("Everything about the file (%1)").arg(detailsKey));
         for (QToolButton* b : {m_segPreview, m_segDetails}) {
             b->setCheckable(true);
             b->setFocusPolicy(Qt::NoFocus);
@@ -385,7 +388,12 @@ ViewerWindow::ViewerWindow(const QStringList& files, int index, QWidget* parent,
         al->setContentsMargins(0, 0, 0, 0);
         al->setSpacing(6);
         el->addWidget(m_actionsBox);
-        auto* hints = new QLabel(tr("Ctrl+Q  hide   ·   Ctrl+I  details"), m_extras);
+        QStringList keys;
+        if (const QString k = Keymap::instance().keyText(QStringLiteral("preview")); !k.isEmpty())
+            keys << tr("%1: hide").arg(k);
+        if (const QString k = Keymap::instance().keyText(QStringLiteral("preview-details-instead-of-content")); !k.isEmpty())
+            keys << tr("%1: details").arg(k);
+        auto* hints = new QLabel(keys.join(QStringLiteral("   ·   ")), m_extras);
         setThemeStyle(hints, QStringLiteral("color: @dimText;"));
         QFont hf = hints->font();
         hf.setPointSizeF(hf.pointSizeF() * 0.88);

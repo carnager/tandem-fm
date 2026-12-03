@@ -805,7 +805,8 @@ void PickWindow::showMarks()
         keys = tr("Enter choose   ·   → open folder");
         break;
     case PickRequest::Kind::Folder:
-        keys = tr("Enter choose   ·   → open folder   ·   Ctrl+Enter this folder");
+        keys = tr("Enter choose   ·   → open folder   ·   %1 this folder")
+                   .arg(QKeySequence(Qt::CTRL | Qt::Key_Return).toString(QKeySequence::NativeText));
         break;
     case PickRequest::Kind::Save:
         keys = tr("Tab name or search   ·   → open folder");
@@ -814,7 +815,7 @@ void PickWindow::showMarks()
     if (m_request.multiple)
         keys += sep + tr("Space mark");
     if (m_request.filters.size() > 1)
-        keys += sep + tr("Ctrl+T file type");
+        keys += sep + tr("%1 file type").arg(QKeySequence(Qt::CTRL | Qt::Key_T).toString(QKeySequence::NativeText));
     if (!m_bookmarkKeys.isEmpty())
         keys += QStringLiteral("   ·   ") + tr("%1 bookmarks").arg(m_bookmarkKeys.first().toString(QKeySequence::NativeText));
     if (!m_jumpKeys.isEmpty())

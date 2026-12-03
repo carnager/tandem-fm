@@ -2,6 +2,7 @@
 
 #include "core/ExifDate.h"
 #include "core/Util.h"
+#include "ui/Keymap.h"
 #include "ui/Theme.h"
 #include "ui/DialogSize.h"
 
@@ -398,10 +399,15 @@ MultiRenameDialog::MultiRenameDialog(QList<RenameItem> items, QString folder, QS
     bottom->addWidget(m_summary, 1);
     auto* inEditor = new QPushButton(tr("Edit names in editor…"), this);
     inEditor->setAutoDefault(false);
-    inEditor->setToolTip(tr("Rename with your text editor, one name per line (Ctrl+E)"));
+    // The key "Rename in text editor…" has, here too.
+    const QString editorKey = Keymap::instance().keyText(QStringLiteral("rename-in-text-editor"));
+    inEditor->setToolTip(editorKey.isEmpty() ? tr("Rename with your text editor, one name per line")
+                                             : tr("Rename with your text editor, one name per line (%1)").arg(editorKey));
     connect(inEditor, &QPushButton::clicked, this, [this] { done(EditInEditor); });
-    auto* toEditor = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_E), this);
-    connect(toEditor, &QShortcut::activated, this, [this] { done(EditInEditor); });
+    if (!editorKey.isEmpty()) {
+        auto* toEditor = new QShortcut(QKeySequence(editorKey, QKeySequence::NativeText), this);
+        connect(toEditor, &QShortcut::activated, this, [this] { done(EditInEditor); });
+    }
     auto* cancel = new QPushButton(tr("Cancel"), this);
     cancel->setAutoDefault(false);
     m_rename = new QPushButton(tr("Rename"), this);

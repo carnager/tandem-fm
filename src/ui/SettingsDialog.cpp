@@ -314,6 +314,12 @@ SettingsDialog::SettingsDialog(MainWindow* window) : QDialog(window), m_window(w
     m_nav->setCurrentRow(0);
 }
 
+QString SettingsDialog::withKey(const QString& text, const char* commandId) const
+{
+    const QString key = m_window->keyHint(QLatin1String(commandId), false);
+    return key.isEmpty() ? text : QStringLiteral("%1 (%2)").arg(text, key);
+}
+
 void SettingsDialog::showPage(int index)
 {
     m_nav->setCurrentRow(index);
@@ -494,7 +500,7 @@ QWidget* SettingsDialog::appearancePage()
     icons->setMaximumWidth(320);
     page.add(tr("Icons"), icons);
 
-    page.add(tr("Preview (Ctrl+Q)"),
+    page.add(withKey(tr("Preview"), "preview"),
              segments(this, {{QStringLiteral("each"), tr("Below each panel")}, {QStringLiteral("bottom"), tr("Below both")},
                              {QStringLiteral("right"), tr("On the right")}},
                       m_window->previewMode(), [this](const QString& code) { m_window->setPreviewPosition(code); }));
@@ -516,7 +522,7 @@ QWidget* SettingsDialog::appearancePage()
         });
         return box;
     };
-    page.add(tr("In the file lists"), toggle(tr("Show hidden files (Ctrl+H)"), m_window->m_hiddenAction));
+    page.add(tr("In the file lists"), toggle(withKey(tr("Show hidden files"), "show-hidden-files"), m_window->m_hiddenAction));
     page.add(QString(), toggle(tr("Show Git status (changed, new, ignored files)"), m_window->m_actions.value(QStringLiteral("git"))));
     auto* colors = new QCheckBox(tr("Color file names by type"), this);
     colors->setObjectName(QStringLiteral("fileColors"));
@@ -529,7 +535,7 @@ QWidget* SettingsDialog::appearancePage()
     page.add(QString(), colors,
              tr("Programs, pictures, videos, music, archives and documents, in colours that suit the theme. Own "
                 "rules go in a theme's \"files\" section."));
-    auto* menu = new QCheckBox(tr("Show the menu bar (Ctrl+Shift+M)"), this);
+    auto* menu = new QCheckBox(withKey(tr("Show the menu bar"), "toggle-menu-bar"), this);
     menu->setChecked(m_window->menuBar()->isVisible());
     connect(menu, &QCheckBox::toggled, this, [this](bool on) {
         m_window->showMenuBar(on);
@@ -858,10 +864,10 @@ QWidget* SettingsDialog::toolsPage()
     form->setLabelAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     for (const auto& [group, label] : groups)
         form->addRow(tr(label), editorBox(editors, QLatin1String(group)));
-    page.add(tr("Editors (F4)"), editors,
+    page.add(withKey(tr("Editors"), "edit"), editors,
              tr("An app from the list (terminal apps open in the terminal below), or a command the file is "
                 "added to. Other files open in their default app."));
-    page.add(tr("Terminal (Ctrl+Alt+T)"),
+    page.add(withKey(tr("Terminal"), "open-terminal-here"),
              programBox(this, QStringLiteral("tools/terminal"),
                         {QStringLiteral("kitty"), QStringLiteral("alacritty"), QStringLiteral("foot"), QStringLiteral("wezterm"),
                          QStringLiteral("ghostty"), QStringLiteral("konsole"), QStringLiteral("gnome-terminal"),
@@ -878,7 +884,7 @@ QWidget* SettingsDialog::toolsPage()
     names->setText(QSettings().value(QStringLiteral("tools/nameEditor")).toString());
     connect(names, &QLineEdit::editingFinished, this,
             [names] { QSettings().setValue(QStringLiteral("tools/nameEditor"), names->text().trimmed()); });
-    page.add(tr("Renaming in an editor (Ctrl+E)"), names,
+    page.add(withKey(tr("Renaming in an editor"), "rename-in-text-editor"), names,
              tr("A command that waits until you close the file; %f is the file with the names. Empty: $EDITOR "
                 "in your terminal."));
     return page.finish();

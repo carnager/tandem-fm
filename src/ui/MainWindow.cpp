@@ -662,6 +662,8 @@ void MainWindow::applyKeymap()
         if (!ids.contains(b.action) && !Keymap::builtinActions().contains(b.action))
             problems << tr("%1: no such command").arg(b.action);
     scheduleFKeyUpdate();
+    for (Panel* p : {m_left, m_right})
+        p->updateKeyHints();
     if (!m_pluginsLoaded)
         return;  // their commands don't exist yet: loadPlugins checks again
     QString message;

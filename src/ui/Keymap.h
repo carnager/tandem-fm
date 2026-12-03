@@ -53,6 +53,9 @@ public:
 
     // [keys]: what the file sets for a command, if anything.
     std::optional<QStringList> commandKeys(const QString& id) const;
+    // The first key a command has now, its default unless changed, as shown
+    // to people ("Ctrl+Q"); empty: none. For hints outside the main window.
+    QString keyText(const QString& id) const;
     // Sets a command's keys in the file; nullopt goes back to the default.
     void setCommandKeys(const QString& id, const std::optional<QStringList>& keys);
     // From the old settings file ("keys/<id>" -> list): written by ensureFile.

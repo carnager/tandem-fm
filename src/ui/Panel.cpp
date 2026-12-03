@@ -16,6 +16,7 @@
 #include "ui/FileModel.h"
 #include "ui/FileView.h"
 #include "ui/IconCache.h"
+#include "ui/Keymap.h"
 #include "ui/Network.h"
 #include "ui/PathBar.h"
 #include "ui/Theme.h"
@@ -163,7 +164,7 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
         auto* plus = new QToolButton(row);
         plus->setObjectName(QStringLiteral("newTab"));
         plus->setText(QStringLiteral("+"));
-        plus->setToolTip(tr("New tab (Ctrl+T)"));
+        plus->setToolTip(tr("New tab with this folder"));  // Ctrl+T takes the one under the cursor
         plus->setAccessibleName(tr("New tab"));
         plus->setAutoRaise(true);
         plus->setFocusPolicy(Qt::NoFocus);
@@ -190,7 +191,6 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     m_mountButton->setIcon(IconCache::glyph("drive-harddisk", "folder", theme().text));
     m_mountButton->setAutoRaise(true);
     m_mountButton->setFocusPolicy(Qt::NoFocus);
-    m_mountButton->setToolTip(tr("Locations (Alt+F1 / Alt+F2)"));
     m_pathBar = new PathBar(m_header);
     // ☆: bookmark this folder; ★ and its key: change the key or remove it.
     m_star = new QToolButton(m_header);
@@ -368,7 +368,6 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     m_zoom = new QSlider(Qt::Horizontal, this);
     m_zoom->setFixedWidth(84);
     m_zoom->setFocusPolicy(Qt::NoFocus);  // the keys stay with the list
-    m_zoom->setToolTip(tr("Zoom (Ctrl+wheel, Ctrl+= and Ctrl+−, Ctrl+0 resets)"));
     connect(m_zoom, &QSlider::valueChanged, this, [this](int v) { emit zoomRequested(m_view->thumbnails(), v); });
     statusRow->addWidget(m_zoom);
     // Shown while items are marked; MainWindow fills it with what fits them.
@@ -2097,7 +2096,7 @@ QList<PopupItem> Panel::locationItems()
                              {tr("Forget"), [uri] { Network::instance().forgetServer(uri); }}};
     }
     add(QString(), IconCache::themed("network-connect", "network-server"), tr("Connect to server…"),
-        tr("sftp, smb, WebDAV, ftp"), {}, [this] { connectDialog(); }, QStringLiteral("Ctrl+K"));
+        tr("sftp, smb, WebDAV, ftp"), {}, [this] { connectDialog(); }, Keymap::instance().keyText(QStringLiteral("connect-to-server")));
     return items;
 }
 
@@ -2433,6 +2432,21 @@ bool Panel::eventFilter(QObject* obj, QEvent* e)
         return false;
     }
     return QFrame::eventFilter(obj, e);
+}
+
+// Tooltips that name keys: again whenever the keys change.
+void Panel::updateKeyHints()
+{
+    const Keymap& km = Keymap::instance();
+    QStringList keys;
+    for (const char* id : {"locations-left", "locations-right"})
+        if (const QString k = km.keyText(QLatin1String(id)); !k.isEmpty())
+            keys << k;
+    const QString both = keys.join(QStringLiteral(" / "));
+    m_mountButton->setToolTip(both.isEmpty() ? tr("Locations") : tr("Locations (%1)").arg(both));
+    m_zoom->setToolTip(tr("Zoom (Ctrl+wheel, %1 and %2, %3 resets)")
+                           .arg(km.keyText(QStringLiteral("zoom-in")), km.keyText(QStringLiteral("zoom-out")),
+                                km.keyText(QStringLiteral("normal-size"))));
 }
 
 }  // namespace tandem

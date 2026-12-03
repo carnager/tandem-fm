@@ -1524,10 +1524,6 @@
         <translation>&amp;Entfernen</translation>
     </message>
     <message>
-        <source>No bookmarks yet. Add this folder, or press Ctrl+Shift+D in any folder.</source>
-        <translation>Noch keine Lesezeichen. Füg diesen Ordner hinzu, oder drück in einem Ordner Strg+Umschalt+D.</translation>
-    </message>
-    <message>
         <source>Bookmark</source>
         <translation>Lesezeichen</translation>
     </message>
@@ -1544,8 +1540,16 @@
         <translation>Auswählen…</translation>
     </message>
     <message>
-        <source>Ctrl+D and the key go there; with modal keys, &apos; or g and the key. Drag bookmarks in the list to change their order.</source>
-        <translation>Strg+D und die Taste führen dorthin, mit modalen Tasten &apos; oder g und die Taste. Zieh Lesezeichen in der Liste, um ihre Reihenfolge zu ändern.</translation>
+        <source>No bookmarks yet. Add this folder.</source>
+        <translation>Noch keine Lesezeichen. Füg diesen Ordner hinzu.</translation>
+    </message>
+    <message>
+        <source>No bookmarks yet. Add this folder, or press %1 in any folder.</source>
+        <translation>Noch keine Lesezeichen. Füg diesen Ordner hinzu, oder drück in einem Ordner %1.</translation>
+    </message>
+    <message>
+        <source>%1 and the key go there; with modal keys, &apos; or g and the key. Drag bookmarks in the list to change their order.</source>
+        <translation>%1 und die Taste führen dorthin, mit modalen Tasten &apos; oder g und die Taste. Zieh Lesezeichen in der Liste, um ihre Reihenfolge zu ändern.</translation>
     </message>
     <message>
         <source>New bookmark</source>
@@ -3995,6 +3999,14 @@ F3 lädt es herunter und öffnet es</translation>
         <source>UPPERCASE</source>
         <translation>GROSSBUCHSTABEN</translation>
     </message>
+    <message>
+        <source>Rename with your text editor, one name per line</source>
+        <translation>Mit dem Texteditor umbenennen, ein Name pro Zeile</translation>
+    </message>
+    <message>
+        <source>Rename with your text editor, one name per line (%1)</source>
+        <translation>Mit dem Texteditor umbenennen, ein Name pro Zeile (%1)</translation>
+    </message>
     <message numerus="yes">
         <source>%n name(s) can&apos;t be used</source>
         <translation>
@@ -4032,10 +4044,6 @@ F3 lädt es herunter und öffnet es</translation>
     <message>
         <source>Edit names in editor…</source>
         <translation>Namen im Editor bearbeiten…</translation>
-    </message>
-    <message>
-        <source>Rename with your text editor, one name per line (Ctrl+E)</source>
-        <translation>Mit dem Texteditor umbenennen, ein Name pro Zeile (Ctrl+E)</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -4179,10 +4187,6 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Ziehen aus Archiven wird noch nicht unterstützt. Mit F5 entpacken.</translation>
     </message>
     <message>
-        <source>Zoom (Ctrl+wheel, Ctrl+= and Ctrl+−, Ctrl+0 resets)</source>
-        <translation>Zoom (Strg+Mausrad, Strg+= und Strg+−, Strg+0 setzt zurück)</translation>
-    </message>
-    <message>
         <source>Cannot open %1: %2</source>
         <translation>%1 kann nicht geöffnet werden: %2</translation>
     </message>
@@ -4253,10 +4257,6 @@ F3 lädt es herunter und öffnet es</translation>
     <message>
         <source>%1 free of %2</source>
         <translation>%1 von %2 frei</translation>
-    </message>
-    <message>
-        <source>New tab (Ctrl+T)</source>
-        <translation>Neuer Tab (Strg+T)</translation>
     </message>
     <message>
         <source>New tab</source>
@@ -4419,8 +4419,24 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Entf ⏏</translation>
     </message>
     <message>
+        <source>Locations</source>
+        <translation>Orte</translation>
+    </message>
+    <message>
+        <source>Locations (%1)</source>
+        <translation>Orte (%1)</translation>
+    </message>
+    <message>
+        <source>Zoom (Ctrl+wheel, %1 and %2, %3 resets)</source>
+        <translation>Zoom (Strg+Mausrad, %1 und %2, %3 setzt zurück)</translation>
+    </message>
+    <message>
         <source>Open</source>
         <translation>Öffnen</translation>
+    </message>
+    <message>
+        <source>New tab with this folder</source>
+        <translation>Neuer Tab mit diesem Ordner</translation>
     </message>
     <message>
         <source>Eject</source>
@@ -5033,8 +5049,12 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
         <translation>Enter wählen   ·   → öffnen</translation>
     </message>
     <message>
-        <source>Enter choose   ·   → open folder   ·   Ctrl+Enter this folder</source>
-        <translation>Enter wählen   ·   → öffnen   ·   Strg+Enter dieser Ordner</translation>
+        <source>Enter choose   ·   → open folder   ·   %1 this folder</source>
+        <translation>Enter wählen   ·   → öffnen   ·   %1 dieser Ordner</translation>
+    </message>
+    <message>
+        <source>%1 file type</source>
+        <translation>%1 Dateityp</translation>
     </message>
     <message>
         <source>Tab name or search   ·   → open folder</source>
@@ -5043,10 +5063,6 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
     <message>
         <source>Space mark</source>
         <translation>Leertaste markieren</translation>
-    </message>
-    <message>
-        <source>Ctrl+T file type</source>
-        <translation>Strg+T Dateityp</translation>
     </message>
     <message>
         <source>%1 bookmarks</source>
@@ -5574,10 +5590,6 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
         <translation>Symbole</translation>
     </message>
     <message>
-        <source>Preview (Ctrl+Q)</source>
-        <translation>Vorschau (Strg+Q)</translation>
-    </message>
-    <message>
         <source>Below each panel</source>
         <translation>Unter jeder Seite</translation>
     </message>
@@ -5592,10 +5604,6 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
     <message>
         <source>In the file lists</source>
         <translation>In den Dateilisten</translation>
-    </message>
-    <message>
-        <source>Show hidden files (Ctrl+H)</source>
-        <translation>Versteckte Dateien zeigen (Strg+H)</translation>
     </message>
     <message>
         <source>Show Git status (changed, new, ignored files)</source>
@@ -5630,10 +5638,6 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
         <translation>So sieht man leichter, in welches Panel die Tasten gehen.</translation>
     </message>
     <message>
-        <source>Show the menu bar (Ctrl+Shift+M)</source>
-        <translation>Menüleiste zeigen (Strg+Umschalt+M)</translation>
-    </message>
-    <message>
         <source>Startup</source>
         <translation>Start</translation>
     </message>
@@ -5666,12 +5670,24 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
         <translation>Oberflächengröße</translation>
     </message>
     <message>
+        <source>Preview</source>
+        <translation>Vorschau</translation>
+    </message>
+    <message>
         <source>Play videos and music right away</source>
         <translation>Videos und Musik sofort abspielen</translation>
     </message>
     <message>
         <source>Otherwise they start with Space or the play button, in the viewer and the preview.</source>
         <translation>Sonst starten sie mit der Leertaste oder dem Abspielknopf, im Betrachter und in der Vorschau.</translation>
+    </message>
+    <message>
+        <source>Show hidden files</source>
+        <translation>Versteckte Dateien zeigen</translation>
+    </message>
+    <message>
+        <source>Show the menu bar</source>
+        <translation>Menüleiste zeigen</translation>
     </message>
     <message>
         <source>Dates</source>
@@ -5834,8 +5850,8 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
         <translation>Einstellungen…</translation>
     </message>
     <message>
-        <source>Terminal (Ctrl+Alt+T)</source>
-        <translation>Terminal (Strg+Alt+T)</translation>
+        <source>Editors</source>
+        <translation>Editoren</translation>
     </message>
     <message>
         <source>Found automatically</source>
@@ -5860,10 +5876,6 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
     <message>
         <source>$EDITOR in your terminal</source>
         <translation>$EDITOR in deinem Terminal</translation>
-    </message>
-    <message>
-        <source>Renaming in an editor (Ctrl+E)</source>
-        <translation>Umbenennen im Editor (Strg+E)</translation>
     </message>
     <message>
         <source>A command that waits until you close the file; %f is the file with the names. Empty: $EDITOR in your terminal.</source>
@@ -5934,12 +5946,16 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
         <translation>Musik und Ton</translation>
     </message>
     <message>
-        <source>Editors (F4)</source>
-        <translation>Editoren (F4)</translation>
-    </message>
-    <message>
         <source>An app from the list (terminal apps open in the terminal below), or a command the file is added to. Other files open in their default app.</source>
         <translation>Eine App aus der Liste (Terminal-Apps öffnen im Terminal darunter) oder ein Befehl, an den die Datei angehängt wird. Andere Dateien öffnen in ihrer Standard-App.</translation>
+    </message>
+    <message>
+        <source>Terminal</source>
+        <translation>Terminal</translation>
+    </message>
+    <message>
+        <source>Renaming in an editor</source>
+        <translation>Umbenennen im Editor</translation>
     </message>
     <message>
         <source>Reset all keys</source>
@@ -6464,10 +6480,6 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
         <translation>Details</translation>
     </message>
     <message>
-        <source>Everything about the file (Ctrl+I)</source>
-        <translation>Alles über die Datei (Strg+I)</translation>
-    </message>
-    <message>
         <source>Wrap lines</source>
         <translation>Zeilen umbrechen</translation>
     </message>
@@ -6476,8 +6488,20 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
         <translation>Lange Zeilen umbrechen (W)</translation>
     </message>
     <message>
-        <source>Ctrl+Q  hide   ·   Ctrl+I  details</source>
-        <translation>Strg+Q  ausblenden   ·   Strg+I  Details</translation>
+        <source>Everything about the file</source>
+        <translation>Alles über die Datei</translation>
+    </message>
+    <message>
+        <source>Everything about the file (%1)</source>
+        <translation>Alles über die Datei (%1)</translation>
+    </message>
+    <message>
+        <source>%1: hide</source>
+        <translation>%1: ausblenden</translation>
+    </message>
+    <message>
+        <source>%1: details</source>
+        <translation>%1: Details</translation>
     </message>
     <message>
         <source>Find (Enter / F3: next, Shift+F3: previous, Esc: close)</source>
