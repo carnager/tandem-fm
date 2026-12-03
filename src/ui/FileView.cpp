@@ -1234,7 +1234,9 @@ void FileView::startFileDrag()
     const FileEntry* e = fileModel() ? fileModel()->entry(currentRow()) : nullptr;
     if (e)
         drag->setPixmap(model()->index(currentRow(), 0).data(Qt::DecorationRole).value<QIcon>().pixmap(32));
+    emit fileDragging(true);
     drag->exec(dragActions(QApplication::keyboardModifiers()), Qt::CopyAction);
+    emit fileDragging(false);
 }
 
 Qt::DropActions FileView::dragActions(Qt::KeyboardModifiers held)

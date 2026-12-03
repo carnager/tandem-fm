@@ -136,6 +136,7 @@ signals:
     void openFileRequested(const QString& path);
     void zoomRequested(bool grid, int value);  // list percent, or thumbnail size
     void commandIdRequested(const QString& id);  // modal keys
+    void fileDragging(bool on);                  // files dragged from here
     void dropRequested(const QStringList& locations, const QString& targetDir, Qt::DropAction action);
     void stateChanged();
     void statusChanged();  // folder, tab or selection: what the status line shows changed

@@ -1649,6 +1649,19 @@ private slots:
         QVERIFY(std::any_of(texts.cbegin(), texts.cend(), [&](const QString& t) { return t.startsWith(terminal + '\t'); }));
     }
 
+    // Dragging files anywhere in the window shows where a new shelf goes.
+    void fileDragShowsNewShelf()
+    {
+        auto* bar = m_window->findChild<QWidget*>("shelfBar");
+        auto* add = m_window->findChild<QToolButton*>("shelf-new");
+        QVERIFY(bar && add);
+        QVERIFY(!add->isVisibleTo(bar));
+        emit m_left->view()->fileDragging(true);
+        QVERIFY(add->isVisibleTo(bar));
+        emit m_left->view()->fileDragging(false);
+        QVERIFY(!add->isVisibleTo(bar));
+    }
+
     void contextMenuNewFileOnEmptyArea()
     {
         answerNextDialog([](QWidget* w) {

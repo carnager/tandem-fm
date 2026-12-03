@@ -386,6 +386,7 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     layout->addLayout(statusRow);
     connect(m_view, &FileView::zoomStepRequested, this, &Panel::zoomBy);
     connect(m_view, &FileView::commandIdRequested, this, &Panel::commandIdRequested);
+    connect(m_view, &FileView::fileDragging, this, &Panel::fileDragging);
     connect(m_view, &FileView::modeChanged, this, &Panel::updateStatus);
     connect(m_view, &FileView::hintRequested, this, [this](const QString& text) {
         if (text.isEmpty()) {
