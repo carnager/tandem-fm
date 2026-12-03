@@ -3387,6 +3387,13 @@ private slots:
         QVERIFY(dlg.visibleEntries() >= 2 && dlg.visibleEntries() < all);
         dlg.filterEdit()->setText("F5");
         QVERIFY(dlg.visibleEntries() >= 1);
+        // Keys that were missing: workspaces, Copy to, the viewer's own.
+        for (const char* key : {"Alt+W", "Alt+Shift+F5", "Ctrl+Shift+C", "Alt+="}) {
+            dlg.filterEdit()->setText(key);
+            QVERIFY2(dlg.visibleEntries() >= 1, key);
+        }
+        dlg.filterEdit()->setText(QCoreApplication::translate("Shortcuts", "Viewer (F3)"));
+        QVERIFY(dlg.visibleEntries() >= 8);
         dlg.filterEdit()->setText("zzzz");
         QCOMPARE(dlg.visibleEntries(), 0);
     }

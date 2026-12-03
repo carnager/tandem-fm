@@ -1107,6 +1107,10 @@
         <translation>Ins andere Panel verschieben</translation>
     </message>
     <message>
+        <source>Copy / move to an open tab, a bookmark or a recent folder</source>
+        <translation>In einen offenen Tab, ein Lesezeichen oder einen letzten Ordner kopieren / verschieben</translation>
+    </message>
+    <message>
         <source>New folder</source>
         <translation>Neuer Ordner</translation>
     </message>
@@ -1149,6 +1153,10 @@
     <message>
         <source>Copy, cut, paste (works with other apps)</source>
         <translation>Kopieren, ausschneiden, einfügen (auch mit anderen Programmen)</translation>
+    </message>
+    <message>
+        <source>Copy full paths as text</source>
+        <translation>Vollständige Pfade als Text kopieren</translation>
     </message>
     <message>
         <source>Undo the last move, copy, trash, rename or new folder</source>
@@ -1199,6 +1207,14 @@
         <translation>Panels tauschen</translation>
     </message>
     <message>
+        <source>Same folder in the other panel</source>
+        <translation>Gleicher Ordner im anderen Panel</translation>
+    </message>
+    <message>
+        <source>Workspaces: save and restore all tabs</source>
+        <translation>Arbeitsbereiche: alle Tabs speichern und wiederherstellen</translation>
+    </message>
+    <message>
         <source>Preview (below each panel, below both or on the right)</source>
         <translation>Vorschau (unter jedem Panel, unter beiden oder rechts)</translation>
     </message>
@@ -1221,6 +1237,14 @@
     <message>
         <source>Normal size</source>
         <translation>Normale Größe</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Aktualisieren</translation>
+    </message>
+    <message>
+        <source>Show or hide the menu bar</source>
+        <translation>Menüleiste ein- oder ausblenden</translation>
     </message>
     <message>
         <source>Sort by name / extension / date / size</source>
@@ -1293,6 +1317,46 @@
     <message>
         <source>Quit</source>
         <translation>Beenden</translation>
+    </message>
+    <message>
+        <source>Viewer (F3)</source>
+        <translation>Betrachter (F3)</translation>
+    </message>
+    <message>
+        <source>Next / previous file</source>
+        <translation>Nächste / vorige Datei</translation>
+    </message>
+    <message>
+        <source>Only files of the same kind</source>
+        <translation>Nur Dateien der gleichen Art</translation>
+    </message>
+    <message>
+        <source>Text · hex · image · details</source>
+        <translation>Text · Hex · Bild · Details</translation>
+    </message>
+    <message>
+        <source>Wrap lines</source>
+        <translation>Zeilen umbrechen</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>Suchen</translation>
+    </message>
+    <message>
+        <source>Next / previous match</source>
+        <translation>Nächster / voriger Treffer</translation>
+    </message>
+    <message>
+        <source>Zoom in / out · normal size</source>
+        <translation>Vergrößern / verkleinern · normale Größe</translation>
+    </message>
+    <message>
+        <source>Play or pause · 5 seconds back / on · mute</source>
+        <translation>Abspielen oder anhalten · 5 Sekunden zurück / vor · stumm</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Schließen</translation>
     </message>
     <message>
         <source>Modal keys (defaults; keys.toml changes them)</source>
