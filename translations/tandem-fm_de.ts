@@ -4917,6 +4917,10 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
         <translation>Dateien herausgreifen</translation>
     </message>
     <message>
+        <source>Nothing to preview</source>
+        <translation>Nichts zum Anzeigen</translation>
+    </message>
+    <message>
         <source>Search shelves and folders, or type a path</source>
         <translation>Regale und Ordner durchsuchen oder Pfad eingeben</translation>
     </message>
@@ -4937,6 +4941,46 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
         <translation>In %1 suchen</translation>
     </message>
     <message>
+        <source>Newest first</source>
+        <translation>Neueste zuerst</translation>
+    </message>
+    <message>
+        <source>Oldest first</source>
+        <translation>Älteste zuerst</translation>
+    </message>
+    <message>
+        <source>Largest first</source>
+        <translation>Größte zuerst</translation>
+    </message>
+    <message>
+        <source>Smallest first</source>
+        <translation>Kleinste zuerst</translation>
+    </message>
+    <message>
+        <source>By type, Z–A</source>
+        <translation>Nach Typ, Z–A</translation>
+    </message>
+    <message>
+        <source>By type, A–Z</source>
+        <translation>Nach Typ, A–Z</translation>
+    </message>
+    <message>
+        <source>By name, Z–A</source>
+        <translation>Nach Name, Z–A</translation>
+    </message>
+    <message>
+        <source>By name, A–Z</source>
+        <translation>Nach Name, A–Z</translation>
+    </message>
+    <message>
+        <source>hidden files shown</source>
+        <translation>versteckte Dateien sichtbar</translation>
+    </message>
+    <message>
+        <source>Open a folder to sort it</source>
+        <translation>Öffne einen Ordner, um ihn zu sortieren</translation>
+    </message>
+    <message>
         <source>Nothing here</source>
         <translation>Hier ist nichts</translation>
     </message>
@@ -4953,12 +4997,32 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
         <translation>%1 Lesezeichen</translation>
     </message>
     <message>
+        <source>%1 all folders</source>
+        <translation>%1 alle Ordner</translation>
+    </message>
+    <message>
+        <source>%1 hide preview</source>
+        <translation>%1 Vorschau aus</translation>
+    </message>
+    <message>
+        <source>%1 preview</source>
+        <translation>%1 Vorschau</translation>
+    </message>
+    <message>
         <source>Type a bookmark&apos;s key</source>
         <translation>Taste eines Lesezeichens eingeben</translation>
     </message>
     <message>
         <source>Enter: go   ·   Tab: search</source>
         <translation>Enter: hingehen   ·   Tab: suchen</translation>
+    </message>
+    <message>
+        <source>Jump to a folder: type parts of its path</source>
+        <translation>Zu einem Ordner springen: Teile des Pfads eingeben</translation>
+    </message>
+    <message>
+        <source>Enter: go</source>
+        <translation>Enter: hingehen</translation>
     </message>
     <message numerus="yes">
         <source>%n marked</source>
