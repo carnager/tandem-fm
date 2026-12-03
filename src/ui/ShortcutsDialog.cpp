@@ -116,7 +116,7 @@ const Entry kEntries[] = {
     {QT_TRANSLATE_NOOP("Shortcuts", "Modal keys (defaults; keys.toml changes them)"), "t · q", QT_TRANSLATE_NOOP("Shortcuts", "New tab · close tab")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Modal keys (defaults; keys.toml changes them)"), "[ / ] · 1…9", QT_TRANSLATE_NOOP("Shortcuts", "Previous / next tab · tab number")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Modal keys (defaults; keys.toml changes them)"), ", n e m s", QT_TRANSLATE_NOOP("Shortcuts", "Sort by name, extension, modified, size")},
-    {QT_TRANSLATE_NOOP("Shortcuts", "Modal keys (defaults; keys.toml changes them)"), "b1…b9 · B1…B9", QT_TRANSLATE_NOOP("Shortcuts", "Put on shelf 1…9 · copy shelf 1…9 here")},
+    {QT_TRANSLATE_NOOP("Shortcuts", "Modal keys (defaults; keys.toml changes them)"), "b1…b4 · B1…B4", QT_TRANSLATE_NOOP("Shortcuts", "Put on shelf 1…4 · copy shelf 1…4 here")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Modal keys (defaults; keys.toml changes them)"), "w", QT_TRANSLATE_NOOP("Shortcuts", "Background jobs")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Modal keys (defaults; keys.toml changes them)"), "K / J", QT_TRANSLATE_NOOP("Shortcuts", "Scroll the preview")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Modal keys (defaults; keys.toml changes them)"), ":", QT_TRANSLATE_NOOP("Shortcuts", "Command palette")},

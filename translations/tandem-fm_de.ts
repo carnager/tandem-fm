@@ -1315,10 +1315,6 @@
         <translation>Modale Tasten (Vorgaben; in keys.toml änderbar)</translation>
     </message>
     <message>
-        <source>Put on shelf 1…9 · copy shelf 1…9 here</source>
-        <translation>Auf Regal 1…9 legen · Regal 1…9 hierher kopieren</translation>
-    </message>
-    <message>
         <source>Bookmark key (gh: home)</source>
         <translation>Lesezeichen-Taste (gh: Home)</translation>
     </message>
@@ -1377,6 +1373,10 @@
     <message>
         <source>Sort by name, extension, modified, size</source>
         <translation>Sortieren nach Name, Endung, Änderung, Größe</translation>
+    </message>
+    <message>
+        <source>Put on shelf 1…4 · copy shelf 1…4 here</source>
+        <translation>Auf Regal 1…4 legen · Regal 1…4 hierher kopieren</translation>
     </message>
     <message>
         <source>Background jobs</source>
