@@ -105,9 +105,9 @@ DiskUsageDialog::DiskUsageDialog(QString root, bool remote, QWidget* parent)
     for (QPushButton* b : {m_show, m_delete})
         b->setAutoDefault(false);
     close->setDefault(true);
+    bottom->addWidget(close);  // as in every dialog: Close, then what it does
     bottom->addWidget(m_delete);
     bottom->addWidget(m_show);
-    bottom->addWidget(close);
     layout->addLayout(bottom);
     connect(close, &QPushButton::clicked, this, &QDialog::accept);
     connect(m_show, &QPushButton::clicked, this, [this] {

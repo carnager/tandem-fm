@@ -3526,6 +3526,32 @@ private slots:
         QVERIFY(chords->styleSheet().contains("border-radius: 12px"));
     }
 
+    // Every dialog's buttons: Close (or Cancel) first, then what it does.
+    void closeComesFirst()
+    {
+        QVERIFY(QDir().mkpath(L("order")));
+        writeFile(L("order/a.txt"), "a");
+        auto closeIsLeftmost = [](QDialog& dlg) {
+            dlg.show();
+            dlg.layout()->activate();
+            QPushButton* close = nullptr;
+            for (auto* b : dlg.findChildren<QPushButton*>())
+                if (b->text() == QObject::tr("Close"))
+                    close = b;
+            if (!close)
+                return false;
+            for (auto* b : dlg.findChildren<QPushButton*>())
+                if (b != close && b->isVisible() && b->y() == close->y() && b->x() < close->x())
+                    return false;
+            return true;
+        };
+        ChecksumDialog sums({L("order/a.txt")}, m_window.get());
+        QVERIFY(closeIsLeftmost(sums));
+        DiskUsageDialog usage(L("order"), false, m_window.get());
+        QVERIFY(closeIsLeftmost(usage));
+        QTRY_VERIFY(!sums.isBusy() && !usage.isCounting());
+    }
+
     // Dialogs open at the size they had when last closed.
     void dialogRemembersSize()
     {

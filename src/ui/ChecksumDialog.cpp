@@ -84,6 +84,9 @@ ChecksumDialog::ChecksumDialog(QStringList paths, QWidget* parent) : QDialog(par
     m_status = new QLabel(this);
     setThemeStyle(m_status, QStringLiteral("color: @dimText;"));
     bottom->addWidget(m_status, 1);
+    auto* close = new QPushButton(tr("Close"), this);  // as in every dialog: Close, then what it does
+    close->setDefault(true);
+    bottom->addWidget(close);
     auto* copy = new QPushButton(m_verify ? tr("Copy report") : tr("Copy"), this);
     copy->setToolTip(m_verify ? QString() : tr("As \"checksum  name\" lines, like sha256sum prints them"));
     bottom->addWidget(copy);
@@ -98,9 +101,6 @@ ChecksumDialog::ChecksumDialog(QStringList paths, QWidget* parent) : QDialog(par
         bottom->addWidget(one);
         m_saveButtons = {each, one};
     }
-    auto* close = new QPushButton(tr("Close"), this);
-    close->setDefault(true);
-    bottom->addWidget(close);
     for (QPushButton* b : findChildren<QPushButton*>())
         if (b != close)
             b->setAutoDefault(false);
