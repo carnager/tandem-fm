@@ -4,7 +4,6 @@
 #include "ui/Theme.h"
 
 #include <QApplication>
-#include <QGraphicsDropShadowEffect>
 #include <QHBoxLayout>
 #include <QHash>
 #include <QKeyEvent>
@@ -130,8 +129,7 @@ void PopupDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QM
     QStyleOptionViewItem o = opt;
     if (const QString header = model->header(idx.row()); !header.isEmpty()) {
         const int h = opt.fontMetrics.height() + 14;
-        QFont f = opt.font;
-        f.setPointSizeF(f.pointSizeF() * 0.85);
+        QFont f = sized(opt.font, TextSize::Small);
         f.setBold(true);
         f.setLetterSpacing(QFont::PercentageSpacing, 108);
         p->setFont(f);
@@ -163,8 +161,7 @@ void PopupDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QM
     // Badge (kind of place) as a tinted tag at the right edge; its hue
     // follows the text, so the same kind always looks the same.
     if (!it->badge.isEmpty()) {
-        QFont bf = opt.font;
-        bf.setPointSizeF(bf.pointSizeF() * 0.78);
+        QFont bf = sized(opt.font, TextSize::Badge);
         bf.setBold(true);
         bf.setLetterSpacing(QFont::PercentageSpacing, 106);
         const QFontMetrics bfm(bf);
@@ -184,17 +181,12 @@ void PopupDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QM
     }
     // Hint (shortcut) as a small key cap on the right.
     if (!it->hint.isEmpty() && (!it->hintWhenCurrent || (opt.state & QStyle::State_Selected))) {
-        QFont hf = opt.font;
-        hf.setPointSizeF(hf.pointSizeF() * 0.9);
+        QFont hf = sized(opt.font, TextSize::Small);
         const QFontMetrics hfm(hf);
         const int w = hfm.horizontalAdvance(it->hint) + 14;
         const QRect cap(r.right() - w, r.top() + (r.height() - hfm.height() - 6) / 2, w, hfm.height() + 6);
-        p->setPen(QPen(t.border, 1));
-        p->setBrush(t.window);
-        p->drawRoundedRect(QRectF(cap).adjusted(0.5, 0.5, -0.5, -0.5), 4, 4);
         p->setFont(hf);
-        p->setPen(t.dimText);
-        p->drawText(cap, Qt::AlignCenter, it->hint);
+        paintKeyCap(p, cap, it->hint);
         r.setRight(cap.left() - 10);
     }
     const QList<int>& pos = model->positions(idx.row());
@@ -203,8 +195,7 @@ void PopupDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QM
         drawHighlighted(p, r, it->title, pos, opt.font, t.text, t.accent);
     } else {
         // Title, then the subtitle (category or path) dimmed beside it.
-        QFont sub = opt.font;
-        sub.setPointSizeF(sub.pointSizeF() * 0.92);
+        QFont sub = sized(opt.font, TextSize::Small);
         // Matched letters are drawn bold: room for them all being bold.
         QFont bold = opt.font;
         bold.setBold(true);
@@ -223,10 +214,7 @@ void PopupDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QM
 
 FuzzyPopup::FuzzyPopup(QWidget* window) : QFrame(window)
 {
-    const Theme& t = theme();
-    setObjectName(QStringLiteral("fuzzyPopup"));
-    setThemeStyle(this, QStringLiteral(
-        "#fuzzyPopup { background: @header; border: 1px solid @border; border-radius: 12px; }"
+    makeFloating(this, QStringLiteral("fuzzyPopup"), QStringLiteral(
         "QLineEdit { background: @base; color: @text; border: 1px solid @border; border-radius: 8px;"
         "  padding: 7px 10px; }"
         "QLineEdit:focus { border-color: @accent; }"
@@ -235,11 +223,6 @@ FuzzyPopup::FuzzyPopup(QWidget* window) : QFrame(window)
         "QToolButton#mode:hover { border-color: @accent; }"
         "QListView { background: transparent; border: none; outline: none; }"
         "QLabel { color: @dimText; }"));
-    auto* shadow = new QGraphicsDropShadowEffect(this);
-    shadow->setBlurRadius(32);
-    shadow->setOffset(0, 8);
-    shadow->setColor(QColor(0, 0, 0, t.dark ? 160 : 70));
-    setGraphicsEffect(shadow);
 
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(10, 10, 10, 8);
@@ -250,7 +233,7 @@ FuzzyPopup::FuzzyPopup(QWidget* window) : QFrame(window)
     // macOS counts 72 points to the inch, where 11pt is smaller than its 13pt.
     QFont editFont = font();
     if (editFont.pointSizeF() > 0)
-        editFont.setPointSizeF(editFont.pointSizeF() * 1.1);
+        editFont = sized(editFont, TextSize::Larger);
     else
         editFont.setPixelSize(qRound(editFont.pixelSize() * 1.1));
     m_edit->setFont(editFont);

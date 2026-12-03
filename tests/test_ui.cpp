@@ -7,6 +7,7 @@
 #include "ui/DirTab.h"
 #include "ui/KeyButton.h"
 #include "core/Permissions.h"
+#include "ui/JobsPanel.h"
 #include "ui/PickWindow.h"
 #include "ui/ShelfPanel.h"
 #include "core/ServerFiles.h"
@@ -93,6 +94,7 @@
 #include <QTreeWidget>
 #include <QClipboard>
 #include <QContextMenuEvent>
+#include <QGraphicsDropShadowEffect>
 #include <QMenu>
 #include <QDialog>
 #include <QLineEdit>
@@ -375,6 +377,18 @@ private slots:
         m_left->selectSlot(2);
         QTRY_COMPARE(m_left->path(), L("sub"));
         m_left->closeCurrentTab();
+        QTRY_COMPARE(m_left->tabPaths(), QStringList({L()}));
+    }
+
+    // A middle click closes a tab, as a double click does.
+    void middleClickClosesTab()
+    {
+        m_left->addTab(L("sub"), false);
+        QTRY_COMPARE(m_left->tabPaths().size(), 2);
+        auto* bar = m_left->findChild<QTabBar*>();
+        QVERIFY(bar);
+        QVERIFY(bar->tabToolTip(1).contains(L("sub")));
+        QTest::mouseClick(bar, Qt::MiddleButton, {}, bar->tabRect(1).center());
         QTRY_COMPARE(m_left->tabPaths(), QStringList({L()}));
     }
 
@@ -691,6 +705,23 @@ private slots:
         QCOMPARE(m_right->tabPaths(), QStringList({R()}));  // replaced, not added to
         QTRY_VERIFY(m_right->isActive());
         QTRY_COMPARE(leftModel()->path(), L("sub"));
+
+        // Alt+W, Ctrl+S: the open tabs in its place.
+        m_right->replaceTabs({R(), L()}, 1);
+        QTRY_COMPARE(rightModel()->path(), L());
+        m_right->view()->setFocus();
+        QTRY_VERIFY(m_right->isActive());
+        QTest::keyClick(m_right->view(), Qt::Key_W, Qt::AltModifier);
+        QTRY_VERIFY((popup = visiblePopup()));
+        QTest::keyClicks(QApplication::focusWidget(), "Project");
+        QTRY_VERIFY(popup->currentItem() && popup->currentItem()->title == "Project");
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_S, Qt::ControlModifier);
+        QTRY_VERIFY(!popup->isVisible());
+        QCOMPARE(Workspaces::all().size(), 1);
+        QCOMPARE(Workspaces::byId(saved.id)->right.paths, QStringList({R(), L()}));
+        Workspaces::save(saved);  // as it was, for what follows
+        m_right->replaceTabs({R()}, 0);
+        QTRY_COMPARE(rightModel()->path(), R());
 
         // Settings › Startup: renamed in place, the command follows; deleted, it goes.
         {
@@ -1114,6 +1145,31 @@ private slots:
         QVERIFY(QFile::exists(L("file2.txt")));  // copied, not moved
     }
 
+    // Copy to lists every bookmark, also one without a key.
+    void copyToListsAllBookmarks()
+    {
+        FolderHistory& h = FolderHistory::instance();
+        QTRY_VERIFY(h.isLoaded());
+        h.setPinned(L("sub"), true);
+        auto cleanup = qScopeGuard([&] { h.setPinned(L("sub"), false); });
+        m_left->view()->setFocus();
+        QTRY_VERIFY(m_left->isActive());
+        moveCursorTo(m_left, "file2.txt");
+        QTest::keyClick(m_left->view(), Qt::Key_F5, Qt::AltModifier | Qt::ShiftModifier);
+        FuzzyPopup* popup = nullptr;
+        QTRY_VERIFY([&] {
+            for (auto* p : m_window->findChildren<FuzzyPopup*>())
+                if (p->isVisible())
+                    popup = p;
+            return popup != nullptr;
+        }());
+        QTest::keyClicks(QApplication::focusWidget(), "sub");
+        QTRY_VERIFY(popup->currentItem() && popup->currentItem()->key == L("sub"));
+        QCOMPARE(popup->currentItem()->section, QObject::tr("Bookmarks"));
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_Escape);
+        QTRY_VERIFY(!popup->isVisible());
+    }
+
     // The selection bar's ▾ next to Move offers the same targets, and moves.
     void moveToFromSelectionBar()
     {
@@ -1247,6 +1303,13 @@ private slots:
         details->click();
         QTRY_COMPARE(v->mode(), ViewerWindow::Mode::Info);
         details->click();  // checked again: stays on details
+        QVERIFY(ViewerWindow::showsInfo());  // remembered for every preview, as Ctrl+I does
+        m_left->view()->setFocus();
+        QTest::keyClick(m_left->view(), Qt::Key_I, Qt::ControlModifier);
+        QTRY_VERIFY(v->mode() != ViewerWindow::Mode::Info);
+        QVERIFY(!ViewerWindow::showsInfo());
+        details->click();
+        QTRY_COMPARE(v->mode(), ViewerWindow::Mode::Info);
         for (auto* b : v->findChildren<QToolButton*>())
             if (b->text() == "Preview")
                 b->click();
@@ -1627,6 +1690,38 @@ private slots:
         chooseFromNextMenu(QObject::tr("Copy folder path as text"));
         rightClick(m_left->view(), leftModel()->rowOf("photo.jpg"));
         QCOMPARE(QApplication::clipboard()->text(), leftModel()->path());
+    }
+
+    void contextMenuOffersShelfAndCopyTo()
+    {
+        QStringList texts;
+        QTimer::singleShot(50, [&texts] {
+            auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
+            QVERIFY(menu);
+            for (QAction* a : menu->actions())
+                texts << a->text();
+            menu->close();
+        });
+        rightClick(m_left->view(), leftModel()->rowOf("photo.jpg"));
+        QVERIFY(texts.contains(QObject::tr("Put on a shelf…")));
+        QVERIFY(texts.contains(QObject::tr("Copy to an open tab, bookmark or folder…")));
+        QVERIFY(texts.contains(QObject::tr("View")));
+        // Items made by hand show the key of the command doing the same.
+        const QString terminal = QObject::tr("Open terminal here");
+        QVERIFY(std::any_of(texts.cbegin(), texts.cend(), [&](const QString& t) { return t.startsWith(terminal + '\t'); }));
+    }
+
+    // Dragging files anywhere in the window shows where a new shelf goes.
+    void fileDragShowsNewShelf()
+    {
+        auto* bar = m_window->findChild<QWidget*>("shelfBar");
+        auto* add = m_window->findChild<QToolButton*>("shelf-new");
+        QVERIFY(bar && add);
+        QVERIFY(!add->isVisibleTo(bar));
+        emit m_left->view()->fileDragging(true);
+        QVERIFY(add->isVisibleTo(bar));
+        emit m_left->view()->fileDragging(false);
+        QVERIFY(!add->isVisibleTo(bar));
     }
 
     void contextMenuNewFileOnEmptyArea()
@@ -2059,6 +2154,11 @@ private slots:
         QTRY_VERIFY(popup->isVisible());
         QTest::keyClicks(QApplication::focusWidget(), "deep");
         QTRY_VERIFY(!popup->currentItem() || popup->currentItem()->key != L("sub/deep"));
+        // Nor the files here: quick search and the filter have them.
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_A, Qt::ControlModifier);
+        QTest::keyClicks(QApplication::focusWidget(), "file10.txt");
+        QTest::qWait(100);
+        QVERIFY(!popup->currentItem() || popup->currentItem()->title != QString("file10.txt"));
         QTest::keyClick(QApplication::focusWidget(), Qt::Key_D, Qt::ControlModifier);
         QTRY_COMPARE(popup->findChild<QLineEdit*>()->placeholderText(), QObject::tr("Type a bookmark's key"));
         QTest::keyClick(QApplication::focusWidget(), Qt::Key_Escape);
@@ -2084,6 +2184,42 @@ private slots:
         QTRY_COMPARE(leftModel()->path(), L("sub/deep"));
         m_left->navigate(L());
         QTRY_COMPARE(leftModel()->path(), L());
+
+        // And between the folders and the bookmarks, both ways, as their
+        // footers say; a list's own key leaves it as it is.
+        QTest::keyClick(m_left->view(), Qt::Key_J, Qt::ControlModifier);
+        QTRY_VERIFY(popup->isVisible());
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_J, Qt::ControlModifier);
+        QVERIFY(popup->findChild<QLineEdit*>()->placeholderText().startsWith(QObject::tr("Jump to a folder")));
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_D, Qt::ControlModifier);
+        QTRY_COMPARE(popup->findChild<QLineEdit*>()->placeholderText(), QObject::tr("Type a bookmark's key"));
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_J, Qt::ControlModifier);
+        QTRY_VERIFY(popup->findChild<QLineEdit*>()->placeholderText().startsWith(QObject::tr("Jump to a folder")));
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_Escape);
+        QTRY_VERIFY(!popup->isVisible());
+    }
+
+    // What modal keys can do (a, w, J, K) is a command too: in the palette and
+    // the menus, with a key of its own if wanted; w still opens the jobs.
+    void modalActionsAreCommands()
+    {
+        QHash<QString, QAction*> commands;
+        for (QAction* a : m_window->actions())
+            commands.insert(a->property("commandId").toString(), a);
+        for (const char* id : {"create", "jobs", "preview-up", "preview-down"})
+            QVERIFY2(commands.contains(id), id);
+        auto* jobs = m_window->findChild<JobsPanel*>();
+        QVERIFY(jobs);
+        const bool was = jobs->isExpanded();
+        commands["jobs"]->trigger();
+        QCOMPARE(jobs->isExpanded(), !was);
+        m_left->navigate(L());
+        QTRY_COMPARE(leftModel()->path(), L());
+        m_left->setVimKeys(true);
+        m_left->view()->setFocus();
+        QTest::keyClick(m_left->view(), Qt::Key_W);
+        QCOMPARE(jobs->isExpanded(), was);
+        m_left->setVimKeys(false);
     }
 
     // Hints name the keys as they are: with modal keys on, the letters.
@@ -2199,6 +2335,16 @@ private slots:
         QTRY_COMPARE(visible(), QStringList({"alpha.txt", "alpine.jpg"}));
         for (int i = 0; i < 6; ++i)
             QTest::keyClick(QApplication::focusWidget(), Qt::Key_Backspace);
+        QTRY_COMPARE(visible(), QStringList({"alpine.jpg"}));
+        // As through all subfolders: a capital makes the case count.
+        auto* field = qobject_cast<QLineEdit*>(QApplication::focusWidget());
+        QVERIFY(field);
+        const QString kept = field->text();
+        field->setText("ALP");
+        QTRY_COMPARE(visible(), QStringList());
+        field->setText("alp");
+        QTRY_COMPARE(visible(), QStringList({"alpha.txt", "alpine.jpg"}));
+        field->setText(kept);
         QTRY_COMPARE(visible(), QStringList({"alpine.jpg"}));
 
         // Live updates respect the filter.
@@ -2814,6 +2960,8 @@ private slots:
         };
         QTRY_VERIFY(rowOf("old-report.pdf") && rowOf("gone.txt"));
         QCOMPARE(rowOf("old-report.pdf")->text(1), L("tw"));
+        // Just deleted, said as the file lists say it.
+        QCOMPARE(rowOf("gone.txt")->text(2), FileModel::relativeDate(QDateTime::currentSecsSinceEpoch(), QDateTime::currentDateTime()));
         dlg.list()->clearSelection();
         rowOf("old-report.pdf")->setSelected(true);
         dlg.restoreSelected();
@@ -3150,6 +3298,22 @@ private slots:
         write(text);
         QTRY_COMPARE(copy->shortcuts(), QList<QKeySequence>({QKeySequence(Qt::Key_F2), QKeySequence(Qt::CTRL | Qt::Key_F5)}));
 
+        // Hints name the keys as they are now, also outside the menus.
+        const auto locationsTip = [&] {
+            for (auto* b : m_left->findChildren<QToolButton*>())
+                if (b->toolTip().startsWith("Locations"))
+                    return b->toolTip();
+            return QString();
+        };
+        QCOMPARE(locationsTip(), QString("Locations (Alt+F1 / Alt+F2)"));
+        QCOMPARE(km.keyText("preview"), QString("Ctrl+Q"));
+        write(QString(text).replace("# locations-left = \"Alt+F1\"", "locations-left = \"Alt+L\"")
+                  .replace("# preview = \"Ctrl+Q\"", "preview = \"Ctrl+Alt+V\""));
+        QTRY_COMPARE(locationsTip(), QString("Locations (Alt+L / Alt+F2)"));
+        QCOMPARE(km.keyText("preview"), QString("Ctrl+Alt+V"));
+        write(text);
+        QTRY_COMPARE(km.keyText("preview"), QString("Ctrl+Q"));
+
         m_left->navigate(L());
         QTRY_COMPARE(leftModel()->path(), L());
         QTRY_VERIFY(!m_left->tab()->isLoading());
@@ -3213,6 +3377,10 @@ private slots:
         SettingsDialog dlg(m_window.get());
         dlg.show();
         dlg.showPage(4);
+        // The page names the file the keys are saved in.
+        auto* file = dlg.findChild<QLabel*>("keysFile");
+        QVERIFY(file);
+        QVERIFY(file->text().contains(QFileInfo(keysFilePath()).fileName()));
         auto find = [&](const QString& text) -> QTreeWidgetItem* {
             for (int i = 0; i < dlg.keyList()->topLevelItemCount(); ++i)
                 if (dlg.keyList()->topLevelItem(i)->text(0).endsWith(text))
@@ -3298,8 +3466,90 @@ private slots:
         QVERIFY(dlg.visibleEntries() >= 2 && dlg.visibleEntries() < all);
         dlg.filterEdit()->setText("F5");
         QVERIFY(dlg.visibleEntries() >= 1);
+        // Keys that were missing: workspaces, Copy to, the viewer's own.
+        for (const char* key : {"Alt+W", "Alt+Shift+F5", "Ctrl+Shift+C", "Alt+="}) {
+            dlg.filterEdit()->setText(key);
+            QVERIFY2(dlg.visibleEntries() >= 1, key);
+        }
+        dlg.filterEdit()->setText(QCoreApplication::translate("Shortcuts", "Viewer (F3)"));
+        QVERIFY(dlg.visibleEntries() >= 8);
         dlg.filterEdit()->setText("zzzz");
         QCOMPARE(dlg.visibleEntries(), 0);
+    }
+
+    // Dialogs share their margins.
+    void dialogsShareMargins()
+    {
+        ShortcutsDialog shortcuts(m_window.get());
+        SettingsDialog settings(m_window.get());
+        const QMargins m = shortcuts.layout()->contentsMargins();
+        QCOMPARE(settings.layout()->contentsMargins(), m);
+        QVERIFY(m.left() > 0);
+    }
+
+    // A few text sizes, in order, for everything smaller or bigger than normal.
+    void textSizes()
+    {
+        QFont f;
+        f.setPointSizeF(10);
+        double last = 0;
+        for (TextSize size : {TextSize::Badge, TextSize::Small}) {
+            const double pt = sized(f, size).pointSizeF();
+            QVERIFY(pt > last && pt < 10);
+            last = pt;
+        }
+        QVERIFY(sized(f, TextSize::Larger).pointSizeF() > 10);
+        QVERIFY(sized(f, TextSize::Heading).pointSizeF() > sized(f, TextSize::Larger).pointSizeF());
+    }
+
+    // Key caps look the same wherever they are: one painter draws them all.
+    void keyCaps()
+    {
+        QImage img(40, 20, QImage::Format_ARGB32);
+        img.fill(Qt::transparent);
+        QPainter p(&img);
+        paintKeyCap(&p, QRectF(0, 0, 40, 20), QString());
+        p.end();
+        QCOMPARE(img.pixelColor(20, 10).rgb(), theme().header.rgb());  // filled
+        QCOMPARE(img.pixelColor(20, 0).rgb(), theme().control.rgb());  // edged
+    }
+
+    // What floats over the window shares a frame and a shadow.
+    void floatingPanelsLookAlike()
+    {
+        auto* popup = m_window->findChild<FuzzyPopup*>();
+        auto* chords = m_window->findChild<KeyChordPopup*>();
+        QVERIFY(popup && chords);
+        QVERIFY(qobject_cast<QGraphicsDropShadowEffect*>(popup->graphicsEffect()));
+        QVERIFY(qobject_cast<QGraphicsDropShadowEffect*>(chords->graphicsEffect()));
+        QVERIFY(popup->styleSheet().contains("border-radius: 12px"));
+        QVERIFY(chords->styleSheet().contains("border-radius: 12px"));
+    }
+
+    // Every dialog's buttons: Close (or Cancel) first, then what it does.
+    void closeComesFirst()
+    {
+        QVERIFY(QDir().mkpath(L("order")));
+        writeFile(L("order/a.txt"), "a");
+        auto closeIsLeftmost = [](QDialog& dlg) {
+            dlg.show();
+            dlg.layout()->activate();
+            QPushButton* close = nullptr;
+            for (auto* b : dlg.findChildren<QPushButton*>())
+                if (b->text() == QObject::tr("Close"))
+                    close = b;
+            if (!close)
+                return false;
+            for (auto* b : dlg.findChildren<QPushButton*>())
+                if (b != close && b->isVisible() && b->y() == close->y() && b->x() < close->x())
+                    return false;
+            return true;
+        };
+        ChecksumDialog sums({L("order/a.txt")}, m_window.get());
+        QVERIFY(closeIsLeftmost(sums));
+        DiskUsageDialog usage(L("order"), false, m_window.get());
+        QVERIFY(closeIsLeftmost(usage));
+        QTRY_VERIFY(!sums.isBusy() && !usage.isCounting());
     }
 
     // Dialogs open at the size they had when last closed.
@@ -3417,6 +3667,17 @@ private slots:
         QTRY_COMPARE(leftModel()->path(), L());
     }
 
+    // A place typed in the path bar or Locations goes through one door.
+    void goToTyped()
+    {
+        m_left->navigate(L());
+        QTRY_COMPARE(leftModel()->path(), L());
+        m_left->goTo("sub/deep");  // relative to the folder shown
+        QTRY_COMPARE(leftModel()->path(), L("sub/deep"));
+        m_left->goTo(" " + L() + " ");
+        QTRY_COMPARE(leftModel()->path(), L());
+    }
+
     // Alt+F1: places, drives, servers in a drop-down that also takes a typed path.
     void locations()
     {
@@ -3432,6 +3693,14 @@ private slots:
             return popup != nullptr;
         }());
         QCOMPARE(popup->currentItem()->title, QString("Home"));
+        // The footer names the keys beyond Enter.
+        const QStringList footers = [&] {
+            QStringList out;
+            for (QLabel* l : popup->findChildren<QLabel*>())
+                out << l->text();
+            return out;
+        }();
+        QVERIFY(footers.join('|').contains("Ctrl+E"));
         auto* edit = popup->findChild<QLineEdit*>();
         QTest::keyClicks(edit, R());
         QTRY_COMPARE(popup->currentItem()->title, QString("Go to %1").arg(R()));
@@ -3809,8 +4078,38 @@ private slots:
         QTRY_COMPARE(rightModel()->path(), R());
     }
 
-    // Locations lists bookmarks with their keys; Ctrl+E changes the key, Del removes it.
-    void locationsBookmarks()
+    // Ctrl+K: Locations, asking for a server; a bare name is a host (sftp).
+    void connectToServerIsLocations()
+    {
+        m_window->activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
+        m_left->view()->setFocus();
+        QTest::keyClick(m_left->view(), Qt::Key_K, Qt::ControlModifier);
+        FuzzyPopup* popup = nullptr;
+        QTRY_VERIFY([&] {
+            for (auto* p : m_window->findChildren<FuzzyPopup*>())
+                if (p->isVisible())
+                    popup = p;
+            return popup != nullptr;
+        }());
+        auto* edit = popup->findChild<QLineEdit*>();
+        QVERIFY(edit->placeholderText().startsWith(QObject::tr("Server:").chopped(1)));
+        QTest::keyClicks(edit, "zzhost");
+        QTRY_VERIFY(popup->currentItem() && popup->currentItem()->title == QObject::tr("Connect to %1").arg("sftp://zzhost"));
+        QTest::keyClick(edit, Qt::Key_Escape);
+        QTRY_VERIFY(!popup->isVisible());
+        // Opened for anything, a name only filters.
+        m_left->showLocations();
+        QTRY_VERIFY(popup->isVisible());
+        QTest::keyClicks(edit, "zzhost");
+        QVERIFY(!popup->currentItem());
+        QTest::keyClick(edit, Qt::Key_Escape);
+        QTRY_VERIFY(!popup->isVisible());
+    }
+
+    // Ctrl+D is the one list of bookmarks: Ctrl+E changes a key, Del removes
+    // one. Locations has a row that opens it.
+    void bookmarkList()
     {
         FolderHistory& h = FolderHistory::instance();
         QTRY_VERIFY(h.isLoaded());
@@ -3819,21 +4118,28 @@ private slots:
         m_window->activateWindow();
         QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
         m_left->view()->setFocus();
-        auto openWith = [&](const QString& query) -> FuzzyPopup* {
-            m_left->showLocations();
-            FuzzyPopup* popup = nullptr;
+        auto visiblePopup = [&]() -> FuzzyPopup* {
             for (auto* p : m_window->findChildren<FuzzyPopup*>())
                 if (p->isVisible())
-                    popup = p;
-            if (popup)
-                QTest::keyClicks(popup->findChild<QLineEdit*>(), query);
-            return popup;
+                    return p;
+            return nullptr;
         };
-        FuzzyPopup* popup = openWith("sub");
-        QVERIFY(popup);
-        QTRY_VERIFY(popup->currentItem() && popup->currentItem()->key == "bookmark:" + L("sub"));
+        // Locations: one row for them all, none for each.
+        m_left->showLocations();
+        FuzzyPopup* locations = visiblePopup();
+        QVERIFY(locations);
+        QTest::keyClicks(locations->findChild<QLineEdit*>(), QObject::tr("Bookmarks…").chopped(1));
+        QTRY_VERIFY(locations->currentItem() && locations->currentItem()->title == QObject::tr("Bookmarks…"));
+        QTest::keyClick(locations->findChild<QLineEdit*>(), Qt::Key_Return);
+        FuzzyPopup* popup = nullptr;
+        QTRY_VERIFY((popup = visiblePopup()) && popup != locations);
+        auto* edit = popup->findChild<QLineEdit*>();
+        QCOMPARE(edit->placeholderText(), QObject::tr("Type a bookmark's key"));
+        QTest::keyClick(edit, Qt::Key_Tab);  // search by name
+        QTest::keyClicks(edit, "sub");
+        QTRY_VERIFY(popup->currentItem() && popup->currentItem()->key == L("sub"));
         QCOMPARE(popup->currentItem()->hint, QString("lb"));
-        QTest::keyClick(popup->findChild<QLineEdit*>(), Qt::Key_E, Qt::ControlModifier);
+        QTest::keyClick(edit, Qt::Key_E, Qt::ControlModifier);
         auto* chords = m_window->findChild<KeyChordPopup*>();
         QTRY_VERIFY(chords->isVisible());
         QTest::keyClick(chords, Qt::Key_Backspace);
@@ -3841,14 +4147,16 @@ private slots:
         QTest::keyClick(chords, Qt::Key_Return);
         QCOMPARE(h.pathForKey("lc"), L("sub"));
         QTRY_VERIFY(!chords->isVisible());
-        popup = openWith("sub");
-        QTRY_VERIFY(popup->currentItem() && popup->currentItem()->key == "bookmark:" + L("sub"));
-        QTest::keyClick(popup->findChild<QLineEdit*>(), Qt::Key_Escape);
-        popup = openWith(baseName(L()) + " sub");  // a part of the path finds it too
-        QTRY_VERIFY(popup->currentItem() && popup->currentItem()->key == "bookmark:" + L("sub"));
-        QTest::keyClick(popup->findChild<QLineEdit*>(), Qt::Key_Delete);
+
+        QTest::keyClick(m_left->view(), Qt::Key_D, Qt::ControlModifier);
+        QTRY_VERIFY(popup->isVisible());
+        QTest::keyClick(edit, Qt::Key_Tab);
+        QTest::keyClicks(edit, baseName(L()) + " sub");  // a part of the path finds it too
+        QTRY_VERIFY(popup->currentItem() && popup->currentItem()->key == L("sub"));
+        QTest::keyClick(edit, Qt::Key_Delete);
         QVERIFY(!h.isPinned(L("sub")));
-        QTest::keyClick(popup->findChild<QLineEdit*>(), Qt::Key_Escape);
+        QTest::keyClick(edit, Qt::Key_Escape);
+        QTRY_VERIFY(!popup->isVisible());
     }
 
     // Dragging files out: on macOS Finder can't see Option, so drags copy
@@ -4459,40 +4767,41 @@ private slots:
         m_left->view()->setFocus();
         DirTab* folderTab = m_left->tab();
 
+        // Alt+F7: the text in files; names are the filter's (Ctrl+Shift+F).
         QTest::keyClick(m_left->view(), Qt::Key_F7, Qt::AltModifier);
         QTRY_VERIFY(qobject_cast<QLineEdit*>(QApplication::focusWidget()));
-        QTest::keyClicks(QApplication::focusWidget(), "report");
+        QTest::keyClicks(QApplication::focusWidget(), "numbers");
         QTest::keyClick(QApplication::focusWidget(), Qt::Key_Return);
         QTRY_VERIFY(m_left->tab()->isSearch());
         DirTab* resultsTab = m_left->tab();
         QVERIFY(resultsTab != folderTab);  // results in a tab of their own
         QTRY_VERIFY(!m_left->tab()->isSearching());
         QTRY_VERIFY(leftModel()->rowOf("a/report.txt") >= 0);
-        QVERIFY(leftModel()->rowOf("a/b/report-old.txt") >= 0);
-        QCOMPARE(leftModel()->rowOf("other.md"), -1);
+        QVERIFY(leftModel()->rowOf("other.md") >= 0);
+        QCOMPARE(leftModel()->rowOf("a/b/report-old.txt"), -1);
 
         // Results behave like files: the full path is right, delete works.
-        moveCursorTo(m_left, "a/b/report-old.txt");
-        QCOMPARE(m_left->currentPath(), L("srch/a/b/report-old.txt"));
+        moveCursorTo(m_left, "other.md");
+        QCOMPARE(m_left->currentPath(), L("srch/other.md"));
         answerNextDialog(acceptDialog);
         QTest::keyClick(m_left->view(), Qt::Key_F8, Qt::ShiftModifier);
-        QTRY_VERIFY(!QFile::exists(L("srch/a/b/report-old.txt")));
-        QTRY_COMPARE(leftModel()->rowOf("a/b/report-old.txt"), -1);
+        QTRY_VERIFY(!QFile::exists(L("srch/other.md")));
+        QTRY_COMPARE(leftModel()->rowOf("other.md"), -1);
 
-        // Contents search (Tab flips the mode).
+        // Searching again reuses the tab.
         m_window->activateWindow();
         QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
         m_left->view()->setFocus();
         QTest::keyClick(m_left->view(), Qt::Key_F7, Qt::AltModifier);
         QTRY_VERIFY(qobject_cast<QLineEdit*>(QApplication::focusWidget()));
-        QTest::keyClick(QApplication::focusWidget(), Qt::Key_Tab);
+        QCOMPARE(qobject_cast<QLineEdit*>(QApplication::focusWidget())->text(), QString("numbers"));
         QTest::keyClick(QApplication::focusWidget(), Qt::Key_A, Qt::ControlModifier);
-        QTest::keyClicks(QApplication::focusWidget(), "numbers");
+        QTest::keyClicks(QApplication::focusWidget(), "old");
         QTest::keyClick(QApplication::focusWidget(), Qt::Key_Return);
         QTRY_VERIFY(!m_left->tab()->isSearching());
-        QTRY_COMPARE(m_left->tab()->searchFound(), 2);
-        QCOMPARE(m_left->tab(), resultsTab);  // searching again reuses it
-        QVERIFY(leftModel()->rowOf("other.md") >= 0);
+        QTRY_COMPARE(m_left->tab()->searchFound(), 1);
+        QCOMPARE(m_left->tab(), resultsTab);
+        QVERIFY(leftModel()->rowOf("a/b/report-old.txt") >= 0);
 
         // Esc leaves the results, back in the folder searched.
         m_left->view()->setFocus();
@@ -4557,6 +4866,18 @@ private slots:
 
         QVERIFY(m_left->tab() != folderTab);
         QVERIFY(folderTab->model()->filter().isEmpty());  // the words went along
+
+        // Hidden files too, with a click; the words stay.
+        writeFile(L("deep/.notes-hidden"), "x");
+        auto* all = m_left->findChild<QCheckBox*>("filterAll");
+        QVERIFY(all && all->isVisible());
+        QTRY_VERIFY(!m_left->tab()->isSearching());
+        QCOMPARE(leftModel()->rowOf(".notes-hidden"), -1);
+        all->click();
+        QTRY_VERIFY(leftModel()->rowOf(".notes-hidden") >= 0);
+        QCOMPARE(edit->text(), QString("notes"));
+        all->click();
+        QTRY_COMPARE(leftModel()->rowOf(".notes-hidden"), -1);
 
         // Esc in the words closes the results, back in the folder's tab.
         QTest::keyClick(edit, Qt::Key_Escape);
@@ -5404,13 +5725,15 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(readFile(srv + "/www/renamed.txt"), QByteArray("edited"), 10000);
         QSettings().remove("tools/editor");
 
-        // F8 on a server: permanent (no trash), says so.
+        // F8 on a server: permanent (no trash), says so; Enter alone keeps it.
         m_window->activateWindow();
         QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
         QString info;
+        bool enterKeeps = false;
         answerNextDialog([&](QWidget* w) {
             if (auto* box = qobject_cast<QMessageBox*>(w)) {
                 info = box->informativeText();
+                enterKeeps = box->defaultButton() == box->button(QMessageBox::No);
                 box->button(QMessageBox::Yes)->click();
             }
         });
@@ -5419,6 +5742,7 @@ private slots:
         QTest::keyClick(m_right->view(), Qt::Key_F8);
         QTRY_VERIFY(!QFile::exists(srv + "/www/assets"));
         QVERIFY(info.contains("no trash"));
+        QVERIFY(enterKeeps);
         QTRY_COMPARE(rightModel()->rowOf("assets"), -1);
 
         // Up to the server root, which can't go further.

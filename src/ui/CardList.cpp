@@ -36,12 +36,8 @@ void CardDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QMo
     if (!badge.isEmpty()) {
         const int w = opt.fontMetrics.horizontalAdvance(badge) + 14;
         const QRect cap(r.right() - w, r.center().y() - opt.fontMetrics.height() / 2 - 2, w, opt.fontMetrics.height() + 4);
-        p->setPen(t.border);
-        p->setBrush(t.window);
-        p->drawRoundedRect(QRectF(cap).adjusted(0.5, 0.5, -0.5, -0.5), 4, 4);
-        p->setPen(t.accent);
         p->setFont(opt.font);
-        p->drawText(cap, Qt::AlignCenter, badge);
+        paintKeyCap(p, cap, badge);
         r.setRight(cap.left() - 8);
     }
     const int line = opt.fontMetrics.height();
@@ -50,8 +46,7 @@ void CardDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QMo
     p->setPen(t.text);
     p->drawText(QRect(r.left(), top, r.width(), line), Qt::AlignLeft | Qt::AlignVCenter,
                 opt.fontMetrics.elidedText(idx.data(Qt::DisplayRole).toString(), Qt::ElideRight, r.width()));
-    QFont small = opt.font;
-    small.setPointSizeF(small.pointSizeF() * 0.9);
+    QFont small = sized(opt.font, TextSize::Small);
     p->setFont(small);
     p->setPen(t.dimText);
     p->drawText(QRect(r.left(), top + line + 1, r.width(), line), Qt::AlignLeft | Qt::AlignVCenter,
@@ -62,8 +57,7 @@ void CardDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QMo
 QLabel* sectionLabel(const QString& text, QWidget* parent)
 {
     auto* l = new QLabel(text.toUpper(), parent);
-    QFont f = l->font();
-    f.setPointSizeF(f.pointSizeF() * 0.85);
+    QFont f = sized(l->font(), TextSize::Small);
     f.setBold(true);
     f.setLetterSpacing(QFont::PercentageSpacing, 108);
     l->setFont(f);

@@ -77,8 +77,7 @@ BookmarksEditor::BookmarksEditor(QWidget* parent) : QWidget(parent)
     auto* right = new QVBoxLayout;
     right->setSpacing(10);
     m_heading = new QLabel(this);
-    QFont hf = m_heading->font();
-    hf.setPointSizeF(hf.pointSizeF() * 1.3);
+    QFont hf = sized(m_heading->font(), TextSize::Heading);
     hf.setWeight(QFont::DemiBold);
     m_heading->setFont(hf);
     m_address = new QLabel(this);
@@ -86,7 +85,10 @@ BookmarksEditor::BookmarksEditor(QWidget* parent) : QWidget(parent)
     setThemeStyle(m_address, QStringLiteral("color: @dimText;"));
     right->addWidget(m_heading);
     right->addWidget(m_address);
-    m_empty = new QLabel(tr("No bookmarks yet. Add this folder, or press Ctrl+Shift+D in any folder."), this);
+    const QString addKey = Keymap::instance().keyText(QStringLiteral("bookmark-this-folder"));
+    m_empty = new QLabel(addKey.isEmpty() ? tr("No bookmarks yet. Add this folder.")
+                                          : tr("No bookmarks yet. Add this folder, or press %1 in any folder.").arg(addKey),
+                         this);
     m_empty->setWordWrap(true);
     m_empty->setAlignment(Qt::AlignCenter);
     setThemeStyle(m_empty, QStringLiteral("color: @dimText;"));
@@ -129,8 +131,10 @@ BookmarksEditor::BookmarksEditor(QWidget* parent) : QWidget(parent)
     folderLayout->addWidget(m_folder, 1);
     folderLayout->addWidget(browse);
     fields->addRow(tr("Folder"), folderRow);
-    auto* how = new QLabel(tr("Ctrl+D and the key go there; with modal keys, ' or g and the key. "
-                              "Drag bookmarks in the list to change their order."), m_form);
+    auto* how = new QLabel(tr("%1 and the key go there; with modal keys, ' or g and the key. "
+                              "Drag bookmarks in the list to change their order.")
+                               .arg(Keymap::instance().keyText(QStringLiteral("bookmarks-key-chains"))),
+                           m_form);
     how->setWordWrap(true);
     setThemeStyle(how, QStringLiteral("color: @dimText;"));
     fields->addRow(QString(), how);

@@ -1,4 +1,5 @@
 #include "ui/TrashDialog.h"
+#include "ui/FileModel.h"
 
 #include "core/Util.h"
 #include "ui/IconCache.h"
@@ -39,19 +40,10 @@ public:
     }
 };
 
+// When it was deleted, as the file lists show their dates.
 QString whenText(int64_t secs)
 {
-    if (!secs)
-        return QObject::tr("unknown");
-    const QDateTime t = QDateTime::fromSecsSinceEpoch(secs);
-    const qint64 days = t.date().daysTo(QDate::currentDate());
-    if (days == 0)
-        return QObject::tr("today %1").arg(t.toString(QStringLiteral("HH:mm")));
-    if (days == 1)
-        return QObject::tr("yesterday %1").arg(t.toString(QStringLiteral("HH:mm")));
-    if (days < 7)
-        return plural(QObject::tr("%n day(s) ago", nullptr, int(days)), int(days));
-    return t.toString(QStringLiteral("yyyy-MM-dd"));
+    return secs ? FileModel::relativeDate(secs, QDateTime::currentDateTime()) : QObject::tr("unknown");
 }
 
 }  // namespace
@@ -61,9 +53,7 @@ TrashDialog::TrashDialog(QWidget* parent) : QDialog(parent)
     setWindowTitle(tr("Trash"));
     resize(980, 620);
     rememberSize(this, QStringLiteral("trash"));
-    auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(18, 16, 18, 14);
-    layout->setSpacing(10);
+    auto* layout = dialogLayout(this);
 
     auto* top = new QHBoxLayout;
     m_summary = new QLabel(this);
@@ -101,7 +91,7 @@ TrashDialog::TrashDialog(QWidget* parent) : QDialog(parent)
     m_empty->setAutoDefault(false);
     bottom->addWidget(m_empty);
     bottom->addWidget(new QLabel(QStringLiteral("  "), this));
-    auto* keys = new QLabel(tr("Enter restores · Del deletes for good"), this);
+    auto* keys = new QLabel(tr("Enter: restore   ·   Del: delete permanently"), this);
     setThemeStyle(keys, QStringLiteral("color: @dimText;"));
     bottom->addWidget(keys, 1);
     m_delete = new QPushButton(tr("Delete permanently"), this);
@@ -137,7 +127,7 @@ TrashDialog::TrashDialog(QWidget* parent) : QDialog(parent)
 void TrashDialog::reload()
 {
     m_loading = true;
-    m_summary->setText(tr("Reading the trash …"));
+    m_summary->setText(tr("Reading the trash…"));
     updateButtons();
     QPointer<TrashDialog> self(this);
     ioPool()->start([self] {
@@ -239,7 +229,7 @@ void TrashDialog::deleteSelected(bool confirm)
         return;
     if (confirm &&
         QMessageBox::warning(this, tr("Delete permanently"),
-                             plural(tr("Delete %n item(s) for good? This cannot be undone.", nullptr, int(items.size())),
+                             plural(tr("Delete %n item(s) permanently? This cannot be undone.", nullptr, int(items.size())),
                                     int(items.size())),
                              QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Yes)
         return;

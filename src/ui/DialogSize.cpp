@@ -4,6 +4,7 @@
 #include <QGuiApplication>
 #include <QScreen>
 #include <QSettings>
+#include <QVBoxLayout>
 #include <QWidget>
 
 namespace tandem {
@@ -41,6 +42,14 @@ void rememberSize(QWidget* window, const QString& key)
         window->resize(size);
     }
     window->installEventFilter(new SizeKeeper(window, settingsKey));
+}
+
+QVBoxLayout* dialogLayout(QWidget* dialog)
+{
+    auto* layout = new QVBoxLayout(dialog);
+    layout->setContentsMargins(18, 16, 18, 14);
+    layout->setSpacing(10);
+    return layout;
 }
 
 }  // namespace tandem

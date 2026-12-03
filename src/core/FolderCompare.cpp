@@ -189,14 +189,20 @@ struct Walker {
                 return Diff::Equal;
             if (sameTime)
                 return Diff::Differs;
-        } else if (sameTime) {
-            return sameSize ? Diff::Equal : Diff::Differs;
+            return item.left.mtime > item.right.mtime ? Diff::LeftNewer : Diff::RightNewer;
         }
-        return item.left.mtime > item.right.mtime ? Diff::LeftNewer : Diff::RightNewer;
+        return compareByTime(item.left, item.right, opt.tolerance);
     }
 };
 
 }  // namespace
+
+Diff compareByTime(const CompareSide& left, const CompareSide& right, int tolerance)
+{
+    if (std::llabs(left.mtime - right.mtime) <= tolerance)
+        return left.size == right.size ? Diff::Equal : Diff::Differs;
+    return left.mtime > right.mtime ? Diff::LeftNewer : Diff::RightNewer;
+}
 
 CompareResult compareFolders(const QString& left, const QString& right, const CompareOptions& options,
                              const std::atomic<bool>* cancel, const std::function<void(const QString&)>& progress)

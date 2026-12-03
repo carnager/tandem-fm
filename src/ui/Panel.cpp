@@ -16,14 +16,13 @@
 #include "ui/FileModel.h"
 #include "ui/FileView.h"
 #include "ui/IconCache.h"
+#include "ui/Keymap.h"
 #include "ui/Network.h"
 #include "ui/PathBar.h"
 #include "ui/Theme.h"
 
 #include <QCheckBox>
-#include <QComboBox>
 #include <QDialog>
-#include <QDialogButtonBox>
 #include <QDir>
 #include <QFileInfo>
 #include <QHBoxLayout>
@@ -42,6 +41,7 @@
 #include <QProcess>
 #include <QPushButton>
 #include <QScrollBar>
+#include <QMouseEvent>
 #include <QTabBar>
 #include <QSettings>
 #include <QTimer>
@@ -63,6 +63,7 @@ namespace {
 class TabStrip : public QTabBar {
 public:
     using QTabBar::QTabBar;
+    std::function<void(int)> middleClicked;  // closes the tab, as in browsers
     QSize minimumSizeHint() const override
     {
         const int w = count() <= 1 ? sizeHint().width() : qMin(sizeHint().width(), 90);
@@ -70,6 +71,15 @@ public:
     }
 
 protected:
+    void mouseReleaseEvent(QMouseEvent* e) override
+    {
+        if (e->button() == Qt::MiddleButton && middleClicked) {
+            if (const int i = tabAt(e->position().toPoint()); i >= 0)
+                middleClicked(i);
+            return;
+        }
+        QTabBar::mouseReleaseEvent(e);
+    }
     void tabInserted(int index) override
     {
         QTabBar::tabInserted(index);
@@ -163,7 +173,7 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
         auto* plus = new QToolButton(row);
         plus->setObjectName(QStringLiteral("newTab"));
         plus->setText(QStringLiteral("+"));
-        plus->setToolTip(tr("New tab (Ctrl+T)"));
+        plus->setToolTip(tr("New tab with this folder"));  // Ctrl+T takes the one under the cursor
         plus->setAccessibleName(tr("New tab"));
         plus->setAutoRaise(true);
         plus->setFocusPolicy(Qt::NoFocus);
@@ -190,7 +200,6 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     m_mountButton->setIcon(IconCache::glyph("drive-harddisk", "folder", theme().text));
     m_mountButton->setAutoRaise(true);
     m_mountButton->setFocusPolicy(Qt::NoFocus);
-    m_mountButton->setToolTip(tr("Locations (Alt+F1 / Alt+F2)"));
     m_pathBar = new PathBar(m_header);
     // ☆: bookmark this folder; ★ and its key: change the key or remove it.
     m_star = new QToolButton(m_header);
@@ -285,7 +294,7 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     setThemeStyle(m_filterBar, QStringLiteral(
         "#filterBar { background: @header; border-top: 1px solid @border; }"
         "QLineEdit { background: @base; color: @text; border: 1px solid @accent; border-radius: 6px; padding: 2px 8px; }"
-        "QLabel { color: @dimText; }"));
+        "QLabel, QCheckBox { color: @dimText; }"));
     auto* fl = new QHBoxLayout(m_filterBar);
     fl->setContentsMargins(8, 4, 8, 4);
     m_filterLabel = new QLabel(tr("Filter"), m_filterBar);
@@ -293,11 +302,29 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     m_filterEdit->setPlaceholderText(tr("words or *.ext — Alt+S with subfolders, Esc clears, Enter/↓ back to the list"));
     m_filterEdit->installEventFilter(this);
     m_filterInfo = new QLabel(m_filterBar);
+    m_filterAll = new QCheckBox(tr("hidden && ignored"), m_filterBar);
+    m_filterAll->setObjectName(QStringLiteral("filterAll"));
+    m_filterAll->setFocusPolicy(Qt::NoFocus);
+    m_filterAll->setToolTip(tr("Also hidden files and files excluded by .gitignore"));
+    m_filterAll->hide();  // through all subfolders only
     fl->addWidget(m_filterLabel);
     fl->addWidget(m_filterEdit, 1);
+    fl->addWidget(m_filterAll);
     fl->addWidget(m_filterInfo);
     m_filterBar->hide();
     layout->addWidget(m_filterBar);
+    // Hidden and ignored files or not: the walk again, with the same words.
+    connect(m_filterAll, &QCheckBox::toggled, this, [this](bool all) {
+        DirTab* t = tab();
+        if (!t || !t->isLive())
+            return;
+        const QString words = m_filterEdit->text();
+        t->startLiveSearch(t->searchSpec().root, all);
+        t->setLiveQuery(words);
+        showFilterBarFor(t);
+        m_filterEdit->setFocus();
+        m_filterEdit->end(false);
+    });
     connect(m_filterEdit, &QLineEdit::textChanged, this, [this](const QString& text) {
         DirTab* t = tab();
         if (!t)
@@ -328,25 +355,15 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     auto* sbl = new QHBoxLayout(m_searchBar);
     sbl->setContentsMargins(8, 4, 8, 4);
     sbl->setSpacing(6);
-    m_searchNames = new QToolButton(m_searchBar);
-    m_searchNames->setText(tr("Names"));
-    m_searchContents = new QToolButton(m_searchBar);
-    m_searchContents->setText(tr("Contents"));
-    for (QToolButton* b : {m_searchNames, m_searchContents}) {
-        b->setCheckable(true);
-        b->setAutoExclusive(true);
-        b->setFocusPolicy(Qt::NoFocus);
-    }
-    m_searchNames->setChecked(true);
+    // Text in files; names are the filter's, through all subfolders.
+    auto* searchLabel = new QLabel(tr("Text in files"), m_searchBar);
     m_searchEdit = new QLineEdit(m_searchBar);
-    m_searchEdit->setPlaceholderText(tr("search here and below — Enter starts, Esc closes"));
     m_searchEdit->installEventFilter(this);
     m_searchAll = new QCheckBox(tr("hidden && ignored"), m_searchBar);
     m_searchAll->setFocusPolicy(Qt::NoFocus);
     m_searchAll->setToolTip(tr("Also search hidden files and files excluded by .gitignore"));
     m_searchInfo = new QLabel(m_searchBar);
-    sbl->addWidget(m_searchNames);
-    sbl->addWidget(m_searchContents);
+    sbl->addWidget(searchLabel);
     sbl->addWidget(m_searchEdit, 1);
     sbl->addWidget(m_searchAll);
     sbl->addWidget(m_searchInfo);
@@ -368,7 +385,6 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     m_zoom = new QSlider(Qt::Horizontal, this);
     m_zoom->setFixedWidth(84);
     m_zoom->setFocusPolicy(Qt::NoFocus);  // the keys stay with the list
-    m_zoom->setToolTip(tr("Zoom (Ctrl+wheel, Ctrl+= and Ctrl+−, Ctrl+0 resets)"));
     connect(m_zoom, &QSlider::valueChanged, this, [this](int v) { emit zoomRequested(m_view->thumbnails(), v); });
     statusRow->addWidget(m_zoom);
     // Shown while items are marked; MainWindow fills it with what fits them.
@@ -387,6 +403,7 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     layout->addLayout(statusRow);
     connect(m_view, &FileView::zoomStepRequested, this, &Panel::zoomBy);
     connect(m_view, &FileView::commandIdRequested, this, &Panel::commandIdRequested);
+    connect(m_view, &FileView::fileDragging, this, &Panel::fileDragging);
     connect(m_view, &FileView::modeChanged, this, &Panel::updateStatus);
     connect(m_view, &FileView::hintRequested, this, [this](const QString& text) {
         if (text.isEmpty()) {
@@ -422,35 +439,17 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
         if (i >= 0 && i != m_current)
             showTab(i);
     });
-    connect(m_tabBar, &QTabBar::tabBarDoubleClicked, this, [this](int i) {
+    auto closeTab = [this](int i) {
         if (i >= 0) {
             showTab(i);
             closeCurrentTab();
         }
-    });
+    };
+    connect(m_tabBar, &QTabBar::tabBarDoubleClicked, this, closeTab);
+    static_cast<TabStrip*>(m_tabBar)->middleClicked = closeTab;
 
-    connect(m_pathBar, &PathBar::pathEntered, this, [this](QString text) {
-        text = takePassword(text.trimmed());
-        if (isRemoteLocation(text) && hasBackend(text.section(QLatin1Char(':'), 0, 0))) {
-            navigate(normalizeLocation(text));  // native: a location like any other
-            m_view->setFocus();
-            return;
-        }
-        if (isRemoteLocation(path()) && !text.startsWith(QLatin1Char('/')) && !text.startsWith(QLatin1Char('~')) &&
-            !isRemoteLocation(text)) {
-            navigate(normalizeLocation(joinPath(path(), text)));  // relative, on the server
-            m_view->setFocus();
-            return;
-        }
-        if (const QString uri = normalizeServerUri(text); !uri.isEmpty()) {
-            connectTo(uri);
-            m_view->setFocus();
-            return;
-        }
-        if (!text.startsWith(QLatin1Char('/')) && !text.startsWith(QLatin1Char('~')) &&
-            !text.startsWith(QLatin1String("file:")))
-            text = joinPath(path(), text);
-        navigate(expandUserPath(text));
+    connect(m_pathBar, &PathBar::pathEntered, this, [this](const QString& text) {
+        goTo(text);
         m_view->setFocus();
     });
     connect(m_pathBar, &PathBar::segmentClicked, this, [this](const QString& p) {
@@ -465,7 +464,7 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     connect(m_pathBar, &PathBar::segmentMiddleClicked, this, [this](const QString& p) { addTab(p, false); });
     connect(m_pathBar, &PathBar::focused, this, [this] { emit activated(this); });
 
-    connect(m_mountButton, &QToolButton::clicked, this, &Panel::showLocations);
+    connect(m_mountButton, &QToolButton::clicked, this, [this] { showLocations(); });
 
     // Servers and network mounts: inotify doesn't see other machines' changes,
     // so the shown folder is looked at again every few seconds.
@@ -748,7 +747,8 @@ void Panel::updateTabTitles()
         const DirTab* t = m_tabs[size_t(i)];
         m_tabBar->setTabText(i, QStringLiteral("%1  %2").arg(t->slot).arg(t->title()));
         m_tabBar->setTabIcon(i, t->pinned ? pin : QIcon());
-        m_tabBar->setTabToolTip(i, t->pinned ? tr("Pinned: %1").arg(t->path()) : t->path());
+        m_tabBar->setTabToolTip(i, (t->pinned ? tr("Pinned: %1").arg(t->path()) : t->path()) + QLatin1Char('\n') +
+                                       tr("Double- or middle-click: close   ·   right-click: more"));
     }
 }
 
@@ -1690,12 +1690,12 @@ void Panel::updateStatus()
         text = m_message;
         color = m_messageError ? t.error : t.text;
     } else if (tb && tb->isSearch() && tb->isSearching() && !tb->isLive()) {
-        text = tr("Searching %1 for “%2” …  %3 found   (Esc stops)")
+        text = tr("Searching %1 for “%2” …  %3 found   ·   Esc: stop")
                    .arg(tb->searchSpec().root, tb->searchSpec().query)
                    .arg(tb->searchFound());
         color = t.accent;
     } else if (tb && tb->isLoading() && !m_loadingTimer.isActive()) {
-        text = tr("Loading %1 …   (Esc to cancel)").arg(tb->loadingPath());
+        text = tr("Loading %1 …   ·   Esc: stop").arg(tb->loadingPath());
         color = t.accent;
     } else if (tb) {
         const FileModel::Stats s = tb->model()->stats();
@@ -1745,8 +1745,6 @@ void Panel::startSearchBar()
     DirTab* t = tab();
     if (t && t->isSearch()) {
         m_searchEdit->setText(t->searchSpec().query);
-        m_searchContents->setChecked(t->searchSpec().contents);
-        m_searchNames->setChecked(!t->searchSpec().contents);
         m_searchAll->setChecked(t->searchSpec().all);
     }
     m_searchBar->show();
@@ -1764,7 +1762,7 @@ void Panel::runSearch()
     SearchSpec spec;
     spec.root = t->isSearch() ? t->searchSpec().root : path();
     spec.query = q;
-    spec.contents = m_searchContents->isChecked();
+    spec.contents = true;
     spec.all = m_searchAll->isChecked();
     resultsTab()->startSearch(spec);
     m_searchBar->hide();  // the header chip shows the search; Alt+F7 brings the bar back, filled in
@@ -1815,7 +1813,7 @@ void Panel::startDeepFilter()
         if (!t->isSearch())
             t->model()->setFilter({});  // the words go along to the results
         t = resultsTab();
-        t->startLiveSearch(root);
+        t->startLiveSearch(root, m_filterAll->isChecked());
         t->setLiveQuery(words);
     }
     showFilterBarFor(t);
@@ -1836,6 +1834,11 @@ void Panel::showFilterBarFor(DirTab* t)
     }
     if (!live)
         m_filterInfo->clear();
+    m_filterAll->setVisible(live);
+    if (live) {
+        QSignalBlocker block(m_filterAll);
+        m_filterAll->setChecked(t->searchSpec().all);
+    }
     m_filterBar->setVisible(live || !t->model()->filter().isEmpty() || m_filterEdit->hasFocus());
     updateStatus();
 }
@@ -1867,7 +1870,7 @@ void Panel::toggleFilterDepth()
     const QString root = path();
     t->model()->setFilter({});  // the words go along to the results
     DirTab* r = resultsTab();
-    r->startLiveSearch(root);
+    r->startLiveSearch(root, m_filterAll->isChecked());
     r->setLiveQuery(words);
     showFilterBarFor(r);
     m_filterEdit->setFocus();
@@ -2012,23 +2015,12 @@ QList<PopupItem> Panel::locationItems()
     add(places, IconCache::themed("user-trash", "user-trash-full"), tr("Trash"), tr("restore or delete for good"), {},
         [this] { emit trashRequested(); });
 
-    // Bookmarks, with their keys; also the ones without a key.
-    for (const FolderHistory::Item& b : FolderHistory::instance().items()) {
-        if (!b.pinned)
-            break;  // pinned ones come first
-        const bool remote = b.path.contains(QLatin1String("://"));
-        const QString name = baseName(b.path).isEmpty() ? b.path : baseName(b.path);
-        add(tr("Bookmarks"), IconCache::themed(remote ? "folder-remote" : "folder", "folder"), name,
-            name == b.path ? QString() : b.path, QStringLiteral("bookmark:") + b.path,
-            [this, p = b.path] { navigate(p); }, b.key);
-        items.last().hintWhenCurrent = false;  // the key, always shown
-        items.last().matchSubtitle = !items.last().subtitle.isEmpty();  // the whole path, not only its name
-        items.last().menu = {{tr("Open"), [this, p = b.path] { navigate(p); }},
-                             {tr("Change key…"), [this, p = b.path] { emit bookmarkEditRequested(p); }},
-                             {tr("Remove bookmark"), [p = b.path] { FolderHistory::instance().setPinned(p, false); }}};
-    }
-    add(tr("Bookmarks"), IconCache::themed("bookmarks-organize", "folder"), tr("Edit bookmarks…"),
-        tr("keys, folders and their order, all at once"), {}, [this] { emit bookmarksWindowRequested(); });
+    // The bookmarks have a list of their own: one place to go, change and remove them.
+    const int bookmarks = int(FolderHistory::instance().pinnedBookmarks().size());
+    add(places, IconCache::themed("bookmarks", "folder"), tr("Bookmarks…"),
+        bookmarks ? plural(tr("%n folder(s)", nullptr, bookmarks), bookmarks) : tr("none yet: %1 bookmarks this folder")
+                                                                  .arg(Keymap::instance().keyText(QStringLiteral("bookmark-this-folder"))),
+        {}, [this] { emit bookmarksRequested(); }, Keymap::instance().keyText(QStringLiteral("bookmarks-key-chains")));
 
     for (const MountPoint& m : listMounts()) {
         if (m.path == QLatin1String("/") || isSystemMount(m))
@@ -2090,46 +2082,47 @@ QList<PopupItem> Panel::locationItems()
         if (u.path().size() > 1)
             where += u.path();
         add(recent, IconCache::themed("network-server", "folder-remote"), title, u.host().isEmpty() ? QString() : where,
-            QStringLiteral("recent:") + uri, [this, uri] { connectTo(uri); }, tr("Ctrl+S saves · Del forgets"),
+            QStringLiteral("recent:") + uri, [this, uri] { connectTo(uri); }, tr("Ctrl+S: save   ·   Del: forget"),
             kindBadge(u.scheme()));
         items.last().menu = {{tr("Connect"), [this, uri] { connectTo(uri); }},
                              {tr("Save…"), [this, uri] { emit serversRequested(uri); }},
                              {tr("Forget"), [uri] { Network::instance().forgetServer(uri); }}};
     }
     add(QString(), IconCache::themed("network-connect", "network-server"), tr("Connect to server…"),
-        tr("sftp, smb, WebDAV, ftp"), {}, [this] { connectDialog(); }, QStringLiteral("Ctrl+K"));
+        tr("sftp, smb, WebDAV, ftp"), {}, [this] { showLocations(true); }, Keymap::instance().keyText(QStringLiteral("connect-to-server")));
     return items;
 }
 
-void Panel::showLocations()
+void Panel::showLocations(bool server)
 {
+    m_locationsForServer = server;
     if (!m_locations) {
         m_locations = new FuzzyPopup(window());
-        // Typing a path or a server address goes there directly.
+        // Typing a path or a server address goes there directly; asked for a
+        // server (Ctrl+K), a bare host name is one too, over sftp, after what matches.
         m_locations->queryItem = [this](const QString& q) -> std::optional<PopupItem> {
+            static const QRegularExpression host(QStringLiteral("^[A-Za-z0-9._-]+$"));
             const bool path = q.startsWith(QLatin1Char('/')) || q.startsWith(QLatin1Char('~'));
             const bool server = !path && (q.contains(QLatin1String("://")) || !normalizeServerUri(q).isEmpty()) &&
                                 (q.contains(QLatin1Char('@')) || q.contains(QLatin1Char(':')));
+            const bool bareHost = m_locationsForServer && !path && !server && host.match(q).hasMatch();
+            if (bareHost) {
+                PopupItem it;
+                it.icon = IconCache::themed("network-connect", "network-server");
+                it.title = tr("Connect to %1").arg(QStringLiteral("sftp://") + q);
+                it.bonus = -1;  // after the servers it matches
+                it.run = [this, q] { connectTo(QStringLiteral("sftp://") + q); };
+                return it;
+            }
             if (!path && !server)
                 return std::nullopt;
             PopupItem it;
             it.icon = IconCache::themed(path ? "folder" : "network-connect", "folder");
             it.title = path ? tr("Go to %1").arg(q) : tr("Connect to %1").arg(q);
-            it.run = [this, q, path] {
-                if (path)
-                    navigate(expandUserPath(q));
-                else
-                    connectTo(q.contains(QLatin1String("://")) ? q : normalizeServerUri(q));
-            };
+            it.run = [this, q] { goTo(q); };
             return it;
         };
         m_locations->keyHandler = [this](QKeyEvent* e, const PopupItem* it) {
-            if (it && it->key.startsWith(QLatin1String("bookmark:")) && e->modifiers() == Qt::ControlModifier &&
-                e->key() == Qt::Key_E) {
-                m_locations->hide();
-                emit bookmarkEditRequested(it->key.mid(9));
-                return true;
-            }
             const bool saved = it && it->key.startsWith(QLatin1String("saved:"));
             const bool recent = it && it->key.startsWith(QLatin1String("recent:"));
             if (e->modifiers() == Qt::ControlModifier &&
@@ -2146,11 +2139,6 @@ void Panel::showLocations()
                 m_locations->setItems(locationItems());
                 return true;
             }
-            if (it->key.startsWith(QLatin1String("bookmark:"))) {
-                FolderHistory::instance().setPinned(it->key.mid(9), false);
-                m_locations->setItems(locationItems());
-                return true;
-            }
             if (it->key.startsWith(QLatin1String("mount:")) && !it->hint.isEmpty()) {
                 const QString p = it->key.mid(6);
                 m_locations->hide();
@@ -2161,8 +2149,49 @@ void Panel::showLocations()
         };
     }
     emit activated(this);
-    m_locations->openUnder(m_mountButton, tr("Where to? Type to filter, or a path or server address"),
-                           locationItems(), tr("Enter opens · Esc closes"));
+    const QList<PopupItem> items = locationItems();
+    if (!server) {
+        m_locations->openUnder(m_mountButton, tr("Where to? Type to filter, or a path or server address"), items,
+                               tr("Enter: open   ·   Del: remove or unmount   ·   Ctrl+E: edit   ·   Esc: close"));
+        return;
+    }
+#ifdef Q_OS_MACOS
+    const QString how = tr("sftp is built in; smb shares are mounted by macOS");
+#else
+    const QString how = tr("sftp and smb are built in; WebDAV and ftp are mounted with GVfs");
+#endif
+    m_locations->openUnder(m_mountButton, tr("Server: sftp://user@host/path, user@host:folder, smb://nas/share, or a name"),
+                           items, how + tr("   ·   Enter: connect   ·   Esc: close"));
+    // The servers first: the saved ones, else the recent ones.
+    for (int i = 0; i < items.size(); ++i)
+        if (items[i].key.startsWith(QLatin1String("saved:")) || items[i].key.startsWith(QLatin1String("recent:"))) {
+            m_locations->selectRow(i);
+            break;
+        }
+}
+
+// What was typed as a place, in the path bar or Locations: a folder (relative
+// to this one), a location on a server, or a server to connect to.
+void Panel::goTo(QString text)
+{
+    text = takePassword(text.trimmed());
+    if (isRemoteLocation(text) && hasBackend(text.section(QLatin1Char(':'), 0, 0))) {
+        navigate(normalizeLocation(text));  // native: a location like any other
+        return;
+    }
+    if (isRemoteLocation(path()) && !text.startsWith(QLatin1Char('/')) && !text.startsWith(QLatin1Char('~')) &&
+        !isRemoteLocation(text)) {
+        navigate(normalizeLocation(joinPath(path(), text)));  // relative, on the server
+        return;
+    }
+    if (const QString uri = normalizeServerUri(text); !uri.isEmpty()) {
+        connectTo(uri);
+        return;
+    }
+    if (!text.startsWith(QLatin1Char('/')) && !text.startsWith(QLatin1Char('~')) &&
+        !text.startsWith(QLatin1String("file:")))
+        text = joinPath(path(), text);
+    navigate(expandUserPath(text));
 }
 
 // "smb://bob:secret@nas": the backend gets the password for this session,
@@ -2270,50 +2299,6 @@ void Panel::connectTo(const QString& uriIn)
     });
 }
 
-void Panel::connectDialog()
-{
-    QDialog dlg(this);
-    dlg.setWindowTitle(tr("Connect to server"));
-    auto* layout = new QVBoxLayout(&dlg);
-    auto* edit = new QComboBox(&dlg);
-    edit->setEditable(true);
-    edit->addItems(Network::instance().recentServers());
-    edit->setCurrentText(QString());
-    edit->lineEdit()->setPlaceholderText(QStringLiteral("sftp://user@host/path"));
-    edit->setMinimumWidth(460);
-#ifdef Q_OS_MACOS
-    auto* hint = new QLabel(tr("Examples:  sftp://user@host/path  ·  user@host:folder  ·  smb://nas/share/folder\n"
-                               "sftp is built in; smb shares are mounted by macOS (Finder sees them too)."),
-                            &dlg);
-#else
-    auto* hint = new QLabel(tr("Examples:  sftp://user@host/path  ·  user@host:folder  ·  smb://nas/share  ·  "
-                               "davs://cloud.example.com/remote.php/dav/files/me  ·  ftp://host\n"
-                               "sftp and smb are built in; the others are mounted with GVfs (other apps see those too)."),
-                            &dlg);
-#endif
-    setThemeStyle(hint, QStringLiteral("color: @dimText;"));
-    hint->setWordWrap(true);
-    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
-    buttons->button(QDialogButtonBox::Ok)->setText(tr("Connect"));
-    layout->addWidget(edit);
-    layout->addWidget(hint);
-    layout->addWidget(buttons);
-    connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
-    connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
-    edit->setFocus();
-    if (dlg.exec() != QDialog::Accepted)
-        return;
-    const QString text = edit->currentText().trimmed();
-    QString uri = normalizeServerUri(text);
-    if (uri.isEmpty() && !text.isEmpty() && !text.contains(QLatin1Char('/')))
-        uri = QStringLiteral("sftp://") + text;  // a bare host name
-    if (uri.isEmpty()) {
-        showMessage(tr("Not a server address: %1").arg(text), true);
-        return;
-    }
-    connectTo(uri);
-}
-
 void Panel::disconnectMount(const QString& mountPath)
 {
     QPointer<Panel> self(this);
@@ -2364,10 +2349,6 @@ bool Panel::eventFilter(QObject* obj, QEvent* e)
         if (ke->key() == Qt::Key_Escape) {
             m_searchBar->hide();
             m_view->setFocus();
-            return true;
-        }
-        if (ke->key() == Qt::Key_Tab) {  // Tab flips names / contents
-            (m_searchNames->isChecked() ? m_searchContents : m_searchNames)->setChecked(true);
             return true;
         }
         if (ke->key() == Qt::Key_Down) {
@@ -2433,6 +2414,23 @@ bool Panel::eventFilter(QObject* obj, QEvent* e)
         return false;
     }
     return QFrame::eventFilter(obj, e);
+}
+
+// Tooltips that name keys: again whenever the keys change.
+void Panel::updateKeyHints()
+{
+    const Keymap& km = Keymap::instance();
+    QStringList keys;
+    for (const char* id : {"locations-left", "locations-right"})
+        if (const QString k = km.keyText(QLatin1String(id)); !k.isEmpty())
+            keys << k;
+    const QString both = keys.join(QStringLiteral(" / "));
+    m_mountButton->setToolTip(both.isEmpty() ? tr("Locations") : tr("Locations (%1)").arg(both));
+    m_zoom->setToolTip(tr("Zoom (Ctrl+wheel, %1 and %2, %3 resets)")
+                           .arg(km.keyText(QStringLiteral("zoom-in")), km.keyText(QStringLiteral("zoom-out")),
+                                km.keyText(QStringLiteral("normal-size"))));
+    m_searchEdit->setPlaceholderText(tr("here and below — Enter starts, Esc closes; names: %1")
+                                         .arg(km.keyText(QStringLiteral("filter-with-subfolders"))));
 }
 
 }  // namespace tandem

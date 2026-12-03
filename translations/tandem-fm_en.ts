@@ -25,13 +25,6 @@
         </translation>
     </message>
     <message numerus="yes">
-        <source>%n day(s) ago</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
         <source>%1 and %n more</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -62,7 +55,7 @@
 <context>
     <name>tandem::DiskUsageDialog</name>
     <message numerus="yes">
-        <source>Delete %n item(s) (%1) for good? Servers have no trash.</source>
+        <source>Delete %n item(s) (%1) permanently? Servers have no trash.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
             <numerusform></numerusform>
@@ -283,6 +276,16 @@
     </message>
 </context>
 <context>
+    <name>tandem::Panel</name>
+    <message numerus="yes">
+        <source>%n folder(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>tandem::PermissionsDialog</name>
     <message numerus="yes">
         <source>Permissions of %n item(s)</source>
@@ -318,6 +321,13 @@
 </context>
 <context>
     <name>tandem::RenameConfirmDialog</name>
+    <message numerus="yes">
+        <source>Rename %n item(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
     <message numerus="yes">
         <source>%n name(s) can&apos;t be used. Edit again to fix them.</source>
         <translation type="unfinished">
@@ -373,7 +383,7 @@
 <context>
     <name>tandem::SyncDialog</name>
     <message numerus="yes">
-        <source>Comparing … %n folder(s)</source>
+        <source>Comparing… %n folder(s)</source>
         <translation type="unfinished">
             <numerusform></numerusform>
             <numerusform></numerusform>
@@ -418,7 +428,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <source>Delete %n item(s) for good? This cannot be undone.</source>
+        <source>Delete %n item(s) permanently? This cannot be undone.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
             <numerusform></numerusform>

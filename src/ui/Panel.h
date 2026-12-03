@@ -104,14 +104,15 @@ public:
     void startSearchBar();  // Alt+F7
     void clearFilter();
     void showMountMenu();
-    void showLocations();
+    void updateKeyHints();  // tooltips naming keys, after they changed
+    void showLocations(bool server = false);  // server: Ctrl+K, a server address is asked for
     void toggleThumbnails();  // remembered for this folder
     void applyViewMode();
     QList<PopupItem> locationItems();
     // sftp://…, smb://…, user@host:path, …: mount through GVfs, then open.
     void connectTo(const QString& uri);
+    void goTo(QString typed);  // a folder, server location or server address, as typed
     static QString takePassword(const QString& location);
-    void connectDialog();
     void disconnectMount(const QString& path);
     void showMessage(const QString& text, bool error = false);
 
@@ -135,6 +136,7 @@ signals:
     void openFileRequested(const QString& path);
     void zoomRequested(bool grid, int value);  // list percent, or thumbnail size
     void commandIdRequested(const QString& id);  // modal keys
+    void fileDragging(bool on);                  // files dragged from here
     void dropRequested(const QStringList& locations, const QString& targetDir, Qt::DropAction action);
     void stateChanged();
     void statusChanged();  // folder, tab or selection: what the status line shows changed
@@ -149,8 +151,7 @@ signals:
     void paletteRequested();
     void bookmarkJumpRequested(const QString& keys);
     void bookmarkAssignRequested();
-    void bookmarkEditRequested(const QString& path);  // its key, from Locations
-    void bookmarksWindowRequested();
+    void bookmarksRequested();  // the bookmark list (Ctrl+D), from Locations
     void commandRequested();
 
 protected:
@@ -194,8 +195,6 @@ private:
     QToolButton* m_searchChip;
     QWidget* m_searchBar;
     QLineEdit* m_searchEdit;
-    QToolButton* m_searchNames;
-    QToolButton* m_searchContents;
     QCheckBox* m_searchAll;
     QLabel* m_searchInfo;
     void runSearch();
@@ -220,6 +219,7 @@ private:
     QWidget* m_filterBar;
     QLineEdit* m_filterEdit;
     QLabel* m_filterInfo;
+    QCheckBox* m_filterAll;  // through all subfolders: hidden and ignored files too
     QLabel* m_filterLabel;
     QString m_pendingFilter;  // for the folder listing on its way (Alt+S from subfolders)
     void showFilterBarFor(DirTab* t);
@@ -240,6 +240,7 @@ private:
     int m_scrollBeforeReset = 0;
     int m_rowBeforeReset = 0;
     FuzzyPopup* m_locations = nullptr;
+    bool m_locationsForServer = false;  // opened by Ctrl+K: a bare name is a host
 };
 
 }  // namespace tandem

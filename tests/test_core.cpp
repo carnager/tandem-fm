@@ -1727,6 +1727,12 @@ private slots:
         QCOMPARE(d.value("clash"), Diff::TypeMismatch);
         QVERIFY(!d.contains("sub"));  // folders on both sides only show their contents
 
+        // The rule Shift+F2 uses too, without the folders.
+        QCOMPARE(compareByTime({true, false, 4, 1000}, {true, false, 4, 1002}), Diff::Equal);
+        QCOMPARE(compareByTime({true, false, 4, 1000}, {true, false, 5, 1001}), Diff::Differs);
+        QCOMPARE(compareByTime({true, false, 4, 1000}, {true, false, 4, 1003}), Diff::RightNewer);
+        QCOMPARE(compareByTime({true, false, 4, 1003}, {true, false, 9, 1000}), Diff::LeftNewer);
+
         CompareOptions byContent;
         byContent.contents = true;
         QCOMPARE(diffs(compareFolders(L, R, byContent)).value("sametime.txt"), Diff::Differs);
@@ -1826,6 +1832,10 @@ private slots:
         QCOMPARE(normalizeLocation("SFTP://h"), QString("sftp://h/"));
         QCOMPARE(normalizeLocation("sftp://h//a/./b/../c/"), QString("sftp://h/a/c"));
         QCOMPARE(expandUserPath("sftp://h/a/../b"), QString("sftp://h/b"));
+        QCOMPARE(tildePath(QDir::homePath()), QString("~"));
+        QCOMPARE(tildePath(QDir::homePath() + "/a/b"), QString("~/a/b"));
+        QCOMPARE(tildePath(QDir::homePath() + "x/a"), QDir::homePath() + "x/a");  // not inside home
+        QCOMPARE(tildePath("/etc"), QString("/etc"));
         QCOMPARE(locationPath("sftp://h/a/b"), QString("/a/b"));
         QCOMPARE(locationAuthority("sftp://u@h:22/a"), QString("sftp://u@h:22"));
     }

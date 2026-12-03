@@ -8,7 +8,6 @@
 
 #include <QApplication>
 #include <QDir>
-#include <QGraphicsDropShadowEffect>
 #include <QGridLayout>
 #include <QKeyEvent>
 #include <QLabel>
@@ -19,11 +18,8 @@ namespace tandem {
 
 KeyChordPopup::KeyChordPopup(QWidget* window) : QFrame(window)
 {
-    const Theme& t = theme();
-    setObjectName(QStringLiteral("chordPopup"));
     setFocusPolicy(Qt::StrongFocus);
-    setThemeStyle(this, QStringLiteral(
-        "#chordPopup { background: @header; border: 1px solid @border; border-radius: 12px; }"
+    makeFloating(this, QStringLiteral("chordPopup"), QStringLiteral(
         "QLabel { color: @text; }"
         "QLabel#dim { color: @dimText; }"
         "QLabel#cap { color: @accent; background: @window; border: 1px solid @border; border-radius: 4px;"
@@ -32,11 +28,6 @@ KeyChordPopup::KeyChordPopup(QWidget* window) : QFrame(window)
         "  font-weight: 600; }"
         "QLabel#keyField { background: @base; border: 1px solid @accent; border-radius: 8px; padding: 7px 10px; }"
         "QListView { background: transparent; border: none; outline: none; }"));
-    auto* shadow = new QGraphicsDropShadowEffect(this);
-    shadow->setBlurRadius(28);
-    shadow->setOffset(0, 6);
-    shadow->setColor(QColor(0, 0, 0, t.dark ? 160 : 70));
-    setGraphicsEffect(shadow);
 
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(16, 12, 16, 10);
@@ -51,7 +42,7 @@ KeyChordPopup::KeyChordPopup(QWidget* window) : QFrame(window)
     m_field->setTextFormat(Qt::RichText);
     QFont ff = m_field->font();  // a little larger, like the palette's input
     if (ff.pointSizeF() > 0)
-        ff.setPointSizeF(ff.pointSizeF() * 1.1);
+        ff = sized(ff, TextSize::Larger);
     m_field->setFont(ff);
     layout->addWidget(m_field);
     m_model = new PopupModel(this);
@@ -207,7 +198,7 @@ void KeyChordPopup::keyPressEvent(QKeyEvent* e)
     case Qt::Key_Return:
     case Qt::Key_Enter:
         FolderHistory::instance().setBookmark(m_assignPath, m_typed);
-        emit message(m_typed.isEmpty() ? tr("Pinned %1").arg(m_assignPath)
+        emit message(m_typed.isEmpty() ? tr("Bookmarked %1").arg(m_assignPath)
                                        : tr("Bookmarked %1 as “%2”").arg(m_assignPath, m_typed),
                      false);
         close();
@@ -258,9 +249,9 @@ void KeyChordPopup::refresh()
         const QString free = m_free.isEmpty() ? QString()
                                               : tr("free: %1   ·   Tab: %2   ·   ").arg(m_free.join(QStringLiteral(", ")), m_free.first());
         m_hint->setText(!owner.isEmpty() && owner != m_assignPath
-                            ? tr("“%1” moves here from %2   ·   %3Enter: save   ·   Esc")
+                            ? tr("“%1” moves here from %2   ·   %3Enter: save   ·   Esc: cancel")
                                   .arg(m_typed, baseName(owner).isEmpty() ? owner : baseName(owner), free)
-                            : tr("Type a key or chain (e.g. cp)   ·   %1Enter: save   ·   Delete: remove   ·   Esc").arg(free));
+                            : tr("Type a key or chain (e.g. cp)   ·   %1Enter: save   ·   Del: remove   ·   Esc: cancel").arg(free));
     }
     // The other bookmarks, as Ctrl+D lists them: all of them, or those whose
     // keys clash with what's typed (the same, or one the start of the other).

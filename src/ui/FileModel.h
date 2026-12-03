@@ -6,6 +6,7 @@
 
 #include "core/DirLister.h"
 #include "core/FileEntry.h"
+#include "core/Search.h"
 #include "core/Sorting.h"
 
 #include <QAbstractTableModel>
@@ -135,8 +136,7 @@ private:
     std::vector<FileEntry> m_hidden;   // filtered out
     QString m_filter;
     QHash<QString, char> m_git;
-    QList<QRegularExpression> m_filterTerms;     // words: all of them
-    QList<QRegularExpression> m_filterPatterns;  // *.ext: any of them
+    PathMatcher m_matcher{QString()};  // the filter's, as through all subfolders
     SortSpec m_sort;
     Stats m_stats;
     bool m_countable = false, m_countHidden = false;

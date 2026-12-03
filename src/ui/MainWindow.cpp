@@ -5,6 +5,7 @@
 #include "core/Launch.h"
 
 #include "core/Archive.h"
+#include "core/FolderCompare.h"
 #include "core/Backend.h"
 #include "core/ServerFiles.h"
 #include "core/DesktopApps.h"
@@ -130,6 +131,18 @@ private:
     QString m_full, m_brief;
 };
 
+// A folder in a picker: its name, the whole path below to match on too.
+PopupItem folderRow(const QString& path)
+{
+    PopupItem it;
+    it.key = path;
+    it.title = baseName(path).isEmpty() || path == QLatin1String("/") ? path : baseName(path);
+    it.subtitle = it.title == path ? QString() : path;
+    it.matchSubtitle = !it.subtitle.isEmpty();
+    it.icon = IconCache::themed(isRemoteLocation(path) ? "folder-remote" : "folder", "folder");
+    return it;
+}
+
 QString describeItems(const QStringList& paths)
 {
     if (paths.size() == 1)
@@ -211,14 +224,14 @@ MainWindow::MainWindow(const QStringList& startPaths)
         connect(p, &Panel::contextMenuRequested, this, &MainWindow::showContextMenu);
         connect(p, &Panel::zoomRequested, this, &MainWindow::setZoom);
         connect(p, &Panel::commandIdRequested, this, &MainWindow::runCommandId);
+        connect(p, &Panel::fileDragging, this, [this](bool on) { m_shelfBar->setFileDrag(on); });
         connect(p, &Panel::paletteRequested, this, &MainWindow::commandPalette);
         connect(p, &Panel::bookmarkJumpRequested, this, [this](const QString& keys) { openBookmarks(keys); });
         connect(p, &Panel::bookmarkAssignRequested, this, [this] { m_chords->openAssign(active()->path(), active()->starButton()); });
-        connect(p, &Panel::bookmarkEditRequested, this, [this](const QString& path) { m_chords->openAssign(path); });
         connect(p, &Panel::commandRequested, this, &MainWindow::openCommandBar);
         connect(p, &Panel::trashRequested, this, &MainWindow::showTrash);
         connect(p, &Panel::serversRequested, this, [this](const QString& uri) { showServers(uri); });
-        connect(p, &Panel::bookmarksWindowRequested, this, [this] { showServers({}, true); });
+        connect(p, &Panel::bookmarksRequested, this, [this] { openBookmarks(); });
         connect(p, &Panel::archiveRenameRequested, this, [this, p](const QString& from, const QString& to) {
             ArchiveChanges c;
             c.rename.append({p->innerPath(from), p->innerPath(to)});
@@ -373,6 +386,8 @@ void MainWindow::createMenus()
     m_actions[QStringLiteral("mkfile")] =
         addCommand(files, QT_TR_NOOP("New file…"), {K(Qt::SHIFT | Qt::Key_F4)}, [this] { makeFile(); });
     m_actions[QStringLiteral("mkdir")] = addCommand(files, QT_TR_NOOP("New folder…"), {K(Qt::Key_F7)}, [this] { makeFolder(); });
+    // One field for both: a name ending in / makes a folder (modal: a).
+    addCommand(files, tr("New file or folder…"), {}, [this] { createNew(); }, QStringLiteral("create"));
     m_actions[QStringLiteral("link")] =
         addCommand(files, QT_TR_NOOP("Create link…"), {K(Qt::CTRL | Qt::SHIFT | Qt::Key_F5)}, [this] { createLink(); });
     files->addSeparator();
@@ -440,7 +455,7 @@ void MainWindow::createMenus()
     go->addSeparator();
     addCommand(go, QT_TR_NOOP("Locations (left)"), {K(Qt::ALT | Qt::Key_F1)}, [this] { m_left->showMountMenu(); });
     addCommand(go, QT_TR_NOOP("Locations (right)"), {K(Qt::ALT | Qt::Key_F2)}, [this] { m_right->showMountMenu(); });
-    addCommand(go, QT_TR_NOOP("Connect to server…"), {K(Qt::CTRL | Qt::Key_K)}, [this] { active()->connectDialog(); });
+    addCommand(go, QT_TR_NOOP("Connect to server…"), {K(Qt::CTRL | Qt::Key_K)}, [this] { active()->showLocations(true); });
     addCommand(go, QT_TR_NOOP("Servers…"), {}, [this] { showServers(); });
     addCommand(go, QT_TR_NOOP("Trash…"), {}, [this] { showTrash(); });
     go->addSeparator();
@@ -480,7 +495,6 @@ void MainWindow::createMenus()
                    QStringLiteral("tab-%1").arg(i));
     tabs->addSeparator();
     addCommand(tabs, QT_TR_NOOP("Workspaces…"), {K(Qt::ALT | Qt::Key_W)}, [this] { showWorkspaces(); });
-    addCommand(tabs, QT_TR_NOOP("Save workspace…"), {}, [this] { saveWorkspacePicker(); });
     m_workspaceMenu = tabs->addMenu(tr("Open workspace"));
     installWorkspaceCommands();
 
@@ -530,14 +544,17 @@ void MainWindow::createMenus()
     view->addSeparator();
     addCommand(view, QT_TR_NOOP("Preview"), {K(Qt::CTRL | Qt::Key_Q)}, [this] { toggleQuickView(); });
     addCommand(view, QT_TR_NOOP("Preview: details instead of content"), {K(Qt::CTRL | Qt::Key_I)}, [this] {
-        const bool on = !QSettings().value(QStringLiteral("preview/info"), false).toBool();
+        const bool on = !ViewerWindow::showsInfo();
         if (!m_quickView)
             toggleQuickView();
         for (ViewerWindow* v : {m_quickView, m_quickView2})
             if (v)
                 v->setShowInfo(on);
-        QSettings().setValue(QStringLiteral("preview/info"), on);
     });
+    addCommand(view, tr("Preview: scroll down"), {}, [this] { scrollPreview(1); }, QStringLiteral("preview-down"));
+    addCommand(view, tr("Preview: scroll up"), {}, [this] { scrollPreview(-1); }, QStringLiteral("preview-up"));
+    addCommand(view, tr("Background jobs"), {}, [this] { m_jobsPanel->setExpanded(!m_jobsPanel->isExpanded()); },
+               QStringLiteral("jobs"));
     view->addSeparator();
     addCommand(view, QT_TR_NOOP("Toggle menu bar"), {K(Qt::CTRL | Qt::SHIFT | Qt::Key_M)},
                [this] { showMenuBar(!menuBar()->isVisible()); });
@@ -545,8 +562,9 @@ void MainWindow::createMenus()
 
     // Tools: the bigger jobs, each with its own window or bar.
     QMenu* tools = bar->addMenu(tr("T&ools"));
-    addCommand(tools, QT_TR_NOOP("Search files (names or contents)…"), {K(Qt::ALT | Qt::Key_F7)},
-               [this] { active()->startSearchBar(); });
+    // Names are the filter's (Ctrl+Shift+F); the id stays what keys.toml knows.
+    addCommand(tools, tr("Search in files…"), {K(Qt::ALT | Qt::Key_F7)}, [this] { active()->startSearchBar(); },
+               QStringLiteral("search-files-names-or-contents"));
     addCommand(tools, QT_TR_NOOP("Find duplicate files…"), {K(Qt::ALT | Qt::SHIFT | Qt::Key_F7)}, [this] { findDuplicates(); });
     addCommand(tools, QT_TR_NOOP("Disk usage…"), {K(Qt::CTRL | Qt::SHIFT | Qt::Key_U)}, [this] { showDiskUsage(); });
     addCommand(tools, QT_TR_NOOP("Calculate all folder sizes"), {K(Qt::ALT | Qt::SHIFT | Qt::Key_Return)},
@@ -662,6 +680,8 @@ void MainWindow::applyKeymap()
         if (!ids.contains(b.action) && !Keymap::builtinActions().contains(b.action))
             problems << tr("%1: no such command").arg(b.action);
     scheduleFKeyUpdate();
+    for (Panel* p : {m_left, m_right})
+        p->updateKeyHints();
     if (!m_pluginsLoaded)
         return;  // their commands don't exist yet: loadPlugins checks again
     QString message;
@@ -1254,11 +1274,7 @@ void MainWindow::copyOrMoveTo(CopyJob::Mode mode, QWidget* anchor)
         if (path.isEmpty() || seen.contains(path))
             return;
         seen.insert(path);
-        PopupItem it;
-        it.key = path;
-        it.title = path == QLatin1String("/") ? path : baseName(path);
-        it.subtitle = path;
-        it.matchSubtitle = true;
+        PopupItem it = folderRow(path);
         it.hint = hint;
         it.icon = icon;
         it.section = section;
@@ -1284,7 +1300,7 @@ void MainWindow::copyOrMoveTo(CopyJob::Mode mode, QWidget* anchor)
             add(tp[i], hint, tabs, IconCache::themed("tab-new", "folder"), 2000);
         }
     }
-    for (const FolderHistory::Bookmark& b : FolderHistory::instance().bookmarks())
+    for (const FolderHistory::Bookmark& b : FolderHistory::instance().pinnedBookmarks())  // with a key or not, in their order
         add(b.path, b.key, tr("Bookmarks"), pin, 1000);
     int recent = 0;
     for (const FolderHistory::Item& f : FolderHistory::instance().items()) {
@@ -1373,14 +1389,15 @@ void MainWindow::deleteSelected(bool permanent)
     QMessageBox box(this);
     box.setIcon(permanent ? QMessageBox::Warning : QMessageBox::Question);
     box.setWindowTitle(permanent ? tr("Delete permanently") : tr("Move to trash"));
-    box.setText(permanent ? tr("Permanently delete %1?").arg(describeItems(paths))
+    box.setText(permanent ? tr("Delete %1 permanently?").arg(describeItems(paths))
                           : tr("Move %1 to the trash?").arg(describeItems(paths)));
     if (permanent)
         box.setInformativeText(p->isRemote()   ? tr("This is on a server, which has no trash. It cannot be undone.")
                                : shareNoTrash ? tr("This is on a network share, which has no trash. It cannot be undone.")
                                               : tr("This cannot be undone."));
     box.setStandardButtons(QMessageBox::Yes | QMessageBox::No);
-    box.setDefaultButton(QMessageBox::Yes);
+    // Enter confirms, as in Total Commander; not when it can't be undone.
+    box.setDefaultButton(permanent ? QMessageBox::No : QMessageBox::Yes);
     if (box.exec() != QMessageBox::Yes)
         return;
     m_jobs->add(new DeleteJob(paths, !permanent));
@@ -1947,7 +1964,7 @@ QWidget* MainWindow::createTopBar(QWidget* parent)
     m_menuButton = menuButton;
     l->addStretch(1);
     m_searchField = new QPushButton(IconCache::themed("edit-find", "system-search"),
-                                    tr("Find a file or run a command"), bar);
+                                    tr("Run a command"), bar);
     m_searchField->setObjectName(QStringLiteral("searchField"));
     m_searchField->setFocusPolicy(Qt::NoFocus);
     m_searchField->setCursor(Qt::IBeamCursor);
@@ -2039,78 +2056,56 @@ void MainWindow::commandPalette()
     });
     for (PopupItem& it : items)
         it.section = rank(it) < kRecentShown ? tr("Recently used") : tr("Commands");
-    // Folders have their own lists (Ctrl+J, Ctrl+D): here they crowded out
-    // the commands, the often visited ones most of all.
-    Panel* p = active();
-    if (DirTab* t = p->tab(); t && !t->isSearch()) {
-        const QString dir = p->path();
-        const QString here = tr("Files in %1").arg(baseName(dir));
-        for (int r = 0; r < t->model()->count() && r < 2000; ++r) {
-            const FileEntry* e = t->model()->entry(r);
-            if (!e || e->isParent)
-                continue;
-            PopupItem it;
-            it.title = e->name;
-            it.icon = IconCache::forEntry(*e);
-            it.section = here;
-            const QString name = e->name;
-            QPointer<Panel> panel(p);
-            it.run = [panel, dir, name] {
-                if (panel)
-                    panel->navigate(dir, name);  // the cursor goes to it
-            };
-            items.append(it);
-        }
-    }
-    // The jump key (Ctrl+J) goes on to the folders, keeping what was typed;
-    // the bookmarks key (Ctrl+D) to the bookmarks. The list's own Ctrl+J
-    // (down) would take it otherwise.
-    m_popup->keyHandler = [this](QKeyEvent* e, const PopupItem*) {
-        auto is = [&](const char* id) {
-            for (QAction* a : actions())
-                if (a->property("commandId").toString() == QLatin1String(id))
-                    for (const QKeySequence& k : a->shortcuts())
-                        if (k.count() == 1 && k[0] == e->keyCombination())
-                            return true;
-            return false;
-        };
-        if (is("bookmarks-key-chains")) {
-            QTimer::singleShot(0, this, [this] { openBookmarks(); });
-            return true;
-        }
-        if (!is("jump-to-folder-search"))
-            return false;
-        const QString query = m_popup->query();
-        QTimer::singleShot(0, this, [this, query] {  // not from inside the handler it replaces
-            jumpToFolder();
-            m_popup->setQuery(query);
-        });
-        return true;
-    };
+    // Folders have their own lists (Ctrl+J, Ctrl+D), the files in this one
+    // quick search and the filter: here they crowded out the commands.
+    m_popup->keyHandler = [this](QKeyEvent* e, const PopupItem*) { return switchPopup(e); };
     m_popup->queryItem = nullptr;
-    const QString placeholder = tr("Find a file or run a command");
+    const QString placeholder = tr("Run a command");
     const QString jumpKey = keyHint(QStringLiteral("jump-to-folder-search"), false);
     const QString marksKey = keyHint(QStringLiteral("bookmarks-key-chains"), false);
     const QString footer = jumpKey.isEmpty() || marksKey.isEmpty()
-                               ? tr("Enter: run or open")
-                               : tr("Enter: run or open   ·   %1: visited folders   ·   %2: bookmarks").arg(jumpKey, marksKey);
+                               ? tr("Enter: run")
+                               : tr("Enter: run   ·   %1: visited folders   ·   %2: bookmarks").arg(jumpKey, marksKey);
     if (m_searchField && m_searchField->isVisible())
         m_popup->openOver(m_searchField, placeholder, items, footer);
     else
         m_popup->open(placeholder, items, footer);
 }
 
+// The jump key (Ctrl+J) goes on to the folders, keeping what was typed;
+// the bookmarks key (Ctrl+D) to the bookmarks. The list's own Ctrl+J
+// (down) would take it otherwise.
+bool MainWindow::switchPopup(QKeyEvent* e, const char* current)
+{
+    auto is = [&](const char* id) {
+        for (QAction* a : actions())
+            if (a->property("commandId").toString() == QLatin1String(id))
+                for (const QKeySequence& k : a->shortcuts())
+                    if (k.count() == 1 && k[0] == e->keyCombination())
+                        return true;
+        return false;
+    };
+    if (current && is(current))
+        return true;
+    if (is("bookmarks-key-chains")) {
+        QTimer::singleShot(0, this, [this] { openBookmarks(); });
+        return true;
+    }
+    if (!is("jump-to-folder-search"))
+        return false;
+    const QString query = m_popup->query();
+    QTimer::singleShot(0, this, [this, query] {  // not from inside the handler it replaces
+        jumpToFolder();
+        m_popup->setQuery(query);
+    });
+    return true;
+}
+
 QList<PopupItem> MainWindow::folderItems() const
 {
-    static const QIcon folder = IconCache::themed("folder");
     QList<PopupItem> items;
     for (const FolderHistory::Item& f : FolderHistory::instance().items()) {
-        PopupItem it;
-        it.key = f.path;
-        it.title = f.path == QLatin1String("/") ? f.path : baseName(f.path);
-        it.subtitle = f.path;
-        it.matchSubtitle = true;
-        it.icon = folder;
+        PopupItem it = folderRow(f.path);
         // How well it matches comes first; frecency nudges (zoxide-like), and
         // being a bookmark a little more. Bookmarks have Ctrl+D of their own.
         it.bonus = int(12 * std::log2(1 + f.frecency)) + (f.pinned ? 24 : 0);
@@ -2125,6 +2120,8 @@ void MainWindow::jumpToFolder()
 {
     m_popup->queryItem = nullptr;
     m_popup->keyHandler = [this](QKeyEvent* e, const PopupItem* it) {
+        if (switchPopup(e, "jump-to-folder-search"))
+            return true;
         if (!it)
             return false;
         if ((e->modifiers() & Qt::ShiftModifier) && e->key() == Qt::Key_Delete) {
@@ -2139,28 +2136,50 @@ void MainWindow::jumpToFolder()
                       .arg(keyHint(QStringLiteral("bookmarks-key-chains"), false)));
 }
 
-// Bookmarks like the palette: keys jump at once, a space first searches by name.
-void MainWindow::openBookmarks(const QString& keys)
+// The one list of bookmarks: go to one (by its key or its name), change its
+// key, remove it; the editor for all at once is its last row.
+QList<PopupItem> MainWindow::bookmarkItems()
 {
     QList<PopupItem> items;
     for (const FolderHistory::Bookmark& b : FolderHistory::instance().pinnedBookmarks()) {
-        PopupItem it;
-        it.icon = IconCache::themed(b.path.contains(QLatin1String("://")) ? "folder-remote" : "folder", "folder");
-        it.title = baseName(b.path).isEmpty() ? b.path : baseName(b.path);
-        it.subtitle = it.title == b.path ? QString() : b.path;
-        it.matchSubtitle = !it.subtitle.isEmpty();  // the whole path, not only its name
+        PopupItem it = folderRow(b.path);
         it.hint = b.key;
         it.chord = b.key;
-        it.key = b.path;
         it.run = [this, path = b.path] { active()->navigate(path); };
+        it.menu = {{tr("Open"), it.run},
+                   {tr("Change key…"), [this, path = b.path] { m_chords->openAssign(path); }},
+                   {tr("Remove bookmark"), [path = b.path] { FolderHistory::instance().setPinned(path, false); }}};
         items << it;
     }
+    PopupItem edit;
+    edit.icon = IconCache::themed("bookmarks-organize", "folder");
+    edit.title = tr("Edit bookmarks…");
+    edit.subtitle = tr("keys, folders and their order, all at once");
+    edit.run = [this] { showServers({}, true); };
+    items << edit;
+    return items;
+}
+
+void MainWindow::openBookmarks(const QString& keys)
+{
     m_popup->queryItem = nullptr;
     m_popup->keyHandler = [this](QKeyEvent* e, const PopupItem* it) {
+        if (switchPopup(e, "bookmarks-key-chains"))
+            return true;
+        const QString path = it ? it->key : QString();  // empty: the editor row
+        if (!path.isEmpty() && e->key() == Qt::Key_Delete && e->modifiers() == Qt::NoModifier) {
+            FolderHistory::instance().setPinned(path, false);
+            m_popup->setItems(bookmarkItems());
+            return true;
+        }
+        if (!path.isEmpty() && e->key() == Qt::Key_E && e->modifiers() == Qt::ControlModifier) {
+            m_popup->hide();
+            m_chords->openAssign(path);
+            return true;
+        }
         // Shift+Enter: in the other panel; Ctrl+Enter: in a new tab.
-        if (it && (e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter) &&
+        if (!path.isEmpty() && (e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter) &&
             (e->modifiers() & (Qt::ShiftModifier | Qt::ControlModifier))) {
-            const QString path = it->key;
             const bool newTab = e->modifiers() & Qt::ControlModifier;
             m_popup->hide();
             Panel* other = active() == m_left ? m_right : m_left;
@@ -2182,8 +2201,9 @@ void MainWindow::openBookmarks(const QString& keys)
         }
         return false;
     };
-    m_popup->open(tr("Type a bookmark's key"), items,
-                  tr("Enter: go   ·   Shift+Enter: other panel   ·   Ctrl+Enter: new tab   ·   Tab: search   ·   %1: add this folder")
+    m_popup->open(tr("Type a bookmark's key"), bookmarkItems(),
+                  tr("Enter: go   ·   Shift+Enter: other panel   ·   Ctrl+Enter: new tab   ·   Tab: search   ·   "
+                     "%1: add this folder   ·   Ctrl+E: change key   ·   Del: remove")
                       .arg(keyHint(QStringLiteral("bookmark-this-folder"), false)));
     if (!keys.isEmpty())
         m_popup->setQuery(keys);
@@ -2593,8 +2613,7 @@ void MainWindow::createLink()
     QDialog dlg(this);
     dlg.setWindowTitle(single ? tr("Link to %1").arg(baseName(targets.first())) : plural(tr("Links to %n item(s)", nullptr, int(targets.size())), int(targets.size())));
     dlg.setMinimumWidth(560);
-    auto* layout = new QVBoxLayout(&dlg);
-    layout->setContentsMargins(18, 16, 18, 14);
+    auto* layout = dialogLayout(&dlg);
     layout->setSpacing(8);
     layout->addWidget(new QLabel(single ? tr("Create the link as:") : tr("Create the links in:"), &dlg));
     auto* where = new QLineEdit(single ? joinPath(other()->path(), baseName(targets.first())) : other()->path(), &dlg);
@@ -2852,23 +2871,23 @@ void MainWindow::compareFolders()
             if (const FileEntry* e = m->entry(r); e && !e->isParent)
                 byName[s].insert(e->name, e);
     }
+    // As the sync dialog compares, minus the folders' contents.
     QSet<QString> marks[2];
     int same = 0;
-    for (int s = 0; s < 2; ++s) {
-        for (auto it = byName[s].cbegin(); it != byName[s].cend(); ++it) {
-            const FileEntry* mine = it.value();
-            const FileEntry* theirs = byName[1 - s].value(it.key());
-            if (!theirs) {
+    auto side = [](const FileEntry* e) { return CompareSide{true, e->isDir, e->size, e->mtime}; };
+    for (int s = 0; s < 2; ++s)
+        for (auto it = byName[s].cbegin(); it != byName[s].cend(); ++it)
+            if (!byName[1 - s].contains(it.key()))
                 marks[s].insert(it.key());  // only here
-            } else if (!mine->isDir && !theirs->isDir) {
-                const int64_t dt = mine->mtime - theirs->mtime;
-                if (dt > 2)
-                    marks[s].insert(it.key());  // newer here
-                else if (s == 0 && dt >= -2 && mine->size == theirs->size)
-                    ++same;
-                else if (s == 0 && dt >= -2)
-                    marks[0].insert(it.key()), marks[1].insert(it.key());  // same time, other size
-            }
+    for (auto it = byName[0].cbegin(); it != byName[0].cend(); ++it) {
+        const FileEntry* right = byName[1].value(it.key());
+        if (!right || it.value()->isDir || right->isDir)
+            continue;
+        switch (compareByTime(side(it.value()), side(right))) {
+        case Diff::Equal: ++same; break;
+        case Diff::LeftNewer: marks[0].insert(it.key()); break;
+        case Diff::RightNewer: marks[1].insert(it.key()); break;
+        default: marks[0].insert(it.key()), marks[1].insert(it.key());  // same time, other size
         }
     }
     for (int s = 0; s < 2; ++s)
@@ -3184,6 +3203,9 @@ void MainWindow::showContextMenu(Panel* panel, const QPoint& pos, bool onItem)
     const FileEntry* e = panel->currentEntry();
     const bool single = paths.size() == 1;
     const bool dir = single && e && e->isDir;
+    // Items made here show the key of the command that does the same.
+    auto withKey = [](const QString& text, const QString& key) { return key.isEmpty() ? text : text + QLatin1Char('\t') + key; };
+    auto keyOf = [this](const char* id) { return keyHint(QLatin1String(id), false); };
 
     if (panel->inArchive()) {
         QAction* open = menu.addAction(IconCache::themed(dir ? "folder-open" : "document-open"), tr("Open"), this,
@@ -3216,12 +3238,17 @@ void MainWindow::showContextMenu(Panel* panel, const QPoint& pos, bool onItem)
     open->setFont(bold);
     if (dir) {
         const QString p = paths.first();
-        menu.addAction(IconCache::themed("tab-new"), tr("Open in new tab"), this, [panel, p] { panel->addTab(p); });
-        menu.addAction(tr("Open in other panel"), this, [this, p] { other()->navigate(p); });
+        menu.addAction(IconCache::themed("tab-new"), withKey(tr("Open in new tab"), keyOf("new-tab")), this,
+                       [panel, p] { panel->addTab(p); });
+        menu.addAction(withKey(tr("Open in other panel"), keyOf(other() == m_left ? "show-in-left-panel" : "show-in-right-panel")),
+                       this, [this, p] { other()->navigate(p); });
     } else {
         addOpenWithMenu(&menu, paths);
-        if (single)
+        if (single) {
+            if (QAction* view = commandAction(QStringLiteral("view")))
+                menu.addAction(view);
             menu.addAction(act("edit"));
+        }
     }
     menu.addSeparator();
     menu.addAction(act("clipCut"));
@@ -3230,11 +3257,13 @@ void MainWindow::showContextMenu(Panel* panel, const QPoint& pos, bool onItem)
         const QString p = paths.first();
         menu.addAction(IconCache::themed("edit-paste"), tr("Paste into folder"), this, [this, p] { pasteInto(p); });
     }
+    if (QAction* shelf = commandAction(QStringLiteral("put-on-a-shelf")))
+        menu.addAction(shelf);
     menu.addSeparator();
     if (archiveFile) {
         const QString p = paths.first();
-        menu.addAction(IconCache::themed("archive-extract", "package-x-generic"), tr("Browse archive"), this,
-                       [panel, p] { panel->navigate(p); });
+        menu.addAction(IconCache::themed("archive-extract", "package-x-generic"),
+                       withKey(tr("Browse archive"), keyOf("enter-folder-or-archive")), this, [panel, p] { panel->navigate(p); });
     }
     if (allArchives && !paths.isEmpty()) {
         menu.addAction(act("unpackHere"));
@@ -3246,6 +3275,8 @@ void MainWindow::showContextMenu(Panel* panel, const QPoint& pos, bool onItem)
     act("move")->setText(tr("Move to other panel…"));
     menu.addAction(act("copy"));
     menu.addAction(act("move"));
+    menu.addAction(act("copyTo"));
+    menu.addAction(act("moveTo"));
     if (single)
         menu.addAction(act("rename"));
     menu.addAction(act("multiRename"));
@@ -3257,10 +3288,11 @@ void MainWindow::showContextMenu(Panel* panel, const QPoint& pos, bool onItem)
     addPluginItems(&menu, panel, true);
     menu.addSeparator();
     if (e && e->isDir)
-        menu.addAction(IconCache::themed("view-statistics"), tr("Calculate size"), this,
+        menu.addAction(IconCache::themed("view-statistics"),
+                       withKey(tr("Calculate size"), QKeySequence(Qt::Key_Space).toString(QKeySequence::NativeText)), this,
                        [panel] { panel->computeCurrentSize(); });
     const QString termDir = dir ? paths.first() : panel->path();
-    menu.addAction(IconCache::themed("utilities-terminal"), tr("Open terminal here"), this,
+    menu.addAction(IconCache::themed("utilities-terminal"), withKey(tr("Open terminal here"), keyOf("open-terminal-here")), this,
                    [this, termDir] { openTerminal(termDir); });
     menu.addSeparator();
     menu.addAction(act("trash"));
@@ -3737,25 +3769,26 @@ void MainWindow::createNew()
         makeFile(name);
 }
 
+QAction* MainWindow::commandAction(const QString& id) const
+{
+    for (QAction* a : actions())
+        if (a->property("commandId").toString() == id)
+            return a;
+    return nullptr;
+}
+
 void MainWindow::runCommandId(const QString& id)
 {
-    if (id == QLatin1String("create")) {
-        createNew();
-    } else if (id == QLatin1String("jobs")) {
-        m_jobsPanel->setExpanded(!m_jobsPanel->isExpanded());
-    } else if (id == QLatin1String("preview-up") || id == QLatin1String("preview-down")) {
-        ViewerWindow* v = active() == m_right && m_quickView2 ? m_quickView2 : m_quickView;
-        if (v)
-            v->scrollPage(id == QLatin1String("preview-down") ? 1 : -1);
-        else
-            active()->showMessage(tr("No preview open (Ctrl+Q)"));
-    } else {
-        for (QAction* a : actions())
-            if (a->property("commandId").toString() == id) {
-                a->trigger();
-                return;
-            }
-    }
+    if (QAction* a = commandAction(id))
+        a->trigger();
+}
+
+void MainWindow::scrollPreview(int direction)
+{
+    if (ViewerWindow* v = active() == m_right && m_quickView2 ? m_quickView2 : m_quickView)
+        v->scrollPage(direction);
+    else
+        active()->showMessage(tr("No preview open (%1)").arg(keyHint(QStringLiteral("preview"), false)));
 }
 
 void MainWindow::makeFile(const QString& given)
@@ -3858,7 +3891,8 @@ void MainWindow::saveCurrentAsWorkspace(int id, const QString& name)
     active()->showMessage(tr("Workspace “%1” saved").arg(w.name));
 }
 
-// Alt+W: open one; a name that isn't there yet saves the open tabs under it.
+// Alt+W: open one; a name that isn't there yet saves the open tabs under it,
+// Ctrl+S saves them in place of the one picked.
 void MainWindow::showWorkspaces()
 {
     QList<PopupItem> items;
@@ -3871,10 +3905,20 @@ void MainWindow::showWorkspaces()
         for (QAction* a : std::as_const(m_workspaceActions))
             if (a->property("commandId").toString() == QStringLiteral("workspace-%1").arg(w.id))
                 it.hint = a->shortcut().toString(QKeySequence::NativeText);
+        it.key = QString::number(w.id);
         it.run = [this, w] { openWorkspace(w); };
+        it.menu = {{tr("Open"), it.run}, {tr("Replace with the open tabs"), [this, w] { saveCurrentAsWorkspace(w.id, w.name); }}};
         items.append(it);
     }
-    m_popup->keyHandler = nullptr;
+    m_popup->keyHandler = [this](QKeyEvent* e, const PopupItem* it) {
+        if (!it || it->key.isEmpty() || e->key() != Qt::Key_S || e->modifiers() != Qt::ControlModifier)
+            return false;
+        if (const std::optional<Workspace> w = Workspaces::byId(it->key.toInt())) {
+            m_popup->hide();
+            saveCurrentAsWorkspace(w->id, w->name);
+        }
+        return true;
+    };
     m_popup->queryItem = [this](const QString& query) -> std::optional<PopupItem> {
         const QString name = query.trimmed();
         if (name.isEmpty() || Workspaces::byName(name))
@@ -3888,38 +3932,8 @@ void MainWindow::showWorkspaces()
     };
     m_popup->open(items.isEmpty() ? tr("No workspaces yet: type a name to save the open tabs")
                                   : tr("Open a workspace, or type a new name to save the open tabs"),
-                  items, tr("Enter: open, in place of the tabs in both panels   ·   Settings › Startup: rename, delete"));
-}
-
-// Saves the open tabs: under a new name, or in place of a workspace.
-void MainWindow::saveWorkspacePicker()
-{
-    QList<PopupItem> items;
-    const QIcon icon = IconCache::themed("view-split-left-right", "folder");
-    for (const Workspace& w : Workspaces::all()) {
-        PopupItem it;
-        it.title = w.name;
-        it.subtitle = tr("Replace with the open tabs");
-        it.icon = icon;
-        const int id = w.id;
-        const QString name = w.name;
-        it.run = [this, id, name] { saveCurrentAsWorkspace(id, name); };
-        items.append(it);
-    }
-    m_popup->keyHandler = nullptr;
-    m_popup->queryItem = [this](const QString& query) -> std::optional<PopupItem> {
-        const QString name = query.trimmed();
-        if (name.isEmpty() || Workspaces::byName(name))
-            return std::nullopt;
-        PopupItem it;
-        it.title = tr("Save as “%1”").arg(name);
-        it.icon = IconCache::themed("document-save", "document-save");
-        it.bonus = 1000;
-        it.run = [this, name] { saveCurrentAsWorkspace(0, name); };
-        return it;
-    };
-    m_popup->open(tr("Save the open tabs as a workspace: type a name"), items,
-                  tr("Enter: save   ·   %1 opens one").arg(keyHint(QStringLiteral("workspaces"), false)));
+                  items, tr("Enter: open, in place of the tabs in both panels   ·   Ctrl+S: save the open tabs in its place   ·   "
+                            "Settings › Startup: rename, delete"));
 }
 
 // Each workspace is a command too, so it can have a key (Keys page, keys.toml).
@@ -4223,7 +4237,7 @@ void MainWindow::shelfPicker()
         return;
     KeyChordPopup::Choices c;
     c.title = tr("Put %1 on a shelf").arg(describeItems(selection));
-    c.hint = tr("1–%1: put it there   ·   Enter: shelf %2   ·   Esc").arg(Shelves::kCount).arg(Shelves::instance().lastUsed());
+    c.hint = tr("1–%1: put it there   ·   Enter: shelf %2   ·   Esc: cancel").arg(Shelves::kCount).arg(Shelves::instance().lastUsed());
     c.items = shelfChoices();
     c.enterPicks = Shelves::instance().lastUsed();
     c.pick = [this](int n, bool) { putOnShelf(n); };
@@ -4243,7 +4257,7 @@ void MainWindow::shelfTakePicker()
     const int first = used.contains(last) ? last : used.first();
     KeyChordPopup::Choices c;
     c.title = tr("Copy or move a shelf here");
-    c.hint = tr("1–%1: copy here   ·   Shift+1–%1: move   ·   Enter: shelf %2   ·   Space: look inside   ·   Esc")
+    c.hint = tr("1–%1: copy here   ·   Shift+1–%1: move   ·   Enter: shelf %2   ·   Space: look inside   ·   Esc: cancel")
                  .arg(Shelves::kCount)
                  .arg(first);
     c.items = shelfChoices();

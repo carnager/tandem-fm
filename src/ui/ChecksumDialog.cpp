@@ -43,9 +43,7 @@ ChecksumDialog::ChecksumDialog(QStringList paths, QWidget* parent) : QDialog(par
         "QToolButton#segment:hover:!checked { background: @altBase; border-color: @accent; }"
         "QToolButton#segment:checked { background: @accent; color: @accentText; border-color: @accent; }"
         "QTreeWidget::item { padding: 3px 2px; }"));
-    auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(18, 16, 18, 14);
-    layout->setSpacing(10);
+    auto* layout = dialogLayout(this);
 
     if (!m_verify) {
         auto* algos = new QHBoxLayout;
@@ -86,6 +84,9 @@ ChecksumDialog::ChecksumDialog(QStringList paths, QWidget* parent) : QDialog(par
     m_status = new QLabel(this);
     setThemeStyle(m_status, QStringLiteral("color: @dimText;"));
     bottom->addWidget(m_status, 1);
+    auto* close = new QPushButton(tr("Close"), this);  // as in every dialog: Close, then what it does
+    close->setDefault(true);
+    bottom->addWidget(close);
     auto* copy = new QPushButton(m_verify ? tr("Copy report") : tr("Copy"), this);
     copy->setToolTip(m_verify ? QString() : tr("As \"checksum  name\" lines, like sha256sum prints them"));
     bottom->addWidget(copy);
@@ -100,9 +101,6 @@ ChecksumDialog::ChecksumDialog(QStringList paths, QWidget* parent) : QDialog(par
         bottom->addWidget(one);
         m_saveButtons = {each, one};
     }
-    auto* close = new QPushButton(tr("Close"), this);
-    close->setDefault(true);
-    bottom->addWidget(close);
     for (QPushButton* b : findChildren<QPushButton*>())
         if (b != close)
             b->setAutoDefault(false);
@@ -167,7 +165,7 @@ void ChecksumDialog::computeAll()
     for (QPushButton* b : std::as_const(m_saveButtons))
         b->setEnabled(false);
     m_busy = true;
-    m_status->setText(tr("Computing …"));
+    m_status->setText(tr("Computing…"));
     QPointer<ChecksumDialog> self(this);
     const QStringList files = m_files;
     auto cancel = m_cancel;
@@ -241,7 +239,7 @@ void ChecksumDialog::verifyAll()
         return;
     }
     m_busy = true;
-    m_status->setText(tr("Checking …"));
+    m_status->setText(tr("Checking…"));
     QPointer<ChecksumDialog> self(this);
     auto cancel = m_cancel;
     ioPool()->start([self, checks, cancel] {

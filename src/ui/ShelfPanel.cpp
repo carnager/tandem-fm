@@ -10,7 +10,6 @@
 #include <QApplication>
 #include <QDir>
 #include <QDragEnterEvent>
-#include <QGraphicsDropShadowEffect>
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
@@ -130,21 +129,13 @@ private:
 
 ShelfPanel::ShelfPanel(QWidget* window) : QFrame(window)
 {
-    const Theme& t = theme();
-    setObjectName(QStringLiteral("shelfPanel"));
-    setThemeStyle(this, QStringLiteral(
-        "#shelfPanel { background: @header; border: 1px solid @border; border-radius: 12px; }"
+    makeFloating(this, QStringLiteral("shelfPanel"), QStringLiteral(
         "QListWidget { background: transparent; border: none; outline: none; }"
         "QLabel { color: @dimText; }"
         "QLabel#shelfTitle { color: @text; font-weight: 600; }"
         "QToolButton { color: @text; background: @base; border: 1px solid @border; border-radius: 8px; padding: 3px 10px; }"
         "QToolButton:hover { border-color: @accent; }"
         "QToolButton#shelfClose { background: transparent; border: none; color: @dimText; }"));
-    auto* shadow = new QGraphicsDropShadowEffect(this);
-    shadow->setBlurRadius(28);
-    shadow->setOffset(0, 6);
-    shadow->setColor(QColor(0, 0, 0, t.dark ? 150 : 60));
-    setGraphicsEffect(shadow);
 
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(10, 8, 8, 8);
@@ -192,8 +183,8 @@ ShelfPanel::ShelfPanel(QWidget* window) : QFrame(window)
     button(tr("Clear"), tr("Take everything off this shelf (the files stay)"), QStringLiteral("shelfClear"),
            [this] { Shelves::instance().clear(m_shelf); });
     layout->addLayout(buttons);
-    auto* hint = new QLabel(tr("Drag files in or out  ·  Enter copies here, Shift+Enter moves  ·  "
-                               "1–%1 another shelf  ·  Del takes off").arg(Shelves::kCount), this);
+    auto* hint = new QLabel(tr("Drag files in or out   ·   Enter: copy here   ·   Shift+Enter: move here   ·   "
+                               "1–%1: another shelf   ·   Del: take off").arg(Shelves::kCount), this);
     hint->setWordWrap(true);
     layout->addWidget(hint);
 
@@ -266,7 +257,6 @@ void ShelfPanel::fill()
     for (int i = 0; i < m_list->count(); ++i)
         old.insert(m_list->item(i)->data(kPathRole).toString(), *m_list->item(i));
     m_list->clear();
-    const QString home = QDir::homePath();
     for (const QString& path : paths) {
         auto* it = new QListWidgetItem(m_list);
         if (const auto o = old.constFind(path); o != old.cend()) {
@@ -275,9 +265,7 @@ void ShelfPanel::fill()
             it->setText(baseName(path));
             it->setIcon(IconCache::themed("text-x-generic"));
         }
-        QString dir = parentPath(path);
-        if (dir == home || dir.startsWith(home + QLatin1Char('/')))
-            dir = QLatin1Char('~') + dir.mid(home.size());
+        const QString dir = tildePath(parentPath(path));
         it->setData(kPathRole, path);
         it->setData(kFolderRole, dir);
         it->setToolTip(path);

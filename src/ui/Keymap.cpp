@@ -97,9 +97,6 @@ const QStringList& Keymap::builtinActions()
         QStringLiteral("visual-unmark"), QStringLiteral("find"),           QStringLiteral("find-next"),
         QStringLiteral("find-previous"), QStringLiteral("palette"),        QStringLiteral("command-line"),
         QStringLiteral("bookmark-jump"), QStringLiteral("bookmark-set"),   QStringLiteral("bookmark-prefix"),
-        // Handled by the window, without a menu entry of their own:
-        QStringLiteral("create"),        QStringLiteral("jobs"),           QStringLiteral("preview-up"),
-        QStringLiteral("preview-down"),
     };
     return a;
 }
@@ -299,6 +296,18 @@ void Keymap::ensureFile()
     writeFileText(text);
     importOld(pending);  // keys changed in older versions
     load();
+}
+
+QString Keymap::keyText(const QString& id) const
+{
+    QStringList keys;
+    if (const auto set = commandKeys(id))
+        keys = *set;
+    else
+        for (const Command& c : m_commands)
+            if (c.id == id)
+                keys = c.defaults;
+    return keys.isEmpty() ? QString() : QKeySequence(keys.first(), QKeySequence::PortableText).toString(QKeySequence::NativeText);
 }
 
 std::optional<QStringList> Keymap::commandKeys(const QString& id) const

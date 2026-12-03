@@ -16,6 +16,7 @@
 #include <QTimer>
 #include <QWidget>
 #include <QFontDatabase>
+#include <QGraphicsDropShadowEffect>
 #include <QFontInfo>
 #include <QIcon>
 #include <QMenu>
@@ -69,6 +70,26 @@ QFont chosenFont(const QFont& base, const char* family, const char* size)
 double interfaceScale()
 {
     return g_uiScale;
+}
+
+QFont sized(QFont font, TextSize size)
+{
+    static constexpr double factor[] = {0.78, 0.88, 1.1, 1.3};
+    font.setPointSizeF(font.pointSizeF() * factor[int(size)]);
+    return font;
+}
+
+void paintKeyCap(QPainter* p, const QRectF& r, const QString& text)
+{
+    const Theme& t = theme();
+    p->save();
+    p->setRenderHint(QPainter::Antialiasing);
+    p->setPen(QPen(t.control, 1));
+    p->setBrush(t.header);
+    p->drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), 4, 4);
+    p->setPen(t.text);
+    p->drawText(r, Qt::AlignCenter, text);
+    p->restore();
 }
 
 QFont monoFont()
@@ -500,6 +521,22 @@ void setThemeStyle(QWidget* w, const QString& tmpl)
 {
     w->setProperty("tandemStyle", tmpl);
     w->setStyleSheet(theme().css(tmpl));
+}
+
+void makeFloating(QWidget* w, const QString& name, const QString& insideStyle, bool shadow)
+{
+    w->setObjectName(name);
+    setThemeStyle(w, QStringLiteral("#%1 { background: @header; border: 1px solid @border; border-radius: 12px; }").arg(name) +
+                         insideStyle);
+    if (!shadow)
+        return;
+    auto* effect = new QGraphicsDropShadowEffect(w);
+    effect->setBlurRadius(28);
+    effect->setOffset(0, 6);
+    auto shade = [effect] { effect->setColor(QColor(0, 0, 0, theme().dark ? 160 : 70)); };
+    shade();
+    QObject::connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, effect, shade);
+    w->setGraphicsEffect(effect);
 }
 
 namespace {

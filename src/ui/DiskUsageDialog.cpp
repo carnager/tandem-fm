@@ -68,9 +68,7 @@ DiskUsageDialog::DiskUsageDialog(QString root, bool remote, QWidget* parent)
     setWindowTitle(tr("Disk usage"));
     resize(900, 640);
     rememberSize(this, QStringLiteral("diskUsage"));
-    auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(18, 16, 18, 14);
-    layout->setSpacing(10);
+    auto* layout = dialogLayout(this);
     m_crumbs = new QHBoxLayout;
     m_crumbs->setSpacing(2);
     layout->addLayout(m_crumbs);
@@ -96,8 +94,8 @@ DiskUsageDialog::DiskUsageDialog(QString root, bool remote, QWidget* parent)
     layout->addWidget(m_list, 1);
 
     auto* bottom = new QHBoxLayout;
-    auto* keys = new QLabel(m_remote ? tr("Enter goes in · Backspace goes up · Del deletes (no trash on servers)")
-                                     : tr("Enter goes in · Backspace goes up · Del moves to the trash"),
+    auto* keys = new QLabel(m_remote ? tr("Enter: go in   ·   Backspace: go up   ·   Del: delete permanently (servers have no trash)")
+                                     : tr("Enter: go in   ·   Backspace: go up   ·   Del: move to the trash"),
                             this);
     setThemeStyle(keys, QStringLiteral("color: @dimText;"));
     bottom->addWidget(keys, 1);
@@ -107,9 +105,9 @@ DiskUsageDialog::DiskUsageDialog(QString root, bool remote, QWidget* parent)
     for (QPushButton* b : {m_show, m_delete})
         b->setAutoDefault(false);
     close->setDefault(true);
+    bottom->addWidget(close);  // as in every dialog: Close, then what it does
     bottom->addWidget(m_delete);
     bottom->addWidget(m_show);
-    bottom->addWidget(close);
     layout->addLayout(bottom);
     connect(close, &QPushButton::clicked, this, &QDialog::accept);
     connect(m_show, &QPushButton::clicked, this, [this] {
@@ -126,7 +124,7 @@ DiskUsageDialog::DiskUsageDialog(QString root, bool remote, QWidget* parent)
 
     // Count once, then browse.
     m_counting = true;
-    m_summary->setText(tr("Counting …"));
+    m_summary->setText(tr("Counting…"));
     m_cancel = std::make_shared<std::atomic<bool>>(false);
     QPointer<DiskUsageDialog> self(this);
     auto cancel = m_cancel;
@@ -140,7 +138,7 @@ DiskUsageDialog::DiskUsageDialog(QString root, bool remote, QWidget* parent)
             tick.restart();
             postToUi([self, files, bytes] {
                 if (self && self->m_counting)
-                    self->m_summary->setText(tr("Counting … %1 files, %2").arg(files).arg(formatSize(bytes)));
+                    self->m_summary->setText(tr("Counting… %1 files, %2").arg(files).arg(formatSize(bytes)));
             });
         };
         auto tree = std::make_shared<std::unique_ptr<UsageNode>>(measureUsage(rootPath, cancel.get(), progress));
@@ -250,11 +248,12 @@ void DiskUsageDialog::deleteSelected(bool confirm)
         paths << n->path();
     }
     if (confirm) {
-        const QString text = m_remote ? plural(tr("Delete %n item(s) (%1) for good? Servers have no trash.", nullptr, int(paths.size())), int(paths.size()))
+        const QString text = m_remote ? plural(tr("Delete %n item(s) (%1) permanently? Servers have no trash.", nullptr, int(paths.size())), int(paths.size()))
                                             .arg(formatSize(bytes))
                                       : plural(tr("Move %n item(s) (%1) to the trash?", nullptr, int(paths.size())), int(paths.size()))
                                             .arg(formatSize(bytes));
-        if (QMessageBox::question(this, windowTitle(), text) != QMessageBox::Yes)
+        const auto keep = m_remote ? QMessageBox::No : QMessageBox::Yes;  // Enter undoes nothing for good
+        if (QMessageBox::question(this, windowTitle(), text, QMessageBox::Yes | QMessageBox::No, keep) != QMessageBox::Yes)
             return;
     }
     emit deleteRequested(paths, !m_remote);

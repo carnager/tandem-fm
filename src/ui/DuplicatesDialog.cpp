@@ -34,9 +34,7 @@ DuplicatesDialog::DuplicatesDialog(QString here, QString other, QWidget* parent)
         "QToolButton#segment:hover:!checked { background: @altBase; border-color: @accent; }"
         "QToolButton#segment:checked { background: @accent; color: @accentText; border-color: @accent; }"
         "QTreeWidget::item { padding: 3px 2px; }"));
-    auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(18, 16, 18, 14);
-    layout->setSpacing(10);
+    auto* layout = dialogLayout(this);
 
     // Where and what.
     auto* where = new QHBoxLayout;
@@ -145,7 +143,7 @@ void DuplicatesDialog::search()
     DuplicateOptions opt;
     opt.minSize = m_min->checkedButton()->property("minSize").toLongLong();
     opt.hidden = m_hidden->isChecked();
-    m_summary->setText(tr("Looking …"));
+    m_summary->setText(tr("Looking…"));
     QPointer<DuplicatesDialog> self(this);
     auto cancel = m_cancel;
     ioPool()->start([self, roots, opt, cancel] {
@@ -157,7 +155,7 @@ void DuplicatesDialog::search()
             tick.restart();
             postToUi([self, files, bytes] {
                 if (self && self->m_searching)
-                    self->m_summary->setText(tr("Looking … %1 files, %2 compared").arg(files).arg(formatSize(bytes)));
+                    self->m_summary->setText(tr("Looking… %1 files, %2 compared").arg(files).arg(formatSize(bytes)));
             });
         };
         auto groups = std::make_shared<QList<DuplicateGroup>>(findDuplicates(roots, opt, cancel.get(), progress));

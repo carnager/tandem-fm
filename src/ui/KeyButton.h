@@ -73,8 +73,7 @@ protected:
             p.drawRoundedRect(QRectF(rect()).adjusted(1.5, 1.5, -1.5, -1.5), 8, 8);
         }
         const QFontMetrics fm(font());
-        QFont kf = font();
-        kf.setPointSizeF(kf.pointSizeF() * 0.82);
+        QFont kf = sized(font(), TextSize::Badge);
         kf.setWeight(QFont::DemiBold);
         const QFontMetrics kfm(kf);
         int x = 12;
@@ -85,12 +84,7 @@ protected:
             if (k.isEmpty())
                 continue;
             const int w = qMax(capH, kfm.horizontalAdvance(k) + 10);
-            const QRectF cap(x, capY, w, capH);
-            p.setPen(QPen(t.control, 1));
-            p.setBrush(t.header);
-            p.drawRoundedRect(cap.adjusted(0.5, 0.5, -0.5, -0.5), 4.5, 4.5);
-            p.setPen(t.text);
-            p.drawText(cap, Qt::AlignCenter, k);
+            paintKeyCap(&p, QRectF(x, capY, w, capH), k);
             x += w + 3;
         }
         if (!m_keys.join(QString()).isEmpty())
@@ -109,8 +103,7 @@ private:
     QString text() const { return m_detail.isEmpty() ? m_label : m_label + QLatin1Char(' ') + m_detail; }
     int capsWidth() const
     {
-        QFont kf = font();
-        kf.setPointSizeF(kf.pointSizeF() * 0.82);
+        QFont kf = sized(font(), TextSize::Badge);
         const QFontMetrics kfm(kf);
         int w = 0;
         for (const QString& k : m_keys)

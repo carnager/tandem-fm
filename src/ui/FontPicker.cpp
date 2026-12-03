@@ -19,15 +19,14 @@ namespace tandem {
 FontPicker::FontPicker(const QString& family, int size, bool fixedOnly, const QString& inherit, QWidget* parent)
     : QFrame(parent, Qt::Popup), m_origFamily(family), m_origSize(size)
 {
-    setObjectName(QStringLiteral("fontPicker"));
-    setThemeStyle(this, QStringLiteral(
-        "#fontPicker { background: @header; border: 1px solid @control; border-radius: 10px; }"
+    makeFloating(this, QStringLiteral("fontPicker"), QStringLiteral(
         "QListWidget { background: @base; border: 1px solid @border; border-radius: 6px; padding: 4px; outline: none; }"
         "QListWidget::item { padding: 4px 8px; border-radius: 5px; color: @text; }"
         "QListWidget::item:selected { background: @cursorActive; color: @text; }"
         "QToolButton { background: @base; color: @text; border: 1px solid @control; border-radius: 6px; padding: 3px 8px; }"
         "QToolButton:checked { background: @accent; color: @accentText; border-color: @accent; }"
-        "QLabel#sample { background: @base; color: @text; border: 1px solid @border; border-radius: 6px; padding: 8px 10px; }"));
+        "QLabel#sample { background: @base; color: @text; border: 1px solid @border; border-radius: 6px; padding: 8px 10px; }"),
+                 false);  // a window of its own
     auto* v = new QVBoxLayout(this);
     v->setContentsMargins(10, 10, 10, 10);
     v->setSpacing(8);

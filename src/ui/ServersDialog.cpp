@@ -89,7 +89,7 @@ void storePassword(const SavedServer& s, const QString& password)
 
 ServersDialog::ServersDialog(QWidget* parent, const QString& uri) : QDialog(parent)
 {
-    setWindowTitle(tr("Locations"));
+    setWindowTitle(tr("Servers and bookmarks"));
     resize(1000, 640);
     rememberSize(this, QStringLiteral("servers"));
     setThemeStyle(this, QStringLiteral(
@@ -105,8 +105,7 @@ ServersDialog::ServersDialog(QWidget* parent, const QString& uri) : QDialog(pare
         "QToolButton#segment[edge=\"last\"] { border-top-right-radius: 6px; border-bottom-right-radius: 6px;"
         "  border-left: none; }"
         "QFrame#divider { background: @border; }"));
-    auto* outer = new QVBoxLayout(this);
-    outer->setContentsMargins(16, 16, 16, 12);
+    auto* outer = dialogLayout(this);
     outer->setSpacing(12);
 
     // Bookmarks | Servers, like the type switch in the form.
@@ -171,8 +170,7 @@ ServersDialog::ServersDialog(QWidget* parent, const QString& uri) : QDialog(pare
     auto* right = new QVBoxLayout;
     right->setSpacing(10);
     m_heading = new QLabel(this);
-    QFont hf = m_heading->font();
-    hf.setPointSizeF(hf.pointSizeF() * 1.3);
+    QFont hf = sized(m_heading->font(), TextSize::Heading);
     hf.setWeight(QFont::DemiBold);
     m_heading->setFont(hf);
     m_address = new QLabel(this);
@@ -328,12 +326,9 @@ ServersDialog::ServersDialog(QWidget* parent, const QString& uri) : QDialog(pare
     connect(browse, &QPushButton::clicked, this, [this] {
         const QString start = m_keyFile->text().isEmpty() ? QDir::homePath() + QStringLiteral("/.ssh")
                                                           : expandUserPath(m_keyFile->text());
-        QString file = QFileDialog::getOpenFileName(this, tr("Key file"), start);
-        if (file.isEmpty())
-            return;
-        if (file.startsWith(QDir::homePath() + QLatin1Char('/')))
-            file = QLatin1Char('~') + file.mid(QDir::homePath().size());
-        m_keyFile->setText(file);
+        const QString file = QFileDialog::getOpenFileName(this, tr("Key file"), start);
+        if (!file.isEmpty())
+            m_keyFile->setText(tildePath(file));
     });
     m_name->setObjectName(QStringLiteral("name"));
     m_host->setObjectName(QStringLiteral("host"));
@@ -617,8 +612,7 @@ void ServersDialog::importFromSsh()
     dlg.setWindowTitle(tr("Import from SSH config"));
     dlg.resize(520, 420);
     rememberSize(&dlg, QStringLiteral("sshImport"));
-    auto* layout = new QVBoxLayout(&dlg);
-    layout->setContentsMargins(18, 16, 18, 14);
+    auto* layout = dialogLayout(&dlg);
     auto* intro = new QLabel(hosts.isEmpty() ? tr("No hosts found in %1.").arg(sshConfigPath.isEmpty()
                                                                          ? QDir::homePath() + QStringLiteral("/.ssh/config")
                                                                          : sshConfigPath)

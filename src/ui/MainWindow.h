@@ -115,12 +115,12 @@ private:
     Workspace currentWorkspace() const;
     void openWorkspace(const Workspace& workspace);
     void showWorkspaces();
-    void saveWorkspacePicker();
     void saveCurrentAsWorkspace(int id, const QString& name);
     void installWorkspaceCommands();
     void makeFile(const QString& given = {});
     void createNew();  // yazi's a: a file, or a folder when the name ends with /
     void runCommandId(const QString& id);  // modal keys
+    QAction* commandAction(const QString& id) const;
     void openTerminal(const QString& dir = {});
     void pasteInto(const QString& dir);
     // Copies or moves paths into a folder (or an archive's): paste, shelves.
@@ -176,7 +176,12 @@ private:
     void commandPalette();
     void jumpToFolder();
     QList<PopupItem> folderItems() const;
+    // In the palette, folder and bookmark lists: their keys go on to each
+    // other, keeping what was typed. True when the key was one of them.
+    // The list's own key (current) does nothing.
+    bool switchPopup(QKeyEvent* e, const char* current = nullptr);
     void toggleQuickView();
+    void scrollPreview(int direction);  // half a page down (1) or up (-1)
     void updateQuickView();
     void setIconTheme(const QString& id);
     void repaintFileViews();  // after a change in how files are drawn
@@ -196,6 +201,7 @@ private:
     void showTrash();
     void showServers(const QString& uri = {}, bool bookmarks = false);  // the Locations window
     void openBookmarks(const QString& keys = {});  // Ctrl+D: keys jump, Tab searches; keys: typed already (g + key)
+    QList<PopupItem> bookmarkItems();
     void findDuplicates();
     void showDiskUsage();
     void showChecksums();

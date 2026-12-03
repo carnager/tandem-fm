@@ -79,9 +79,16 @@ int ShelfBar::shelfAt(const QPoint& pos) const
     return 0;
 }
 
+// "＋ shelf", while something is dragged over or files are dragged in the window.
 void ShelfBar::setDragging(bool on)
 {
-    m_new->setVisible(on && Shelves::instance().used().size() < Shelves::kCount);
+    m_new->setVisible((on || m_fileDrag) && Shelves::instance().used().size() < Shelves::kCount);
+}
+
+void ShelfBar::setFileDrag(bool on)
+{
+    m_fileDrag = on;
+    setDragging(on);
 }
 
 void ShelfBar::dragEnterEvent(QDragEnterEvent* e)

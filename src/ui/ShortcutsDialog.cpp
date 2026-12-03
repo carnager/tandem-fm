@@ -56,17 +56,19 @@ const Entry kEntries[] = {
     {QT_TRANSLATE_NOOP("Shortcuts", "Files"), "F4", QT_TRANSLATE_NOOP("Shortcuts", "Edit (on servers and in archives: a copy that saves back)")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Files"), "F5", QT_TRANSLATE_NOOP("Shortcuts", "Copy to the other panel (into archives too)")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Files"), "F6", QT_TRANSLATE_NOOP("Shortcuts", "Move to the other panel")},
+    {QT_TRANSLATE_NOOP("Shortcuts", "Files"), "Alt+Shift+F5 / F6", QT_TRANSLATE_NOOP("Shortcuts", "Copy / move to an open tab, a bookmark or a recent folder")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Files"), "F7", QT_TRANSLATE_NOOP("Shortcuts", "New folder")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Files"), "Shift+F4", QT_TRANSLATE_NOOP("Shortcuts", "New file")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Files"), "F8", QT_TRANSLATE_NOOP("Shortcuts", "Move to the trash")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Files"), "Shift+F8", QT_TRANSLATE_NOOP("Shortcuts", "Delete permanently")},
-    {QT_TRANSLATE_NOOP("Shortcuts", "Files"), "Shift+F6", QT_TRANSLATE_NOOP("Shortcuts", "Rename in place")},
+    {QT_TRANSLATE_NOOP("Shortcuts", "Files"), "F2 / Shift+F6", QT_TRANSLATE_NOOP("Shortcuts", "Rename in place")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Files"), "Ctrl+M", QT_TRANSLATE_NOOP("Shortcuts", "Rename many with a template")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Files"), "Ctrl+E", QT_TRANSLATE_NOOP("Shortcuts", "Rename in your text editor")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Files"), "Alt+A", QT_TRANSLATE_NOOP("Shortcuts", "Permissions, extra people and groups (ACLs), flags")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Files"), "Ctrl+Shift+F5", QT_TRANSLATE_NOOP("Shortcuts", "Create a link (symbolic, relative or hard)")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Files"), "Alt+Shift+C", QT_TRANSLATE_NOOP("Shortcuts", "Checksums: compute and save, or check .sha256/.md5 files")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Files"), "Ctrl+C / X / V", QT_TRANSLATE_NOOP("Shortcuts", "Copy, cut, paste (works with other apps)")},
+    {QT_TRANSLATE_NOOP("Shortcuts", "Files"), "Ctrl+Shift+C", QT_TRANSLATE_NOOP("Shortcuts", "Copy full paths as text")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Files"), "Ctrl+Z", QT_TRANSLATE_NOOP("Shortcuts", "Undo the last move, copy, trash, rename or new folder")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Files"), "Alt+F5", QT_TRANSLATE_NOOP("Shortcuts", "Pack into an archive")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Files"), "Alt+F9", QT_TRANSLATE_NOOP("Shortcuts", "Unpack to other panel")},
@@ -78,19 +80,23 @@ const Entry kEntries[] = {
     {QT_TRANSLATE_NOOP("Shortcuts", "Tabs and panels"), "Alt+1 … 9", QT_TRANSLATE_NOOP("Shortcuts", "Tab 1 … 9, created here if it doesn't exist")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Tabs and panels"), "Ctrl+← / →", QT_TRANSLATE_NOOP("Shortcuts", "Show this folder in the left / right panel")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Tabs and panels"), "Ctrl+U", QT_TRANSLATE_NOOP("Shortcuts", "Swap panels")},
+    {QT_TRANSLATE_NOOP("Shortcuts", "Tabs and panels"), "Alt+=", QT_TRANSLATE_NOOP("Shortcuts", "Same folder in the other panel")},
+    {QT_TRANSLATE_NOOP("Shortcuts", "Tabs and panels"), "Alt+W", QT_TRANSLATE_NOOP("Shortcuts", "Workspaces: save and restore all tabs")},
     {QT_TRANSLATE_NOOP("Shortcuts", "View"), "Ctrl+Q", QT_TRANSLATE_NOOP("Shortcuts", "Preview (below each panel, below both or on the right)")},
     {QT_TRANSLATE_NOOP("Shortcuts", "View"), "Ctrl+I", QT_TRANSLATE_NOOP("Shortcuts", "Previews show details: type, dates, permissions, checksum")},
     {QT_TRANSLATE_NOOP("Shortcuts", "View"), "Ctrl+H", QT_TRANSLATE_NOOP("Shortcuts", "Show hidden files")},
     {QT_TRANSLATE_NOOP("Shortcuts", "View"), "Ctrl+Shift+F1", QT_TRANSLATE_NOOP("Shortcuts", "Thumbnails instead of the list, in this tab")},
     {QT_TRANSLATE_NOOP("Shortcuts", "View"), "Ctrl+= / Ctrl+−", QT_TRANSLATE_NOOP("Shortcuts", "Zoom in / out (also Ctrl+wheel, or the slider)")},
     {QT_TRANSLATE_NOOP("Shortcuts", "View"), "Ctrl+0", QT_TRANSLATE_NOOP("Shortcuts", "Normal size")},
+    {QT_TRANSLATE_NOOP("Shortcuts", "View"), "Ctrl+R", QT_TRANSLATE_NOOP("Shortcuts", "Refresh")},
+    {QT_TRANSLATE_NOOP("Shortcuts", "View"), "Ctrl+Shift+M", QT_TRANSLATE_NOOP("Shortcuts", "Show or hide the menu bar")},
     {QT_TRANSLATE_NOOP("Shortcuts", "View"), "Ctrl+F3 … F6", QT_TRANSLATE_NOOP("Shortcuts", "Sort by name / extension / date / size")},
     {QT_TRANSLATE_NOOP("Shortcuts", "View"), "Ctrl+Shift+P", QT_TRANSLATE_NOOP("Shortcuts", "Command palette: every command by name")},
-    {QT_TRANSLATE_NOOP("Shortcuts", "Search and compare"), "Alt+F7", QT_TRANSLATE_NOOP("Shortcuts", "Search names or contents here and below; the results are a folder")},
+    {QT_TRANSLATE_NOOP("Shortcuts", "Search and compare"), "Alt+F7", QT_TRANSLATE_NOOP("Shortcuts", "Search the text in files here and below; the results are a folder")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Search and compare"), "Alt+Shift+F7", QT_TRANSLATE_NOOP("Shortcuts", "Find duplicate files and keep one of each")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Search and compare"), "Ctrl+Shift+U", QT_TRANSLATE_NOOP("Shortcuts", "Disk usage: what takes the space, biggest first")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Search and compare"), "Ctrl+F", QT_TRANSLATE_NOOP("Shortcuts", "Filter this folder")},
-    {QT_TRANSLATE_NOOP("Shortcuts", "Search and compare"), "Ctrl+Shift+F", QT_TRANSLATE_NOOP("Shortcuts", "Filter as you type, through all subfolders; Alt+S switches")},
+    {QT_TRANSLATE_NOOP("Shortcuts", "Search and compare"), "Ctrl+Shift+F", QT_TRANSLATE_NOOP("Shortcuts", "Find by name: filter as you type, through all subfolders; Alt+S switches")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Search and compare"), "Shift+F2", QT_TRANSLATE_NOOP("Shortcuts", "Compare the panels: mark what's newer or missing")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Search and compare"), "Ctrl+Shift+S", QT_TRANSLATE_NOOP("Shortcuts", "Synchronize folders, with a preview of the plan")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Search and compare"), "Esc", QT_TRANSLATE_NOOP("Shortcuts", "Stop a search or load, close the search bar, clear the filter, leave results")},
@@ -100,6 +106,15 @@ const Entry kEntries[] = {
     {QT_TRANSLATE_NOOP("Shortcuts", "Servers and tools"), "F1", QT_TRANSLATE_NOOP("Shortcuts", "These shortcuts")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Servers and tools"), "Ctrl+,", QT_TRANSLATE_NOOP("Shortcuts", "Settings: look, tools, keys")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Servers and tools"), "Alt+F4", QT_TRANSLATE_NOOP("Shortcuts", "Quit")},
+    {QT_TRANSLATE_NOOP("Shortcuts", "Viewer (F3)"), "N / P", QT_TRANSLATE_NOOP("Shortcuts", "Next / previous file")},
+    {QT_TRANSLATE_NOOP("Shortcuts", "Viewer (F3)"), "T", QT_TRANSLATE_NOOP("Shortcuts", "Only files of the same kind")},
+    {QT_TRANSLATE_NOOP("Shortcuts", "Viewer (F3)"), "1 · 3 · 4 · I", QT_TRANSLATE_NOOP("Shortcuts", "Text · hex · image · details")},
+    {QT_TRANSLATE_NOOP("Shortcuts", "Viewer (F3)"), "W", QT_TRANSLATE_NOOP("Shortcuts", "Wrap lines")},
+    {QT_TRANSLATE_NOOP("Shortcuts", "Viewer (F3)"), "F7 / Ctrl+F", QT_TRANSLATE_NOOP("Shortcuts", "Search")},
+    {QT_TRANSLATE_NOOP("Shortcuts", "Viewer (F3)"), "F3 / Shift+F3", QT_TRANSLATE_NOOP("Shortcuts", "Next / previous match")},
+    {QT_TRANSLATE_NOOP("Shortcuts", "Viewer (F3)"), "+ / − · 0", QT_TRANSLATE_NOOP("Shortcuts", "Zoom in / out · normal size")},
+    {QT_TRANSLATE_NOOP("Shortcuts", "Viewer (F3)"), "Space · ← / → · M", QT_TRANSLATE_NOOP("Shortcuts", "Play or pause · 5 seconds back / on · mute")},
+    {QT_TRANSLATE_NOOP("Shortcuts", "Viewer (F3)"), "Esc / Q", QT_TRANSLATE_NOOP("Shortcuts", "Close")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Modal keys (defaults; keys.toml changes them)"), "j / k", QT_TRANSLATE_NOOP("Shortcuts", "Down / up")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Modal keys (defaults; keys.toml changes them)"), "h / l", QT_TRANSLATE_NOOP("Shortcuts", "Out of / into a folder")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Modal keys (defaults; keys.toml changes them)"), "gg / G", QT_TRANSLATE_NOOP("Shortcuts", "Top / bottom")},
@@ -112,11 +127,11 @@ const Entry kEntries[] = {
     {QT_TRANSLATE_NOOP("Shortcuts", "Modal keys (defaults; keys.toml changes them)"), "o", QT_TRANSLATE_NOOP("Shortcuts", "Open with: pick the application")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Modal keys (defaults; keys.toml changes them)"), "r · a", QT_TRANSLATE_NOOP("Shortcuts", "Rename · create (a name ending in / makes a folder)")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Modal keys (defaults; keys.toml changes them)"), ".", QT_TRANSLATE_NOOP("Shortcuts", "Show hidden files")},
-    {QT_TRANSLATE_NOOP("Shortcuts", "Modal keys (defaults; keys.toml changes them)"), "f · s · z", QT_TRANSLATE_NOOP("Shortcuts", "Filter · search files · jump to a folder")},
+    {QT_TRANSLATE_NOOP("Shortcuts", "Modal keys (defaults; keys.toml changes them)"), "f · s · z", QT_TRANSLATE_NOOP("Shortcuts", "Filter · search in files · jump to a folder")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Modal keys (defaults; keys.toml changes them)"), "t · q", QT_TRANSLATE_NOOP("Shortcuts", "New tab · close tab")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Modal keys (defaults; keys.toml changes them)"), "[ / ] · 1…9", QT_TRANSLATE_NOOP("Shortcuts", "Previous / next tab · tab number")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Modal keys (defaults; keys.toml changes them)"), ", n e m s", QT_TRANSLATE_NOOP("Shortcuts", "Sort by name, extension, modified, size")},
-    {QT_TRANSLATE_NOOP("Shortcuts", "Modal keys (defaults; keys.toml changes them)"), "b1…b9 · B1…B9", QT_TRANSLATE_NOOP("Shortcuts", "Put on shelf 1…9 · copy shelf 1…9 here")},
+    {QT_TRANSLATE_NOOP("Shortcuts", "Modal keys (defaults; keys.toml changes them)"), "b1…b4 · B1…B4", QT_TRANSLATE_NOOP("Shortcuts", "Put on shelf 1…4 · copy shelf 1…4 here")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Modal keys (defaults; keys.toml changes them)"), "w", QT_TRANSLATE_NOOP("Shortcuts", "Background jobs")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Modal keys (defaults; keys.toml changes them)"), "K / J", QT_TRANSLATE_NOOP("Shortcuts", "Scroll the preview")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Modal keys (defaults; keys.toml changes them)"), ":", QT_TRANSLATE_NOOP("Shortcuts", "Command palette")},
@@ -151,8 +166,7 @@ public:
             last = int(m.capturedEnd());
         }
         addKeys(keys.mid(last));
-        QFont f = font();
-        f.setPointSizeF(f.pointSizeF() * 0.88);
+        QFont f = sized(font(), TextSize::Small);
         setFont(f);
         setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     }
@@ -184,14 +198,7 @@ protected:
                 continue;
             }
             const int w = fm.horizontalAdvance(text) + 14;
-            const QRectF r(x + 0.5, 0.5, w - 1, h);
-            p.setPen(QPen(t.control, 1));
-            p.setBrush(t.base);
-            p.drawRoundedRect(r, 4, 4);
-            p.setPen(QPen(t.control, 2));  // a key's bottom edge
-            p.drawLine(QPointF(r.left() + 3, r.bottom() + 0.5), QPointF(r.right() - 3, r.bottom() + 0.5));
-            p.setPen(t.text);
-            p.drawText(r, Qt::AlignCenter, text);
+            paintKeyCap(&p, QRectF(x, 0, w, h + 1), text);
             x += w + 3;
         }
     }
@@ -208,8 +215,7 @@ ShortcutsDialog::ShortcutsDialog(QWidget* parent) : QDialog(parent)
     const QSize avail = parent ? parent->window()->size() : QSize(1300, 860);
     resize(qMin(1240, avail.width() - 60), qMin(820, avail.height() - 60));
     rememberSize(this, QStringLiteral("shortcuts"));
-    auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(22, 18, 22, 16);
+    auto* layout = dialogLayout(this);
     layout->setSpacing(12);
     m_filter = new QLineEdit(this);
     m_filter->setPlaceholderText(tr("Find a shortcut: type what you want to do, or a key"));
@@ -286,8 +292,7 @@ void ShortcutsDialog::rebuild()
         // Shortest column next, so the columns end at about the same height.
         const int c = int(std::min_element(heights.begin(), heights.end()) - heights.begin());
         auto* head = new QLabel(name.toUpper(), m_page);
-        QFont hf = head->font();
-        hf.setPointSizeF(hf.pointSizeF() * 0.82);
+        QFont hf = sized(head->font(), TextSize::Badge);
         hf.setBold(true);
         hf.setLetterSpacing(QFont::PercentageSpacing, 108);
         head->setFont(hf);

@@ -37,6 +37,8 @@ private:
     QWidget* startupPage();
     void fillWorkspaces(int select = 0);
     QWidget* toolsPage();
+    // "Preview (Ctrl+Q)": the key the command has now.
+    QString withKey(const QString& text, const char* commandId) const;
     QWidget* keysPage();
     QWidget* pluginsPage();
     void fillPlugins();

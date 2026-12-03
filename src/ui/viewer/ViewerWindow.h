@@ -83,7 +83,8 @@ public:
     // A folder's total size, worked out later (servers): added to its line.
     void setFolderTotal(const QString& path, qint64 bytes);
     // Info instead of content (Ctrl+I in the previews); remembered.
-    void setShowInfo(bool on);
+    void setShowInfo(bool on);  // and remembers it for every preview
+    static bool showsInfo();    // previews show details instead of the content (Ctrl+I)
     // Git state of the next file shown (the viewer doesn't know the panel).
     void setGitHint(char status) { m_gitHint = status; }
     // Preview column: buttons under the file (Open, Edit, plugins).

@@ -102,8 +102,7 @@ void FileDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QMo
             p->setPen(Qt::NoPen);
             p->setBrush(bg);
             p->drawRoundedRect(badge, 3, 3);
-            QFont bf = FileView::zoomed(t.listFont);
-            bf.setPointSizeF(bf.pointSizeF() * 0.78);
+            QFont bf = sized(FileView::zoomed(t.listFont), TextSize::Badge);
             bf.setWeight(QFont::Bold);
             p->setFont(bf);
             p->setPen(c);
@@ -455,6 +454,7 @@ FileView::FileView(QWidget* parent) : QTreeView(parent)
     h->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     h->setMinimumSectionSize(30);
     h->setContextMenuPolicy(Qt::CustomContextMenu);
+    h->setToolTip(tr("Click: sort   ·   right-click: choose the columns"));
     connect(h, &QHeaderView::customContextMenuRequested, this, &FileView::showHeaderMenu);
     setThemeStyle(h, QStringLiteral(
         "QHeaderView { background: @base; border: none; border-bottom: 1px solid @border; }"
@@ -462,8 +462,7 @@ FileView::FileView(QWidget* parent) : QTreeView(parent)
         "QHeaderView::section:first { padding-left: 16px; }"
         "QHeaderView::section:last { padding-right: 16px; }"
         "QHeaderView::section:hover { color: @text; }"));
-    QFont small = h->font();
-    small.setPointSizeF(small.pointSizeF() * 0.9);
+    QFont small = sized(h->font(), TextSize::Small);
     h->setFont(small);
 }
 
@@ -1082,7 +1081,7 @@ void FileView::paintEvent(QPaintEvent* e)
     }
     QFont bold = font();
     bold.setWeight(QFont::DemiBold);
-    const QString hint = tr("Shift: move · Ctrl: copy");
+    const QString hint = tr("Shift: move   ·   Ctrl: copy");
     const QFontMetrics bfm(bold), fm(font());
     const int w = qMin(viewport()->width() - 24, qMax(bfm.horizontalAdvance(m_dropText), fm.horizontalAdvance(hint)) + 32);
     const int h = bfm.height() + fm.height() + 20;
@@ -1234,7 +1233,9 @@ void FileView::startFileDrag()
     const FileEntry* e = fileModel() ? fileModel()->entry(currentRow()) : nullptr;
     if (e)
         drag->setPixmap(model()->index(currentRow(), 0).data(Qt::DecorationRole).value<QIcon>().pixmap(32));
+    emit fileDragging(true);
     drag->exec(dragActions(QApplication::keyboardModifiers()), Qt::CopyAction);
+    emit fileDragging(false);
 }
 
 Qt::DropActions FileView::dragActions(Qt::KeyboardModifiers held)

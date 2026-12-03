@@ -11,6 +11,7 @@
 #include "core/FileOps.h"
 #include "core/Util.h"
 #include "ui/IconCache.h"
+#include "ui/Keymap.h"
 #include "ui/Theme.h"
 #include "ui/viewer/BlockCache.h"
 #include "ui/viewer/FileInfo.h"
@@ -183,15 +184,13 @@ ViewerWindow::ViewerWindow(const QStringList& files, int index, QWidget* parent,
         auto* titles = new QVBoxLayout;
         titles->setSpacing(0);
         auto* caption = new QLabel(tr("PREVIEW"), top);
-        QFont cf = caption->font();
-        cf.setPointSizeF(cf.pointSizeF() * 0.78);
+        QFont cf = sized(caption->font(), TextSize::Badge);
         cf.setWeight(QFont::DemiBold);
         cf.setLetterSpacing(QFont::PercentageSpacing, 112);
         caption->setFont(cf);
         setThemeStyle(caption, QStringLiteral("color: @dimText;"));
         titles->addWidget(caption);
-        QFont big = m_title->font();
-        big.setPointSizeF(big.pointSizeF() * 1.3);
+        QFont big = sized(m_title->font(), TextSize::Heading);
         m_title->setFont(big);
         titles->addSpacing(2);
         titles->addWidget(m_title);
@@ -235,7 +234,9 @@ ViewerWindow::ViewerWindow(const QStringList& files, int index, QWidget* parent,
         m_segPreview->setText(tr("Preview"));
         m_segDetails = new QToolButton(m_segment);
         m_segDetails->setText(tr("Details"));
-        m_segDetails->setToolTip(tr("Everything about the file (Ctrl+I)"));
+        const QString detailsKey = Keymap::instance().keyText(QStringLiteral("preview-details-instead-of-content"));
+        m_segDetails->setToolTip(detailsKey.isEmpty() ? tr("Everything about the file")
+                                                       : tr("Everything about the file (%1)").arg(detailsKey));
         for (QToolButton* b : {m_segPreview, m_segDetails}) {
             b->setCheckable(true);
             b->setFocusPolicy(Qt::NoFocus);
@@ -252,21 +253,8 @@ ViewerWindow::ViewerWindow(const QStringList& files, int index, QWidget* parent,
     m_wrapButton->setFocusPolicy(Qt::NoFocus);
     connect(m_textButton, &QToolButton::clicked, this, [this] { setMode(Mode::Text); });
     connect(m_hexButton, &QToolButton::clicked, this, [this] { setMode(Mode::Hex); });
-    connect(m_imageButton, &QToolButton::clicked, this, [this] {
-        setMode(Mode::Image);
-        if (m_embedded)
-            QSettings().setValue(QStringLiteral("preview/info"), false);
-    });
-    connect(m_infoButton, &QToolButton::clicked, this, [this] {
-        setMode(Mode::Info);
-        if (m_embedded)
-            QSettings().setValue(QStringLiteral("preview/info"), true);
-    });
-    for (QToolButton* b : {m_textButton, m_hexButton})
-        connect(b, &QToolButton::clicked, this, [this] {
-            if (m_embedded)
-                QSettings().setValue(QStringLiteral("preview/info"), false);
-        });
+    connect(m_imageButton, &QToolButton::clicked, this, [this] { setMode(Mode::Image); });
+    connect(m_infoButton, &QToolButton::clicked, this, [this] { setMode(Mode::Info); });
     connect(m_wrapButton, &QCheckBox::toggled, this, [this](bool on) {
         m_text->setLineWrapMode(on ? QPlainTextEdit::WidgetWidth : QPlainTextEdit::NoWrap);
         m_big->setWrap(on);
@@ -385,10 +373,14 @@ ViewerWindow::ViewerWindow(const QStringList& files, int index, QWidget* parent,
         al->setContentsMargins(0, 0, 0, 0);
         al->setSpacing(6);
         el->addWidget(m_actionsBox);
-        auto* hints = new QLabel(tr("Ctrl+Q  hide   ·   Ctrl+I  details"), m_extras);
+        QStringList keys;
+        if (const QString k = Keymap::instance().keyText(QStringLiteral("preview")); !k.isEmpty())
+            keys << tr("%1: hide").arg(k);
+        if (const QString k = Keymap::instance().keyText(QStringLiteral("preview-details-instead-of-content")); !k.isEmpty())
+            keys << tr("%1: details").arg(k);
+        auto* hints = new QLabel(keys.join(QStringLiteral("   ·   ")), m_extras);
         setThemeStyle(hints, QStringLiteral("color: @dimText;"));
-        QFont hf = hints->font();
-        hf.setPointSizeF(hf.pointSizeF() * 0.88);
+        QFont hf = sized(hints->font(), TextSize::Small);
         hints->setFont(hf);
         el->addWidget(hints);
         m_extras->hide();
@@ -807,7 +799,7 @@ void ViewerWindow::openIndex(int index)
                 connect(w->m_cache, &BlockCache::failed, w,
                         [w](const QString& err) { w->showMessage(tr("Read error: %1").arg(err)); });
             }
-            const bool info = w->m_embedded && QSettings().value(QStringLiteral("preview/info"), false).toBool();
+            const bool info = w->m_embedded && showsInfo();
             w->setMode(info ? Mode::Info : w->defaultMode());
             if (w->m_embedded)
                 w->loadFacts();
@@ -818,6 +810,11 @@ void ViewerWindow::openIndex(int index)
 ViewerWindow::Mode ViewerWindow::defaultMode() const
 {
     return hasRichView(m_kind) ? Mode::Image : (m_binary ? Mode::Hex : Mode::Text);
+}
+
+bool ViewerWindow::showsInfo()
+{
+    return QSettings().value(QStringLiteral("preview/info"), false).toBool();
 }
 
 void ViewerWindow::setShowInfo(bool on)
@@ -1077,8 +1074,7 @@ void ViewerWindow::fillInfo(const FileInfo& info)
     for (const FileInfoRow& r : info.rows) {
         if (r.key.isEmpty()) {  // section title
             auto* title = new QLabel(r.value.toUpper(), body);
-            QFont f = title->font();
-            f.setPointSizeF(f.pointSizeF() * 0.78);
+            QFont f = sized(title->font(), TextSize::Badge);
             f.setWeight(QFont::DemiBold);
             f.setLetterSpacing(QFont::PercentageSpacing, 112);
             title->setFont(f);
@@ -1355,9 +1351,10 @@ void ViewerWindow::updateStatus()
     QString keys;
     if (!m_embedded)
         // Linked to a panel, its ↑ / ↓ move through the files too.
-        keys = (mediaActive() ? tr("        Space: play / pause   ← / →: 5 seconds   M: sound   %1: next / previous file   T: same type only")
-                              : tr("        %1: next / previous file   T: same type only   1 / 3 / 4: text / hex / image   F7: find"))
-                   .arg(m_step ? tr("↑ / ↓, N / P") : tr("N / P"));
+        keys = QStringLiteral("        ")
+               + (mediaActive() ? tr("Space: play / pause   ← / →: 5 seconds   M: sound   %1: next / previous file   T: same type only")
+                                : tr("%1: next / previous file   T: same type only   1 / 3 / 4: text / hex / image   F7: find"))
+                     .arg(m_step ? tr("↑ / ↓, N / P") : tr("N / P"));
     m_status->setText(parts.join(QStringLiteral("   ·   ")) + keys);
 }
 

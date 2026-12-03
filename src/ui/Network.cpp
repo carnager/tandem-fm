@@ -161,7 +161,7 @@ void onAskPassword(GMountOperation* op, const char* message, const char* default
     auto* dlg = new QDialog(call->parent);
     call->dialog = dlg;
     dlg->setAttribute(Qt::WA_DeleteOnClose);
-    dlg->setWindowTitle(QObject::tr("Connect"));
+    dlg->setWindowTitle(QObject::tr("Log in"));
     auto* layout = new QVBoxLayout(dlg);
     auto* text = new QLabel(QString::fromUtf8(message), dlg);
     text->setWordWrap(true);

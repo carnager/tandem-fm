@@ -50,14 +50,6 @@ constexpr int kMaxRows = 400;
 constexpr int kPlaces = 12;  // visited folders before anything is typed
 constexpr int kWidth = 600, kHeight = 460, kPreviewWidth = 460;
 
-QString shortPath(const QString& path)
-{
-    const QString home = QDir::homePath();
-    if (path == home)
-        return QStringLiteral("~");
-    return path.startsWith(home + QLatin1Char('/')) ? QLatin1Char('~') + path.mid(home.size()) : path;
-}
-
 // A button label from GTK: "_Open" means Open, "__" an underscore.
 QString plainLabel(QString label)
 {
@@ -399,7 +391,7 @@ void PickWindow::save()
                 self->openFolder(target);
                 self->m_name->setFocus();
             } else if (!parentOk) {
-                say(tr("There is no folder “%1”").arg(shortPath(parentPath(target))));
+                say(tr("There is no folder “%1”").arg(tildePath(parentPath(target))));
             } else if (exists && self->m_confirm != target) {
                 say(tr("“%1” already exists. Enter again replaces it.").arg(baseName(target)));
                 self->m_confirm = target;  // typing in the name clears it
@@ -480,7 +472,7 @@ void PickWindow::fillPlaces()
                 continue;
             PopupItem it;
             it.title = nameOf(path);
-            it.subtitle = shortPath(parentPath(path));
+            it.subtitle = tildePath(parentPath(path));
             it.key = path;
             it.section = tr("Shelf %1").arg(shelf);
             it.bonus = 20;
@@ -498,7 +490,7 @@ void PickWindow::fillPlaces()
             continue;
         PopupItem it;
         it.title = nameOf(f.path);
-        it.subtitle = it.title == f.path ? QString() : shortPath(parentPath(f.path));
+        it.subtitle = it.title == f.path ? QString() : tildePath(parentPath(f.path));
         it.key = f.path;
         it.icon = folder;
         it.section = f.pinned ? chosen : visited;
@@ -561,7 +553,7 @@ void PickWindow::showSort()
         text = m_request.filters[m_filter].name + QStringLiteral("   ·   ") + text;
     m_sortLabel->setText(text);
     const int room = width() - 40 - m_sortLabel->sizeHint().width();
-    m_path->setText(m_path->fontMetrics().elidedText(shortPath(m_folder), Qt::ElideMiddle, room));
+    m_path->setText(m_path->fontMetrics().elidedText(tildePath(m_folder), Qt::ElideMiddle, room));
 }
 
 // Tandem's sort keys: another column, or the same one again turns it around.
@@ -798,29 +790,30 @@ void PickWindow::showMarks()
     const QString sep = QStringLiteral("   ·   ");
     switch (m_request.kind) {
     case PickRequest::Kind::Drag:
-        keys = tr("Drag out   ·   → open folder   ·   Space mark   ·   %1 copy")
+        keys = tr("Drag out   ·   →: open folder   ·   Space: mark   ·   %1: copy")
                    .arg(QKeySequence(QKeySequence::Copy).toString(QKeySequence::NativeText));
         break;
     case PickRequest::Kind::Open:
-        keys = tr("Enter choose   ·   → open folder");
+        keys = tr("Enter: choose   ·   →: open folder");
         break;
     case PickRequest::Kind::Folder:
-        keys = tr("Enter choose   ·   → open folder   ·   Ctrl+Enter this folder");
+        keys = tr("Enter: choose   ·   →: open folder   ·   %1: this folder")
+                   .arg(QKeySequence(Qt::CTRL | Qt::Key_Return).toString(QKeySequence::NativeText));
         break;
     case PickRequest::Kind::Save:
-        keys = tr("Tab name or search   ·   → open folder");
+        keys = tr("Tab: name or search   ·   →: open folder");
         break;
     }
     if (m_request.multiple)
-        keys += sep + tr("Space mark");
+        keys += sep + tr("Space: mark");
     if (m_request.filters.size() > 1)
-        keys += sep + tr("Ctrl+T file type");
+        keys += sep + tr("%1: file type").arg(QKeySequence(Qt::CTRL | Qt::Key_T).toString(QKeySequence::NativeText));
     if (!m_bookmarkKeys.isEmpty())
-        keys += QStringLiteral("   ·   ") + tr("%1 bookmarks").arg(m_bookmarkKeys.first().toString(QKeySequence::NativeText));
+        keys += QStringLiteral("   ·   ") + tr("%1: bookmarks").arg(m_bookmarkKeys.first().toString(QKeySequence::NativeText));
     if (!m_jumpKeys.isEmpty())
-        keys += QStringLiteral("   ·   ") + tr("%1 all folders").arg(m_jumpKeys.first().toString(QKeySequence::NativeText));
+        keys += QStringLiteral("   ·   ") + tr("%1: visited folders").arg(m_jumpKeys.first().toString(QKeySequence::NativeText));
     if (!m_previewKeys.isEmpty())
-        keys += QStringLiteral("   ·   ") + (m_preview ? tr("%1 hide preview") : tr("%1 preview"))
+        keys += QStringLiteral("   ·   ") + (m_preview ? tr("%1: hide preview") : tr("%1: preview"))
                                               .arg(m_previewKeys.first().toString(QKeySequence::NativeText));
     if (!m_marked.isEmpty())
         keys = tr("%n marked", nullptr, int(m_marked.size())) + QStringLiteral("   ·   ") + keys;
@@ -883,7 +876,7 @@ void PickWindow::jumpToFolder()
         PopupItem it;
         it.key = f.path;
         it.title = nameOf(f.path);
-        it.subtitle = shortPath(f.path);
+        it.subtitle = tildePath(f.path);
         it.matchSubtitle = true;
         it.icon = folder;
         it.bonus = int(12 * std::log2(1 + f.frecency)) + (f.pinned ? 24 : 0);
@@ -983,7 +976,7 @@ bool PickWindow::commonKey(QKeyEvent* ke)
         return true;
     }
     if (m_detailsKeys.contains(pressed)) {  // as in Tandem: opens the preview too
-        const bool on = !QSettings().value(QStringLiteral("preview/info"), false).toBool();
+        const bool on = !ViewerWindow::showsInfo();
         setPreview(true);
         m_preview->setShowInfo(on);
         return true;

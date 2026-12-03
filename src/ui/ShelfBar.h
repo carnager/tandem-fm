@@ -17,6 +17,7 @@ public:
     explicit ShelfBar(QWidget* parent);
     QToolButton* chip(int shelf) const;  // null when that shelf is empty
     void setOpenShelf(int shelf);        // its chip looks pressed
+    void setFileDrag(bool on);           // files dragged in the window: "＋ shelf" shows the way here
 
 signals:
     void openRequested(int shelf);
@@ -35,7 +36,8 @@ private:
     QHBoxLayout* m_layout;
     QList<QToolButton*> m_chips;
     QToolButton* m_new;
-    int m_open = 0;  // "＋ shelf", while something is dragged over
+    int m_open = 0;
+    bool m_fileDrag = false;
 };
 
 }  // namespace tandem

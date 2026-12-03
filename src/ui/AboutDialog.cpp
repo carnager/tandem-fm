@@ -1,4 +1,5 @@
 #include "ui/AboutDialog.h"
+#include "ui/DialogSize.h"
 
 #include "ui/Theme.h"
 
@@ -87,8 +88,7 @@ AboutDialog::AboutDialog(QWidget* parent)
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
-    auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(20, 20, 20, 16);
+    auto* layout = dialogLayout(this);
     layout->addLayout(row);
     layout->addWidget(buttons);
     setMinimumWidth(qRound(520 * interfaceScale()));

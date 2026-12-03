@@ -516,10 +516,11 @@ constexpr int kLiveNames = 500000;  // names read at most
 constexpr int kLiveShown = 5000;    // matches shown at most
 }  // namespace
 
-void DirTab::startLiveSearch(const QString& root)
+void DirTab::startLiveSearch(const QString& root, bool all)
 {
     SearchSpec spec;
     spec.root = root;
+    spec.all = all;
     beginSearch(spec);
     m_live = true;
     if (!m_liveTimer) {
@@ -532,7 +533,7 @@ void DirTab::startLiveSearch(const QString& root)
     auto cancel = m_searchCancel;
     const quint64 gen = m_gen;
     QPointer<DirTab> self(this);
-    ioPool()->start([self, root, cancel, gen] {
+    ioPool()->start([self, root, all, cancel, gen] {
         auto add = [&](const QStringList& names, std::shared_ptr<std::vector<FileEntry>> entries) {
             postToUi([self, gen, names, entries] {
                 if (!self || gen != self->m_gen || !self->isLive())
@@ -549,7 +550,7 @@ void DirTab::startLiveSearch(const QString& root)
         };
         const QString error =
             isRemoteLocation(root)
-                ? listServerTree(root, false, cancel.get(), kLiveNames,
+                ? listServerTree(root, all, cancel.get(), kLiveNames,
                                  [&](std::vector<FileEntry>&& batch) {
                                      QStringList names;
                                      names.reserve(qsizetype(batch.size()));
@@ -557,7 +558,7 @@ void DirTab::startLiveSearch(const QString& root)
                                          names << e.name;
                                      add(names, std::make_shared<std::vector<FileEntry>>(std::move(batch)));
                                  })
-                : listTree(root, false, cancel.get(), kLiveNames,
+                : listTree(root, all, cancel.get(), kLiveNames,
                            [&](const QStringList& batch) { add(batch, nullptr); });
         postToUi([self, gen, error, cancel] {
             if (!self || gen != self->m_gen || cancel->load() || !self->isLive())

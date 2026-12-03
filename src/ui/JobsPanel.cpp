@@ -263,9 +263,7 @@ JobsPanel::JobsPanel(JobManager* manager, QWidget* overlayParent) : QWidget(over
     layout->setSpacing(8);
 
     m_list = new QFrame(this);
-    m_list->setObjectName(QStringLiteral("jobsList"));
-    setThemeStyle(m_list, QStringLiteral(
-        "#jobsList { background: @header; border: 1px solid @border; border-radius: 10px; }"));
+    makeFloating(m_list, QStringLiteral("jobsList"), QString());
     m_rows = new QVBoxLayout(m_list);
     m_rows->setContentsMargins(4, 4, 4, 4);
     m_rows->setSpacing(0);
@@ -291,11 +289,6 @@ JobsPanel::JobsPanel(JobManager* manager, QWidget* overlayParent) : QWidget(over
     header->addStretch();
     header->addWidget(m_pauseAll);
     m_rows->addLayout(header);
-    auto* listShadow = new QGraphicsDropShadowEffect(m_list);
-    listShadow->setBlurRadius(24);
-    listShadow->setOffset(0, 4);
-    listShadow->setColor(QColor(0, 0, 0, theme().dark ? 150 : 60));
-    m_list->setGraphicsEffect(listShadow);
     m_list->hide();
     layout->addWidget(m_list);
 
@@ -307,10 +300,8 @@ JobsPanel::JobsPanel(JobManager* manager, QWidget* overlayParent) : QWidget(over
     m_pill->setGraphicsEffect(pillShadow);
     m_pill->setToolTip(tr("Background operations: click to show or hide"));
     connect(m_pill, &QAbstractButton::clicked, this, [this] { setExpanded(!m_expanded); });
-    connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, this, [listShadow, pillShadow] {
-        listShadow->setColor(QColor(0, 0, 0, theme().dark ? 150 : 60));
-        pillShadow->setColor(QColor(0, 0, 0, theme().dark ? 140 : 50));
-    });
+    connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, pillShadow,
+            [pillShadow] { pillShadow->setColor(QColor(0, 0, 0, theme().dark ? 140 : 50)); });
     layout->addWidget(m_pill, 0, Qt::AlignRight);
 
     overlayParent->installEventFilter(this);

@@ -10,6 +10,9 @@
 class QApplication;
 class QWidget;
 
+class QPainter;
+class QRectF;
+
 namespace tandem {
 
 struct Theme {
@@ -43,6 +46,18 @@ QFont monoFont();
 // Interface size (Settings › Appearance), 1.0 = 100 %: fonts and icons.
 double interfaceScale();
 
+// The few text sizes besides the normal one, relative to a font.
+enum class TextSize {
+    Badge,    // tags and key caps: "SSH", [Ctrl]
+    Small,    // hints, subtitles, footers
+    Larger,   // what a popup or dialog is about: its field, the paths
+    Heading,  // a page's title
+};
+QFont sized(QFont font, TextSize size);
+// A key as a cap, the same everywhere: [Ctrl] [F5] [cp]. r is the whole cap;
+// the text is drawn in the painter's font.
+void paintKeyCap(QPainter* p, const QRectF& r, const QString& text);
+
 // Themes are JSON files: built in (:/themes) and the user's own in
 // themesFolder(). A file names the colours it changes; the rest come from
 // Tandem's own dark or light theme. A user theme with a built-in's id
@@ -68,6 +83,10 @@ void applyTheme(QApplication& app);
 
 // A style sheet with @colour names that follows theme changes.
 void setThemeStyle(QWidget* w, const QString& tmpl);
+// What floats over the window (palette, popups, the shelf, jobs): the same
+// frame and shadow, plus the widget's own style for what is inside.
+// No shadow for a window of its own (a Qt::Popup).
+void makeFloating(QWidget* w, const QString& name, const QString& insideStyle, bool shadow = true);
 
 // Emits changed() after a theme was applied, for widgets that keep colours
 // beyond their style sheet.

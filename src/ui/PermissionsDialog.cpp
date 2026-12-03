@@ -1,4 +1,6 @@
 #include "ui/PermissionsDialog.h"
+#include "ui/DialogSize.h"
+#include "ui/CardList.h"
 
 #include "core/Util.h"
 #include "ui/IconCache.h"
@@ -41,18 +43,6 @@ QString permWords(uint32_t p)
     if (p & PermExec)
         w << QObject::tr("run");
     return w.isEmpty() ? QObject::tr("nothing") : w.join(QStringLiteral(", "));
-}
-
-QLabel* sectionLabel(const QString& text, QWidget* parent)
-{
-    auto* l = new QLabel(text.toUpper(), parent);
-    QFont f = l->font();
-    f.setPointSizeF(f.pointSizeF() * 0.85);
-    f.setBold(true);
-    f.setLetterSpacing(QFont::PercentageSpacing, 108);
-    l->setFont(f);
-    setThemeStyle(l, QStringLiteral("color: @dimText; padding-top: 10px;"));
-    return l;
 }
 
 QLabel* dimLabel(const QString& text, QWidget* parent)
@@ -109,8 +99,7 @@ PermissionsDialog::PermissionsDialog(QStringList paths, QList<PermInfo> infos, b
     setWindowTitle(n == 1 ? tr("Permissions of %1").arg(baseName(m_paths.first()))
                           : plural(tr("Permissions of %n item(s)", nullptr, n), n));
     resize(620, 0);
-    auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(20, 16, 20, 14);
+    auto* layout = dialogLayout(this);
     layout->setSpacing(6);
 
     // Which items, and where.
@@ -123,8 +112,7 @@ PermissionsDialog::PermissionsDialog(QStringList paths, QList<PermInfo> infos, b
     head->addWidget(icon);
     auto* names = new QVBoxLayout;
     auto* title = new QLabel(n == 1 ? baseName(m_paths.first()) : plural(tr("%n item(s)", nullptr, n), n), this);
-    QFont tf = title->font();
-    tf.setPointSizeF(tf.pointSizeF() * 1.15);
+    QFont tf = sized(title->font(), TextSize::Larger);
     tf.setBold(true);
     title->setFont(tf);
     names->addWidget(title);

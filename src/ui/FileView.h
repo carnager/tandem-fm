@@ -112,6 +112,7 @@ signals:
     void commandIdRequested(const QString& id);  // modal keys: run this command
     void hintRequested(const QString& text);     // a short note for the status line ("" clears)
     void modeChanged();                          // visual mode began or ended
+    void fileDragging(bool on);                  // a drag of files from here starts / ends
 
 protected:
     bool event(QEvent* e) override;

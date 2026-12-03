@@ -2,6 +2,7 @@
 
 #include "core/ExifDate.h"
 #include "core/Util.h"
+#include "ui/Keymap.h"
 #include "ui/Theme.h"
 #include "ui/DialogSize.h"
 
@@ -161,7 +162,7 @@ QTableView* makeRenamePreview(RenamePreviewModel* model, QWidget* parent)
 
 RenameConfirmDialog::RenameConfirmDialog(const RenamePlan& plan, QWidget* parent) : QDialog(parent)
 {
-    setWindowTitle(tr("Rename from editor"));
+    setWindowTitle(plural(tr("Rename %n item(s)", nullptr, plan.changes), plan.changes));
     resize(820, 560);
     rememberSize(this, QStringLiteral("renamePreview"));
     auto* layout = new QVBoxLayout(this);
@@ -275,9 +276,7 @@ MultiRenameDialog::MultiRenameDialog(QList<RenameItem> items, QString folder, QS
     rememberSize(this, QStringLiteral("multiRename"));
     const Theme& t = theme();
 
-    auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(18, 16, 18, 14);
-    layout->setSpacing(10);
+    auto* layout = dialogLayout(this);
     auto dim = [this, &t](const QString& text) {
         auto* l = new QLabel(text, this);
         setThemeStyle(l, QStringLiteral("color: @dimText;"));
@@ -398,10 +397,15 @@ MultiRenameDialog::MultiRenameDialog(QList<RenameItem> items, QString folder, QS
     bottom->addWidget(m_summary, 1);
     auto* inEditor = new QPushButton(tr("Edit names in editor…"), this);
     inEditor->setAutoDefault(false);
-    inEditor->setToolTip(tr("Rename with your text editor, one name per line (Ctrl+E)"));
+    // The key "Rename in text editor…" has, here too.
+    const QString editorKey = Keymap::instance().keyText(QStringLiteral("rename-in-text-editor"));
+    inEditor->setToolTip(editorKey.isEmpty() ? tr("Rename with your text editor, one name per line")
+                                             : tr("Rename with your text editor, one name per line (%1)").arg(editorKey));
     connect(inEditor, &QPushButton::clicked, this, [this] { done(EditInEditor); });
-    auto* toEditor = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_E), this);
-    connect(toEditor, &QShortcut::activated, this, [this] { done(EditInEditor); });
+    if (!editorKey.isEmpty()) {
+        auto* toEditor = new QShortcut(QKeySequence(editorKey, QKeySequence::NativeText), this);
+        connect(toEditor, &QShortcut::activated, this, [this] { done(EditInEditor); });
+    }
     auto* cancel = new QPushButton(tr("Cancel"), this);
     cancel->setAutoDefault(false);
     m_rename = new QPushButton(tr("Rename"), this);
@@ -599,7 +603,7 @@ void MultiRenameDialog::recompute()
         text = plural(tr("%n name(s) can't be used", nullptr, m_plan.problems), m_plan.problems);
         color = t.error;
     } else if (m_readingDates) {
-        text = tr("Reading photo dates …");
+        text = tr("Reading photo dates…");
     } else if (m_plan.changes == 0) {
         text = tr("Nothing changes yet");
     } else {
