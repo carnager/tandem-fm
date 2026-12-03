@@ -1,4 +1,5 @@
 #include "ui/TrashDialog.h"
+#include "ui/FileModel.h"
 
 #include "core/Util.h"
 #include "ui/IconCache.h"
@@ -39,19 +40,10 @@ public:
     }
 };
 
+// When it was deleted, as the file lists show their dates.
 QString whenText(int64_t secs)
 {
-    if (!secs)
-        return QObject::tr("unknown");
-    const QDateTime t = QDateTime::fromSecsSinceEpoch(secs);
-    const qint64 days = t.date().daysTo(QDate::currentDate());
-    if (days == 0)
-        return QObject::tr("today %1").arg(t.toString(QStringLiteral("HH:mm")));
-    if (days == 1)
-        return QObject::tr("yesterday %1").arg(t.toString(QStringLiteral("HH:mm")));
-    if (days < 7)
-        return plural(QObject::tr("%n day(s) ago", nullptr, int(days)), int(days));
-    return t.toString(QStringLiteral("yyyy-MM-dd"));
+    return secs ? FileModel::relativeDate(secs, QDateTime::currentDateTime()) : QObject::tr("unknown");
 }
 
 }  // namespace

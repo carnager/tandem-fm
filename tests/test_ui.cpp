@@ -2952,6 +2952,8 @@ private slots:
         };
         QTRY_VERIFY(rowOf("old-report.pdf") && rowOf("gone.txt"));
         QCOMPARE(rowOf("old-report.pdf")->text(1), L("tw"));
+        // Just deleted, said as the file lists say it.
+        QCOMPARE(rowOf("gone.txt")->text(2), FileModel::relativeDate(QDateTime::currentSecsSinceEpoch(), QDateTime::currentDateTime()));
         dlg.list()->clearSelection();
         rowOf("old-report.pdf")->setSelected(true);
         dlg.restoreSelected();
