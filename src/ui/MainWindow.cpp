@@ -3202,6 +3202,9 @@ void MainWindow::showContextMenu(Panel* panel, const QPoint& pos, bool onItem)
     const FileEntry* e = panel->currentEntry();
     const bool single = paths.size() == 1;
     const bool dir = single && e && e->isDir;
+    // Items made here show the key of the command that does the same.
+    auto withKey = [](const QString& text, const QString& key) { return key.isEmpty() ? text : text + QLatin1Char('\t') + key; };
+    auto keyOf = [this](const char* id) { return keyHint(QLatin1String(id), false); };
 
     if (panel->inArchive()) {
         QAction* open = menu.addAction(IconCache::themed(dir ? "folder-open" : "document-open"), tr("Open"), this,
@@ -3234,12 +3237,17 @@ void MainWindow::showContextMenu(Panel* panel, const QPoint& pos, bool onItem)
     open->setFont(bold);
     if (dir) {
         const QString p = paths.first();
-        menu.addAction(IconCache::themed("tab-new"), tr("Open in new tab"), this, [panel, p] { panel->addTab(p); });
-        menu.addAction(tr("Open in other panel"), this, [this, p] { other()->navigate(p); });
+        menu.addAction(IconCache::themed("tab-new"), withKey(tr("Open in new tab"), keyOf("new-tab")), this,
+                       [panel, p] { panel->addTab(p); });
+        menu.addAction(withKey(tr("Open in other panel"), keyOf(other() == m_left ? "show-in-left-panel" : "show-in-right-panel")),
+                       this, [this, p] { other()->navigate(p); });
     } else {
         addOpenWithMenu(&menu, paths);
-        if (single)
+        if (single) {
+            if (QAction* view = commandAction(QStringLiteral("view")))
+                menu.addAction(view);
             menu.addAction(act("edit"));
+        }
     }
     menu.addSeparator();
     menu.addAction(act("clipCut"));
@@ -3248,11 +3256,13 @@ void MainWindow::showContextMenu(Panel* panel, const QPoint& pos, bool onItem)
         const QString p = paths.first();
         menu.addAction(IconCache::themed("edit-paste"), tr("Paste into folder"), this, [this, p] { pasteInto(p); });
     }
+    if (QAction* shelf = commandAction(QStringLiteral("put-on-a-shelf")))
+        menu.addAction(shelf);
     menu.addSeparator();
     if (archiveFile) {
         const QString p = paths.first();
-        menu.addAction(IconCache::themed("archive-extract", "package-x-generic"), tr("Browse archive"), this,
-                       [panel, p] { panel->navigate(p); });
+        menu.addAction(IconCache::themed("archive-extract", "package-x-generic"),
+                       withKey(tr("Browse archive"), keyOf("enter-folder-or-archive")), this, [panel, p] { panel->navigate(p); });
     }
     if (allArchives && !paths.isEmpty()) {
         menu.addAction(act("unpackHere"));
@@ -3264,6 +3274,8 @@ void MainWindow::showContextMenu(Panel* panel, const QPoint& pos, bool onItem)
     act("move")->setText(tr("Move to other panel…"));
     menu.addAction(act("copy"));
     menu.addAction(act("move"));
+    menu.addAction(act("copyTo"));
+    menu.addAction(act("moveTo"));
     if (single)
         menu.addAction(act("rename"));
     menu.addAction(act("multiRename"));
@@ -3275,10 +3287,11 @@ void MainWindow::showContextMenu(Panel* panel, const QPoint& pos, bool onItem)
     addPluginItems(&menu, panel, true);
     menu.addSeparator();
     if (e && e->isDir)
-        menu.addAction(IconCache::themed("view-statistics"), tr("Calculate size"), this,
+        menu.addAction(IconCache::themed("view-statistics"),
+                       withKey(tr("Calculate size"), QKeySequence(Qt::Key_Space).toString(QKeySequence::NativeText)), this,
                        [panel] { panel->computeCurrentSize(); });
     const QString termDir = dir ? paths.first() : panel->path();
-    menu.addAction(IconCache::themed("utilities-terminal"), tr("Open terminal here"), this,
+    menu.addAction(IconCache::themed("utilities-terminal"), withKey(tr("Open terminal here"), keyOf("open-terminal-here")), this,
                    [this, termDir] { openTerminal(termDir); });
     menu.addSeparator();
     menu.addAction(act("trash"));
@@ -3755,13 +3768,18 @@ void MainWindow::createNew()
         makeFile(name);
 }
 
-void MainWindow::runCommandId(const QString& id)
+QAction* MainWindow::commandAction(const QString& id) const
 {
     for (QAction* a : actions())
-        if (a->property("commandId").toString() == id) {
-            a->trigger();
-            return;
-        }
+        if (a->property("commandId").toString() == id)
+            return a;
+    return nullptr;
+}
+
+void MainWindow::runCommandId(const QString& id)
+{
+    if (QAction* a = commandAction(id))
+        a->trigger();
 }
 
 void MainWindow::scrollPreview(int direction)

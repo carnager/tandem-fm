@@ -1630,6 +1630,25 @@ private slots:
         QCOMPARE(QApplication::clipboard()->text(), leftModel()->path());
     }
 
+    void contextMenuOffersShelfAndCopyTo()
+    {
+        QStringList texts;
+        QTimer::singleShot(50, [&texts] {
+            auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
+            QVERIFY(menu);
+            for (QAction* a : menu->actions())
+                texts << a->text();
+            menu->close();
+        });
+        rightClick(m_left->view(), leftModel()->rowOf("photo.jpg"));
+        QVERIFY(texts.contains(QObject::tr("Put on a shelf…")));
+        QVERIFY(texts.contains(QObject::tr("Copy to an open tab, bookmark or folder…")));
+        QVERIFY(texts.contains(QObject::tr("View")));
+        // Items made by hand show the key of the command doing the same.
+        const QString terminal = QObject::tr("Open terminal here");
+        QVERIFY(std::any_of(texts.cbegin(), texts.cend(), [&](const QString& t) { return t.startsWith(terminal + '\t'); }));
+    }
+
     void contextMenuNewFileOnEmptyArea()
     {
         answerNextDialog([](QWidget* w) {

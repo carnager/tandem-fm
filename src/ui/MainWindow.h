@@ -121,6 +121,7 @@ private:
     void makeFile(const QString& given = {});
     void createNew();  // yazi's a: a file, or a folder when the name ends with /
     void runCommandId(const QString& id);  // modal keys
+    QAction* commandAction(const QString& id) const;
     void openTerminal(const QString& dir = {});
     void pasteInto(const QString& dir);
     // Copies or moves paths into a folder (or an archive's): paste, shelves.
