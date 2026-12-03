@@ -38,6 +38,7 @@ struct Plugin {
     bool system = false;  // installed by a package, not in the user's folder
     QString error;        // set when it can't be used
     QList<PluginAction> actions;
+    QString settings;     // the action that opens its own settings: a button in Settings
 };
 
 QString pluginsFolder();  // the user's own: ~/.local/share/tandem-fm/plugins

@@ -531,7 +531,7 @@ private slots:
         writeFile(dir + "/plugin.json",
                   "{\"name\": \"Marker\", \"actions\": [{\"title\": \"Mark the second\", "
                   "\"run\": [\"sh\", \"-c\", \"echo '{\\\"select\\\": [\\\"file2.txt\\\"], "
-                  "\\\"message\\\": \\\"marked\\\"}'\"]}]}");
+                  "\\\"message\\\": \\\"marked\\\"}'\"]}], \"settings\": \"mark-the-second\"}");
 
         SettingsDialog settings(m_window.get());
         settings.showPage(5);
@@ -551,7 +551,22 @@ private slots:
             return static_cast<QCheckBox*>(nullptr);
         }()));
         QVERIFY(!box->isChecked());  // off until switched on
+        const auto settingsButton = [&] {
+            for (auto* b : settings.findChildren<QPushButton*>())
+                if (b->text() == tr("Settings…") && !b->isHidden())
+                    return b;
+            return static_cast<QPushButton*>(nullptr);
+        };
+        QVERIFY(!settingsButton());  // a plugin that is off runs nothing
         box->setChecked(true);
+        m_left->navigate(L());
+        QTRY_COMPARE(leftModel()->path(), L());
+        moveCursorTo(m_left, "file1.txt");
+        QPushButton* own = nullptr;
+        QTRY_VERIFY((own = settingsButton()));  // its own settings: runs the action named
+        own->click();
+        QTRY_VERIFY(leftModel()->markedNames().contains("file2.txt"));
+        leftModel()->markAll(false);
         settings.close();
 
         QAction* command = nullptr;

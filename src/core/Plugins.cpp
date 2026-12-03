@@ -87,6 +87,9 @@ bool parsePluginManifest(const QByteArray& json, Plugin& out)
             continue;  // incomplete: skipped, the others still work
         out.actions.append(a);
     }
+    out.settings = o.value(QLatin1String("settings")).toString();
+    if (std::none_of(out.actions.cbegin(), out.actions.cend(), [&](const PluginAction& a) { return a.id == out.settings; }))
+        out.settings.clear();
     if (out.actions.isEmpty()) {
         out.error = QObject::tr("no usable actions");
         return false;

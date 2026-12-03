@@ -2855,8 +2855,9 @@ private slots:
             "                 \"types\": [\"image/*\", \"*.pdf\"], \"keys\": [\"Ctrl+Alt+P\"], \"glitter\": true}, "
             "                {\"id\": \"here\", \"title\": \"Here\", \"run\": \"echo %d\", \"on\": \"folder\", \"local\": false}, "
             "                {\"title\": \"No command\"} "
-            "            ]}", p));
+            "            ], \"settings\": \"here\"}", p));
         QCOMPARE(p.name, QString("Demo"));
+        QCOMPARE(p.settings, QString("here"));
         QCOMPARE(p.actions.size(), 2);  // the incomplete one is left out
         const PluginAction& send = p.actions[0];
         QCOMPARE(send.id, QString("send-to-phone"));
@@ -2869,6 +2870,9 @@ private slots:
         QVERIFY(!parsePluginManifest("{\"tandem\": 99, \"actions\": [{\"title\": \"x\", \"run\": \"x\"}]}", newer));
         QVERIFY(!newer.error.isEmpty());
         QVERIFY(!parsePluginManifest("{ broken", newer));
+        Plugin unknown;  // settings naming no action: no button
+        QVERIFY(parsePluginManifest("{\"settings\": \"nope\", \"actions\": [{\"title\": \"x\", \"run\": \"x\"}]}", unknown));
+        QVERIFY(unknown.settings.isEmpty());
 
         // Placeholders, no shell: %s gives one argument per path.
         PluginContext ctx;
