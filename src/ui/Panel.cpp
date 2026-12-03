@@ -22,9 +22,7 @@
 #include "ui/Theme.h"
 
 #include <QCheckBox>
-#include <QComboBox>
 #include <QDialog>
-#include <QDialogButtonBox>
 #include <QDir>
 #include <QFileInfo>
 #include <QHBoxLayout>
@@ -2101,19 +2099,31 @@ QList<PopupItem> Panel::locationItems()
                              {tr("Forget"), [uri] { Network::instance().forgetServer(uri); }}};
     }
     add(QString(), IconCache::themed("network-connect", "network-server"), tr("Connect to server…"),
-        tr("sftp, smb, WebDAV, ftp"), {}, [this] { connectDialog(); }, Keymap::instance().keyText(QStringLiteral("connect-to-server")));
+        tr("sftp, smb, WebDAV, ftp"), {}, [this] { showLocations(true); }, Keymap::instance().keyText(QStringLiteral("connect-to-server")));
     return items;
 }
 
-void Panel::showLocations()
+void Panel::showLocations(bool server)
 {
+    m_locationsForServer = server;
     if (!m_locations) {
         m_locations = new FuzzyPopup(window());
-        // Typing a path or a server address goes there directly.
+        // Typing a path or a server address goes there directly; asked for a
+        // server (Ctrl+K), a bare host name is one too, over sftp, after what matches.
         m_locations->queryItem = [this](const QString& q) -> std::optional<PopupItem> {
+            static const QRegularExpression host(QStringLiteral("^[A-Za-z0-9._-]+$"));
             const bool path = q.startsWith(QLatin1Char('/')) || q.startsWith(QLatin1Char('~'));
             const bool server = !path && (q.contains(QLatin1String("://")) || !normalizeServerUri(q).isEmpty()) &&
                                 (q.contains(QLatin1Char('@')) || q.contains(QLatin1Char(':')));
+            const bool bareHost = m_locationsForServer && !path && !server && host.match(q).hasMatch();
+            if (bareHost) {
+                PopupItem it;
+                it.icon = IconCache::themed("network-connect", "network-server");
+                it.title = tr("Connect to %1").arg(QStringLiteral("sftp://") + q);
+                it.bonus = -1;  // after the servers it matches
+                it.run = [this, q] { connectTo(QStringLiteral("sftp://") + q); };
+                return it;
+            }
             if (!path && !server)
                 return std::nullopt;
             PopupItem it;
@@ -2154,8 +2164,25 @@ void Panel::showLocations()
         };
     }
     emit activated(this);
-    m_locations->openUnder(m_mountButton, tr("Where to? Type to filter, or a path or server address"),
-                           locationItems(), tr("Enter: open   ·   Del: remove or unmount   ·   Ctrl+E: edit   ·   Esc: close"));
+    const QList<PopupItem> items = locationItems();
+    if (!server) {
+        m_locations->openUnder(m_mountButton, tr("Where to? Type to filter, or a path or server address"), items,
+                               tr("Enter: open   ·   Del: remove or unmount   ·   Ctrl+E: edit   ·   Esc: close"));
+        return;
+    }
+#ifdef Q_OS_MACOS
+    const QString how = tr("sftp is built in; smb shares are mounted by macOS");
+#else
+    const QString how = tr("sftp and smb are built in; WebDAV and ftp are mounted with GVfs");
+#endif
+    m_locations->openUnder(m_mountButton, tr("Server: sftp://user@host/path, user@host:folder, smb://nas/share, or a name"),
+                           items, how + tr("   ·   Enter: connect   ·   Esc: close"));
+    // The servers first: the saved ones, else the recent ones.
+    for (int i = 0; i < items.size(); ++i)
+        if (items[i].key.startsWith(QLatin1String("saved:")) || items[i].key.startsWith(QLatin1String("recent:"))) {
+            m_locations->selectRow(i);
+            break;
+        }
 }
 
 // "smb://bob:secret@nas": the backend gets the password for this session,
@@ -2261,50 +2288,6 @@ void Panel::connectTo(const QString& uriIn)
             });
         });
     });
-}
-
-void Panel::connectDialog()
-{
-    QDialog dlg(this);
-    dlg.setWindowTitle(tr("Connect to server"));
-    auto* layout = new QVBoxLayout(&dlg);
-    auto* edit = new QComboBox(&dlg);
-    edit->setEditable(true);
-    edit->addItems(Network::instance().recentServers());
-    edit->setCurrentText(QString());
-    edit->lineEdit()->setPlaceholderText(QStringLiteral("sftp://user@host/path"));
-    edit->setMinimumWidth(460);
-#ifdef Q_OS_MACOS
-    auto* hint = new QLabel(tr("Examples:  sftp://user@host/path  ·  user@host:folder  ·  smb://nas/share/folder\n"
-                               "sftp is built in; smb shares are mounted by macOS (Finder sees them too)."),
-                            &dlg);
-#else
-    auto* hint = new QLabel(tr("Examples:  sftp://user@host/path  ·  user@host:folder  ·  smb://nas/share  ·  "
-                               "davs://cloud.example.com/remote.php/dav/files/me  ·  ftp://host\n"
-                               "sftp and smb are built in; the others are mounted with GVfs (other apps see those too)."),
-                            &dlg);
-#endif
-    setThemeStyle(hint, QStringLiteral("color: @dimText;"));
-    hint->setWordWrap(true);
-    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
-    buttons->button(QDialogButtonBox::Ok)->setText(tr("Connect"));
-    layout->addWidget(edit);
-    layout->addWidget(hint);
-    layout->addWidget(buttons);
-    connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
-    connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
-    edit->setFocus();
-    if (dlg.exec() != QDialog::Accepted)
-        return;
-    const QString text = edit->currentText().trimmed();
-    QString uri = normalizeServerUri(text);
-    if (uri.isEmpty() && !text.isEmpty() && !text.contains(QLatin1Char('/')))
-        uri = QStringLiteral("sftp://") + text;  // a bare host name
-    if (uri.isEmpty()) {
-        showMessage(tr("Not a server address: %1").arg(text), true);
-        return;
-    }
-    connectTo(uri);
 }
 
 void Panel::disconnectMount(const QString& mountPath)

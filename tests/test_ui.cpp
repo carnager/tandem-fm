@@ -3950,6 +3950,35 @@ private slots:
         QTRY_COMPARE(rightModel()->path(), R());
     }
 
+    // Ctrl+K: Locations, asking for a server; a bare name is a host (sftp).
+    void connectToServerIsLocations()
+    {
+        m_window->activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
+        m_left->view()->setFocus();
+        QTest::keyClick(m_left->view(), Qt::Key_K, Qt::ControlModifier);
+        FuzzyPopup* popup = nullptr;
+        QTRY_VERIFY([&] {
+            for (auto* p : m_window->findChildren<FuzzyPopup*>())
+                if (p->isVisible())
+                    popup = p;
+            return popup != nullptr;
+        }());
+        auto* edit = popup->findChild<QLineEdit*>();
+        QVERIFY(edit->placeholderText().startsWith(QObject::tr("Server:").chopped(1)));
+        QTest::keyClicks(edit, "zzhost");
+        QTRY_VERIFY(popup->currentItem() && popup->currentItem()->title == QObject::tr("Connect to %1").arg("sftp://zzhost"));
+        QTest::keyClick(edit, Qt::Key_Escape);
+        QTRY_VERIFY(!popup->isVisible());
+        // Opened for anything, a name only filters.
+        m_left->showLocations();
+        QTRY_VERIFY(popup->isVisible());
+        QTest::keyClicks(edit, "zzhost");
+        QVERIFY(!popup->currentItem());
+        QTest::keyClick(edit, Qt::Key_Escape);
+        QTRY_VERIFY(!popup->isVisible());
+    }
+
     // Ctrl+D is the one list of bookmarks: Ctrl+E changes a key, Del removes
     // one. Locations has a row that opens it.
     void bookmarkList()

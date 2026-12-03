@@ -105,14 +105,13 @@ public:
     void clearFilter();
     void showMountMenu();
     void updateKeyHints();  // tooltips naming keys, after they changed
-    void showLocations();
+    void showLocations(bool server = false);  // server: Ctrl+K, a server address is asked for
     void toggleThumbnails();  // remembered for this folder
     void applyViewMode();
     QList<PopupItem> locationItems();
     // sftp://…, smb://…, user@host:path, …: mount through GVfs, then open.
     void connectTo(const QString& uri);
     static QString takePassword(const QString& location);
-    void connectDialog();
     void disconnectMount(const QString& path);
     void showMessage(const QString& text, bool error = false);
 
@@ -241,6 +240,7 @@ private:
     int m_scrollBeforeReset = 0;
     int m_rowBeforeReset = 0;
     FuzzyPopup* m_locations = nullptr;
+    bool m_locationsForServer = false;  // opened by Ctrl+K: a bare name is a host
 };
 
 }  // namespace tandem

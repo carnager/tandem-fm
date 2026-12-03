@@ -442,7 +442,7 @@ void MainWindow::createMenus()
     go->addSeparator();
     addCommand(go, QT_TR_NOOP("Locations (left)"), {K(Qt::ALT | Qt::Key_F1)}, [this] { m_left->showMountMenu(); });
     addCommand(go, QT_TR_NOOP("Locations (right)"), {K(Qt::ALT | Qt::Key_F2)}, [this] { m_right->showMountMenu(); });
-    addCommand(go, QT_TR_NOOP("Connect to server…"), {K(Qt::CTRL | Qt::Key_K)}, [this] { active()->connectDialog(); });
+    addCommand(go, QT_TR_NOOP("Connect to server…"), {K(Qt::CTRL | Qt::Key_K)}, [this] { active()->showLocations(true); });
     addCommand(go, QT_TR_NOOP("Servers…"), {}, [this] { showServers(); });
     addCommand(go, QT_TR_NOOP("Trash…"), {}, [this] { showTrash(); });
     go->addSeparator();

@@ -4485,6 +4485,22 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Strg+S: speichern   ·   Entf: vergessen</translation>
     </message>
     <message>
+        <source>sftp is built in; smb shares are mounted by macOS</source>
+        <translation>sftp ist eingebaut; smb-Freigaben hängt macOS ein</translation>
+    </message>
+    <message>
+        <source>sftp and smb are built in; WebDAV and ftp are mounted with GVfs</source>
+        <translation>sftp und smb sind eingebaut; WebDAV und ftp werden mit GVfs eingehängt</translation>
+    </message>
+    <message>
+        <source>Server: sftp://user@host/path, user@host:folder, smb://nas/share, or a name</source>
+        <translation>Server: sftp://user@host/pfad, user@host:ordner, smb://nas/freigabe oder ein Name</translation>
+    </message>
+    <message>
+        <source>   ·   Enter: connect   ·   Esc: close</source>
+        <translation>   ·   Enter: verbinden   ·   Esc: schließen</translation>
+    </message>
+    <message>
         <source>Locations</source>
         <translation>Orte</translation>
     </message>
@@ -4588,18 +4604,6 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Tandem wurde ohne GIO gebaut: mit sshfs/rclone einhängen und den Ordner öffnen</translation>
     </message>
     <message>
-        <source>Examples:  sftp://user@host/path  ·  user@host:folder  ·  smb://nas/share/folder
-sftp is built in; smb shares are mounted by macOS (Finder sees them too).</source>
-        <translation>Beispiele:  sftp://user@host/pfad  ·  user@host:ordner  ·  smb://nas/freigabe/ordner
-sftp ist eingebaut; smb-Freigaben hängt macOS ein (auch der Finder sieht sie).</translation>
-    </message>
-    <message>
-        <source>Examples:  sftp://user@host/path  ·  user@host:folder  ·  smb://nas/share  ·  davs://cloud.example.com/remote.php/dav/files/me  ·  ftp://host
-sftp and smb are built in; the others are mounted with GVfs (other apps see those too).</source>
-        <translation>Beispiele:  sftp://user@host/pfad  ·  user@host:ordner  ·  smb://nas/freigabe  ·  davs://cloud.example.com/remote.php/dav/files/ich  ·  ftp://host
-sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Programme sehen diese auch).</translation>
-    </message>
-    <message>
         <source>Connecting to %1 …</source>
         <translation>Verbinde mit %1 …</translation>
     </message>
@@ -4616,16 +4620,8 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
         <translation>%1: %2</translation>
     </message>
     <message>
-        <source>Connect to server</source>
-        <translation>Mit Server verbinden</translation>
-    </message>
-    <message>
         <source>Connect</source>
         <translation>Verbinden</translation>
-    </message>
-    <message>
-        <source>Not a server address: %1</source>
-        <translation>Keine Serveradresse: %1</translation>
     </message>
     <message>
         <source>Disconnecting…</source>
