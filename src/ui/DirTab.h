@@ -71,7 +71,7 @@ public:
     // The live filter with subfolders (Ctrl+Shift+F): reads every name below
     // root once, then each query shows the matching ones at once. Shares the
     // search tab's results view, so everything works on them.
-    void startLiveSearch(const QString& root);
+    void startLiveSearch(const QString& root, bool all = false);  // all: hidden and ignored files too
     void setLiveQuery(const QString& query);
     bool isLive() const { return m_inSearch && m_live; }
     int liveTotal() const { return int(m_liveNames.size()); }  // names read so far

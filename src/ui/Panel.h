@@ -194,8 +194,6 @@ private:
     QToolButton* m_searchChip;
     QWidget* m_searchBar;
     QLineEdit* m_searchEdit;
-    QToolButton* m_searchNames;
-    QToolButton* m_searchContents;
     QCheckBox* m_searchAll;
     QLabel* m_searchInfo;
     void runSearch();
@@ -220,6 +218,7 @@ private:
     QWidget* m_filterBar;
     QLineEdit* m_filterEdit;
     QLabel* m_filterInfo;
+    QCheckBox* m_filterAll;  // through all subfolders: hidden and ignored files too
     QLabel* m_filterLabel;
     QString m_pendingFilter;  // for the folder listing on its way (Alt+S from subfolders)
     void showFilterBarFor(DirTab* t);

@@ -551,8 +551,9 @@ void MainWindow::createMenus()
 
     // Tools: the bigger jobs, each with its own window or bar.
     QMenu* tools = bar->addMenu(tr("T&ools"));
-    addCommand(tools, QT_TR_NOOP("Search files (names or contents)…"), {K(Qt::ALT | Qt::Key_F7)},
-               [this] { active()->startSearchBar(); });
+    // Names are the filter's (Ctrl+Shift+F); the id stays what keys.toml knows.
+    addCommand(tools, tr("Search in files…"), {K(Qt::ALT | Qt::Key_F7)}, [this] { active()->startSearchBar(); },
+               QStringLiteral("search-files-names-or-contents"));
     addCommand(tools, QT_TR_NOOP("Find duplicate files…"), {K(Qt::ALT | Qt::SHIFT | Qt::Key_F7)}, [this] { findDuplicates(); });
     addCommand(tools, QT_TR_NOOP("Disk usage…"), {K(Qt::CTRL | Qt::SHIFT | Qt::Key_U)}, [this] { showDiskUsage(); });
     addCommand(tools, QT_TR_NOOP("Calculate all folder sizes"), {K(Qt::ALT | Qt::SHIFT | Qt::Key_Return)},

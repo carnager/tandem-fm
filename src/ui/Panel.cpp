@@ -294,7 +294,7 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     setThemeStyle(m_filterBar, QStringLiteral(
         "#filterBar { background: @header; border-top: 1px solid @border; }"
         "QLineEdit { background: @base; color: @text; border: 1px solid @accent; border-radius: 6px; padding: 2px 8px; }"
-        "QLabel { color: @dimText; }"));
+        "QLabel, QCheckBox { color: @dimText; }"));
     auto* fl = new QHBoxLayout(m_filterBar);
     fl->setContentsMargins(8, 4, 8, 4);
     m_filterLabel = new QLabel(tr("Filter"), m_filterBar);
@@ -302,11 +302,29 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     m_filterEdit->setPlaceholderText(tr("words or *.ext — Alt+S with subfolders, Esc clears, Enter/↓ back to the list"));
     m_filterEdit->installEventFilter(this);
     m_filterInfo = new QLabel(m_filterBar);
+    m_filterAll = new QCheckBox(tr("hidden && ignored"), m_filterBar);
+    m_filterAll->setObjectName(QStringLiteral("filterAll"));
+    m_filterAll->setFocusPolicy(Qt::NoFocus);
+    m_filterAll->setToolTip(tr("Also hidden files and files excluded by .gitignore"));
+    m_filterAll->hide();  // through all subfolders only
     fl->addWidget(m_filterLabel);
     fl->addWidget(m_filterEdit, 1);
+    fl->addWidget(m_filterAll);
     fl->addWidget(m_filterInfo);
     m_filterBar->hide();
     layout->addWidget(m_filterBar);
+    // Hidden and ignored files or not: the walk again, with the same words.
+    connect(m_filterAll, &QCheckBox::toggled, this, [this](bool all) {
+        DirTab* t = tab();
+        if (!t || !t->isLive())
+            return;
+        const QString words = m_filterEdit->text();
+        t->startLiveSearch(t->searchSpec().root, all);
+        t->setLiveQuery(words);
+        showFilterBarFor(t);
+        m_filterEdit->setFocus();
+        m_filterEdit->end(false);
+    });
     connect(m_filterEdit, &QLineEdit::textChanged, this, [this](const QString& text) {
         DirTab* t = tab();
         if (!t)
@@ -337,26 +355,15 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     auto* sbl = new QHBoxLayout(m_searchBar);
     sbl->setContentsMargins(8, 4, 8, 4);
     sbl->setSpacing(6);
-    m_searchNames = new QToolButton(m_searchBar);
-    m_searchNames->setText(tr("Names"));
-    m_searchContents = new QToolButton(m_searchBar);
-    m_searchContents->setText(tr("Contents"));
-    for (QToolButton* b : {m_searchNames, m_searchContents}) {
-        b->setCheckable(true);
-        b->setAutoExclusive(true);
-        b->setFocusPolicy(Qt::NoFocus);
-        b->setToolTip(tr("Tab in the search field switches between names and contents"));
-    }
-    m_searchNames->setChecked(true);
+    // Text in files; names are the filter's, through all subfolders.
+    auto* searchLabel = new QLabel(tr("Text in files"), m_searchBar);
     m_searchEdit = new QLineEdit(m_searchBar);
-    m_searchEdit->setPlaceholderText(tr("search here and below — Enter starts, Esc closes"));
     m_searchEdit->installEventFilter(this);
     m_searchAll = new QCheckBox(tr("hidden && ignored"), m_searchBar);
     m_searchAll->setFocusPolicy(Qt::NoFocus);
     m_searchAll->setToolTip(tr("Also search hidden files and files excluded by .gitignore"));
     m_searchInfo = new QLabel(m_searchBar);
-    sbl->addWidget(m_searchNames);
-    sbl->addWidget(m_searchContents);
+    sbl->addWidget(searchLabel);
     sbl->addWidget(m_searchEdit, 1);
     sbl->addWidget(m_searchAll);
     sbl->addWidget(m_searchInfo);
@@ -1758,8 +1765,6 @@ void Panel::startSearchBar()
     DirTab* t = tab();
     if (t && t->isSearch()) {
         m_searchEdit->setText(t->searchSpec().query);
-        m_searchContents->setChecked(t->searchSpec().contents);
-        m_searchNames->setChecked(!t->searchSpec().contents);
         m_searchAll->setChecked(t->searchSpec().all);
     }
     m_searchBar->show();
@@ -1777,7 +1782,7 @@ void Panel::runSearch()
     SearchSpec spec;
     spec.root = t->isSearch() ? t->searchSpec().root : path();
     spec.query = q;
-    spec.contents = m_searchContents->isChecked();
+    spec.contents = true;
     spec.all = m_searchAll->isChecked();
     resultsTab()->startSearch(spec);
     m_searchBar->hide();  // the header chip shows the search; Alt+F7 brings the bar back, filled in
@@ -1828,7 +1833,7 @@ void Panel::startDeepFilter()
         if (!t->isSearch())
             t->model()->setFilter({});  // the words go along to the results
         t = resultsTab();
-        t->startLiveSearch(root);
+        t->startLiveSearch(root, m_filterAll->isChecked());
         t->setLiveQuery(words);
     }
     showFilterBarFor(t);
@@ -1849,6 +1854,11 @@ void Panel::showFilterBarFor(DirTab* t)
     }
     if (!live)
         m_filterInfo->clear();
+    m_filterAll->setVisible(live);
+    if (live) {
+        QSignalBlocker block(m_filterAll);
+        m_filterAll->setChecked(t->searchSpec().all);
+    }
     m_filterBar->setVisible(live || !t->model()->filter().isEmpty() || m_filterEdit->hasFocus());
     updateStatus();
 }
@@ -1880,7 +1890,7 @@ void Panel::toggleFilterDepth()
     const QString root = path();
     t->model()->setFilter({});  // the words go along to the results
     DirTab* r = resultsTab();
-    r->startLiveSearch(root);
+    r->startLiveSearch(root, m_filterAll->isChecked());
     r->setLiveQuery(words);
     showFilterBarFor(r);
     m_filterEdit->setFocus();
@@ -2342,10 +2352,6 @@ bool Panel::eventFilter(QObject* obj, QEvent* e)
             m_view->setFocus();
             return true;
         }
-        if (ke->key() == Qt::Key_Tab) {  // Tab flips names / contents
-            (m_searchNames->isChecked() ? m_searchContents : m_searchNames)->setChecked(true);
-            return true;
-        }
         if (ke->key() == Qt::Key_Down) {
             m_view->setFocus();
             return true;
@@ -2424,6 +2430,8 @@ void Panel::updateKeyHints()
     m_zoom->setToolTip(tr("Zoom (Ctrl+wheel, %1 and %2, %3 resets)")
                            .arg(km.keyText(QStringLiteral("zoom-in")), km.keyText(QStringLiteral("zoom-out")),
                                 km.keyText(QStringLiteral("normal-size"))));
+    m_searchEdit->setPlaceholderText(tr("here and below — Enter starts, Esc closes; names: %1")
+                                         .arg(km.keyText(QStringLiteral("filter-with-subfolders"))));
 }
 
 }  // namespace tandem

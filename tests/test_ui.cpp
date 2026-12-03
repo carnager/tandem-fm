@@ -4649,40 +4649,41 @@ private slots:
         m_left->view()->setFocus();
         DirTab* folderTab = m_left->tab();
 
+        // Alt+F7: the text in files; names are the filter's (Ctrl+Shift+F).
         QTest::keyClick(m_left->view(), Qt::Key_F7, Qt::AltModifier);
         QTRY_VERIFY(qobject_cast<QLineEdit*>(QApplication::focusWidget()));
-        QTest::keyClicks(QApplication::focusWidget(), "report");
+        QTest::keyClicks(QApplication::focusWidget(), "numbers");
         QTest::keyClick(QApplication::focusWidget(), Qt::Key_Return);
         QTRY_VERIFY(m_left->tab()->isSearch());
         DirTab* resultsTab = m_left->tab();
         QVERIFY(resultsTab != folderTab);  // results in a tab of their own
         QTRY_VERIFY(!m_left->tab()->isSearching());
         QTRY_VERIFY(leftModel()->rowOf("a/report.txt") >= 0);
-        QVERIFY(leftModel()->rowOf("a/b/report-old.txt") >= 0);
-        QCOMPARE(leftModel()->rowOf("other.md"), -1);
+        QVERIFY(leftModel()->rowOf("other.md") >= 0);
+        QCOMPARE(leftModel()->rowOf("a/b/report-old.txt"), -1);
 
         // Results behave like files: the full path is right, delete works.
-        moveCursorTo(m_left, "a/b/report-old.txt");
-        QCOMPARE(m_left->currentPath(), L("srch/a/b/report-old.txt"));
+        moveCursorTo(m_left, "other.md");
+        QCOMPARE(m_left->currentPath(), L("srch/other.md"));
         answerNextDialog(acceptDialog);
         QTest::keyClick(m_left->view(), Qt::Key_F8, Qt::ShiftModifier);
-        QTRY_VERIFY(!QFile::exists(L("srch/a/b/report-old.txt")));
-        QTRY_COMPARE(leftModel()->rowOf("a/b/report-old.txt"), -1);
+        QTRY_VERIFY(!QFile::exists(L("srch/other.md")));
+        QTRY_COMPARE(leftModel()->rowOf("other.md"), -1);
 
-        // Contents search (Tab flips the mode).
+        // Searching again reuses the tab.
         m_window->activateWindow();
         QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
         m_left->view()->setFocus();
         QTest::keyClick(m_left->view(), Qt::Key_F7, Qt::AltModifier);
         QTRY_VERIFY(qobject_cast<QLineEdit*>(QApplication::focusWidget()));
-        QTest::keyClick(QApplication::focusWidget(), Qt::Key_Tab);
+        QCOMPARE(qobject_cast<QLineEdit*>(QApplication::focusWidget())->text(), QString("numbers"));
         QTest::keyClick(QApplication::focusWidget(), Qt::Key_A, Qt::ControlModifier);
-        QTest::keyClicks(QApplication::focusWidget(), "numbers");
+        QTest::keyClicks(QApplication::focusWidget(), "old");
         QTest::keyClick(QApplication::focusWidget(), Qt::Key_Return);
         QTRY_VERIFY(!m_left->tab()->isSearching());
-        QTRY_COMPARE(m_left->tab()->searchFound(), 2);
-        QCOMPARE(m_left->tab(), resultsTab);  // searching again reuses it
-        QVERIFY(leftModel()->rowOf("other.md") >= 0);
+        QTRY_COMPARE(m_left->tab()->searchFound(), 1);
+        QCOMPARE(m_left->tab(), resultsTab);
+        QVERIFY(leftModel()->rowOf("a/b/report-old.txt") >= 0);
 
         // Esc leaves the results, back in the folder searched.
         m_left->view()->setFocus();
@@ -4747,6 +4748,18 @@ private slots:
 
         QVERIFY(m_left->tab() != folderTab);
         QVERIFY(folderTab->model()->filter().isEmpty());  // the words went along
+
+        // Hidden files too, with a click; the words stay.
+        writeFile(L("deep/.notes-hidden"), "x");
+        auto* all = m_left->findChild<QCheckBox*>("filterAll");
+        QVERIFY(all && all->isVisible());
+        QTRY_VERIFY(!m_left->tab()->isSearching());
+        QCOMPARE(leftModel()->rowOf(".notes-hidden"), -1);
+        all->click();
+        QTRY_VERIFY(leftModel()->rowOf(".notes-hidden") >= 0);
+        QCOMPARE(edit->text(), QString("notes"));
+        all->click();
+        QTRY_COMPARE(leftModel()->rowOf(".notes-hidden"), -1);
 
         // Esc in the words closes the results, back in the folder's tab.
         QTest::keyClick(edit, Qt::Key_Escape);

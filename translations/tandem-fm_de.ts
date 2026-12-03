@@ -1259,10 +1259,6 @@
         <translation>Suchen und vergleichen</translation>
     </message>
     <message>
-        <source>Search names or contents here and below; the results are a folder</source>
-        <translation>Namen oder Inhalte hier und darunter suchen; die Treffer sind ein Ordner</translation>
-    </message>
-    <message>
         <source>Find duplicate files and keep one of each</source>
         <translation>Doppelte Dateien finden und je eine behalten</translation>
     </message>
@@ -1273,10 +1269,6 @@
     <message>
         <source>Filter this folder</source>
         <translation>Diesen Ordner filtern</translation>
-    </message>
-    <message>
-        <source>Filter as you type, through all subfolders; Alt+S switches</source>
-        <translation>Filtern beim Tippen, durch alle Unterordner; Alt+S wechselt</translation>
     </message>
     <message>
         <source>Compare the panels: mark what&apos;s newer or missing</source>
@@ -1363,12 +1355,24 @@
         <translation>Modale Tasten (Vorgaben; in keys.toml änderbar)</translation>
     </message>
     <message>
+        <source>Filter · search in files · jump to a folder</source>
+        <translation>Filtern · in Dateien suchen · zu einem Ordner springen</translation>
+    </message>
+    <message>
         <source>Bookmark key (gh: home)</source>
         <translation>Lesezeichen-Taste (gh: Home)</translation>
     </message>
     <message>
         <source>Down / up</source>
         <translation>Runter / hoch</translation>
+    </message>
+    <message>
+        <source>Search the text in files here and below; the results are a folder</source>
+        <translation>Text in Dateien hier und darunter suchen; die Ergebnisse sind ein Ordner</translation>
+    </message>
+    <message>
+        <source>Find by name: filter as you type, through all subfolders; Alt+S switches</source>
+        <translation>Nach Namen finden: beim Tippen filtern, durch alle Unterordner; Alt+S wechselt</translation>
     </message>
     <message>
         <source>Out of / into a folder</source>
@@ -1405,10 +1409,6 @@
     <message>
         <source>Rename · create (a name ending in / makes a folder)</source>
         <translation>Umbenennen · anlegen (ein Name mit / am Ende wird ein Ordner)</translation>
-    </message>
-    <message>
-        <source>Filter · search files · jump to a folder</source>
-        <translation>Filtern · Dateien suchen · zu einem Ordner springen</translation>
     </message>
     <message>
         <source>New tab · close tab</source>
@@ -2809,10 +2809,6 @@ Enter: im Hintergrund   ·   Strg+Enter: im Terminal   ·   ↑↓: Verlauf</tra
         <translation>Befehl ausführen…</translation>
     </message>
     <message>
-        <source>Search files (names or contents)…</source>
-        <translation>Dateien suchen (Namen oder Inhalt)…</translation>
-    </message>
-    <message>
         <source>Find duplicate files…</source>
         <translation>Doppelte Dateien finden…</translation>
     </message>
@@ -2935,6 +2931,10 @@ Enter: im Hintergrund   ·   Strg+Enter: im Terminal   ·   ↑↓: Verlauf</tra
     <message>
         <source>T&amp;ools</source>
         <translation>E&amp;xtras</translation>
+    </message>
+    <message>
+        <source>Search in files…</source>
+        <translation>In Dateien suchen…</translation>
     </message>
     <message>
         <source>Unpack here</source>
@@ -4233,18 +4233,6 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Filter</translation>
     </message>
     <message>
-        <source>Names</source>
-        <translation>Namen</translation>
-    </message>
-    <message>
-        <source>Contents</source>
-        <translation>Inhalt</translation>
-    </message>
-    <message>
-        <source>search here and below — Enter starts, Esc closes</source>
-        <translation>ab hier suchen – Enter startet, Esc schließt</translation>
-    </message>
-    <message>
         <source>hidden &amp;&amp; ignored</source>
         <translation>versteckt &amp;&amp; ignoriert</translation>
     </message>
@@ -4351,10 +4339,6 @@ F3 lädt es herunter und öffnet es</translation>
     <message>
         <source>words or *.ext — Alt+S with subfolders, Esc clears, Enter/↓ back to the list</source>
         <translation>Wörter oder *.ext – Alt+S mit Unterordnern, Esc leert, Enter/↓ zurück zur Liste</translation>
-    </message>
-    <message>
-        <source>Tab in the search field switches between names and contents</source>
-        <translation>Tab im Suchfeld wechselt zwischen Namen und Inhalten</translation>
     </message>
     <message>
         <source>This tab is pinned: unpin it to close it</source>
@@ -4513,12 +4497,24 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Zoom (Strg+Mausrad, %1 und %2, %3 setzt zurück)</translation>
     </message>
     <message>
+        <source>here and below — Enter starts, Esc closes; names: %1</source>
+        <translation>hier und darunter — Enter startet, Esc schließt; Namen: %1</translation>
+    </message>
+    <message>
         <source>Open</source>
         <translation>Öffnen</translation>
     </message>
     <message>
         <source>New tab with this folder</source>
         <translation>Neuer Tab mit diesem Ordner</translation>
+    </message>
+    <message>
+        <source>Also hidden files and files excluded by .gitignore</source>
+        <translation>Auch versteckte und per .gitignore ausgeschlossene Dateien</translation>
+    </message>
+    <message>
+        <source>Text in files</source>
+        <translation>Text in Dateien</translation>
     </message>
     <message>
         <source>Searching %1 for “%2” …  %3 found   ·   Esc: stop</source>
