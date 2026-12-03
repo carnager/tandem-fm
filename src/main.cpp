@@ -128,6 +128,16 @@ int main(int argc, char** argv)
     QStringList paths;
     for (int i = 1; i < argc; ++i)
         paths << QString::fromLocal8Bit(argv[i]);
+    if (paths.contains(QStringLiteral("--help")) || paths.contains(QStringLiteral("-h"))) {
+        std::fputs("Usage: tandem-fm [FOLDER...]\n"
+                   "  FOLDER...                    start in these folders\n"
+                   "  --pick [FOLDER|FILE]         a small window to drag files from\n"
+                   "  --shelve [--shelf N] PATH... put files on a shelf, without a window\n"
+                   "  --portal                     the open/save dialog for other apps (started by D-Bus)\n"
+                   "  --config-dir DIR             settings in DIR instead of ~/.config/tandem-fm\n",
+                   stdout);
+        return 0;
+    }
     tandem::setupConfigDir(paths);  // before anything reads settings
     const bool pick = paths.removeAll(QStringLiteral("--pick")) > 0;
     const bool portal = paths.removeAll(QStringLiteral("--portal")) > 0;
