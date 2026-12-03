@@ -529,7 +529,6 @@ private slots:
         QTRY_COMPARE(m_left->currentPath(), L("handed/note.txt"));
     }
 
-    // A plugin: switched on in Settings, it becomes a command; its answer marks a file.
     void paletteBoldMatchKeepsWholeTitle()
     {
         // Matched letters are bold and wider: the rest of a title beside a
@@ -559,6 +558,7 @@ private slots:
         QVERIFY2(ink({0, 1, 2, 3, 4}) >= plain, "part of the title is missing");
     }
 
+    // A plugin: switched on in Settings, it becomes a command; its answer marks a file.
     void pluginCommand()
     {
         const QString dir = pluginsFolder() + "/marker";

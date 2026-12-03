@@ -5830,6 +5830,10 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
         <translation>Geändert, seit du es eingeschaltet hast: prüfe es und schalte es wieder ein.</translation>
     </message>
     <message>
+        <source>Settings…</source>
+        <translation>Einstellungen…</translation>
+    </message>
+    <message>
         <source>Terminal (Ctrl+Alt+T)</source>
         <translation>Terminal (Strg+Alt+T)</translation>
     </message>
