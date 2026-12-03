@@ -3501,6 +3501,18 @@ private slots:
         QVERIFY(sized(f, TextSize::Heading).pointSizeF() > sized(f, TextSize::Larger).pointSizeF());
     }
 
+    // Key caps look the same wherever they are: one painter draws them all.
+    void keyCaps()
+    {
+        QImage img(40, 20, QImage::Format_ARGB32);
+        img.fill(Qt::transparent);
+        QPainter p(&img);
+        paintKeyCap(&p, QRectF(0, 0, 40, 20), QString());
+        p.end();
+        QCOMPARE(img.pixelColor(20, 10).rgb(), theme().header.rgb());  // filled
+        QCOMPARE(img.pixelColor(20, 0).rgb(), theme().control.rgb());  // edged
+    }
+
     // Dialogs open at the size they had when last closed.
     void dialogRemembersSize()
     {

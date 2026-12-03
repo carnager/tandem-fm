@@ -78,6 +78,19 @@ QFont sized(QFont font, TextSize size)
     return font;
 }
 
+void paintKeyCap(QPainter* p, const QRectF& r, const QString& text)
+{
+    const Theme& t = theme();
+    p->save();
+    p->setRenderHint(QPainter::Antialiasing);
+    p->setPen(QPen(t.control, 1));
+    p->setBrush(t.header);
+    p->drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), 4, 4);
+    p->setPen(t.text);
+    p->drawText(r, Qt::AlignCenter, text);
+    p->restore();
+}
+
 QFont monoFont()
 {
     if (g_monoSet)

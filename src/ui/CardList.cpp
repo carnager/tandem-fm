@@ -36,12 +36,8 @@ void CardDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QMo
     if (!badge.isEmpty()) {
         const int w = opt.fontMetrics.horizontalAdvance(badge) + 14;
         const QRect cap(r.right() - w, r.center().y() - opt.fontMetrics.height() / 2 - 2, w, opt.fontMetrics.height() + 4);
-        p->setPen(t.border);
-        p->setBrush(t.window);
-        p->drawRoundedRect(QRectF(cap).adjusted(0.5, 0.5, -0.5, -0.5), 4, 4);
-        p->setPen(t.accent);
         p->setFont(opt.font);
-        p->drawText(cap, Qt::AlignCenter, badge);
+        paintKeyCap(p, cap, badge);
         r.setRight(cap.left() - 8);
     }
     const int line = opt.fontMetrics.height();

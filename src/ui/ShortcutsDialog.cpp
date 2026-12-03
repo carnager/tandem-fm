@@ -198,14 +198,7 @@ protected:
                 continue;
             }
             const int w = fm.horizontalAdvance(text) + 14;
-            const QRectF r(x + 0.5, 0.5, w - 1, h);
-            p.setPen(QPen(t.control, 1));
-            p.setBrush(t.base);
-            p.drawRoundedRect(r, 4, 4);
-            p.setPen(QPen(t.control, 2));  // a key's bottom edge
-            p.drawLine(QPointF(r.left() + 3, r.bottom() + 0.5), QPointF(r.right() - 3, r.bottom() + 0.5));
-            p.setPen(t.text);
-            p.drawText(r, Qt::AlignCenter, text);
+            paintKeyCap(&p, QRectF(x, 0, w, h + 1), text);
             x += w + 3;
         }
     }

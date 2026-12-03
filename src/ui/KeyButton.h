@@ -84,12 +84,7 @@ protected:
             if (k.isEmpty())
                 continue;
             const int w = qMax(capH, kfm.horizontalAdvance(k) + 10);
-            const QRectF cap(x, capY, w, capH);
-            p.setPen(QPen(t.control, 1));
-            p.setBrush(t.header);
-            p.drawRoundedRect(cap.adjusted(0.5, 0.5, -0.5, -0.5), 4.5, 4.5);
-            p.setPen(t.text);
-            p.drawText(cap, Qt::AlignCenter, k);
+            paintKeyCap(&p, QRectF(x, capY, w, capH), k);
             x += w + 3;
         }
         if (!m_keys.join(QString()).isEmpty())

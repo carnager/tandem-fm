@@ -10,6 +10,9 @@
 class QApplication;
 class QWidget;
 
+class QPainter;
+class QRectF;
+
 namespace tandem {
 
 struct Theme {
@@ -51,6 +54,9 @@ enum class TextSize {
     Heading,  // a page's title
 };
 QFont sized(QFont font, TextSize size);
+// A key as a cap, the same everywhere: [Ctrl] [F5] [cp]. r is the whole cap;
+// the text is drawn in the painter's font.
+void paintKeyCap(QPainter* p, const QRectF& r, const QString& text);
 
 // Themes are JSON files: built in (:/themes) and the user's own in
 // themesFolder(). A file names the colours it changes; the rest come from

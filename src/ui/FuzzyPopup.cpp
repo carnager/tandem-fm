@@ -186,12 +186,8 @@ void PopupDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QM
         const QFontMetrics hfm(hf);
         const int w = hfm.horizontalAdvance(it->hint) + 14;
         const QRect cap(r.right() - w, r.top() + (r.height() - hfm.height() - 6) / 2, w, hfm.height() + 6);
-        p->setPen(QPen(t.border, 1));
-        p->setBrush(t.window);
-        p->drawRoundedRect(QRectF(cap).adjusted(0.5, 0.5, -0.5, -0.5), 4, 4);
         p->setFont(hf);
-        p->setPen(t.dimText);
-        p->drawText(cap, Qt::AlignCenter, it->hint);
+        paintKeyCap(p, cap, it->hint);
         r.setRight(cap.left() - 10);
     }
     const QList<int>& pos = model->positions(idx.row());
