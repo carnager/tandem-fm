@@ -3582,6 +3582,17 @@ private slots:
         QTRY_COMPARE(leftModel()->path(), L());
     }
 
+    // A place typed in the path bar or Locations goes through one door.
+    void goToTyped()
+    {
+        m_left->navigate(L());
+        QTRY_COMPARE(leftModel()->path(), L());
+        m_left->goTo("sub/deep");  // relative to the folder shown
+        QTRY_COMPARE(leftModel()->path(), L("sub/deep"));
+        m_left->goTo(" " + L() + " ");
+        QTRY_COMPARE(leftModel()->path(), L());
+    }
+
     // Alt+F1: places, drives, servers in a drop-down that also takes a typed path.
     void locations()
     {

@@ -111,6 +111,7 @@ public:
     QList<PopupItem> locationItems();
     // sftp://…, smb://…, user@host:path, …: mount through GVfs, then open.
     void connectTo(const QString& uri);
+    void goTo(QString typed);  // a folder, server location or server address, as typed
     static QString takePassword(const QString& location);
     void disconnectMount(const QString& path);
     void showMessage(const QString& text, bool error = false);

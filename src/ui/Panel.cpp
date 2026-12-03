@@ -448,28 +448,8 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     connect(m_tabBar, &QTabBar::tabBarDoubleClicked, this, closeTab);
     static_cast<TabStrip*>(m_tabBar)->middleClicked = closeTab;
 
-    connect(m_pathBar, &PathBar::pathEntered, this, [this](QString text) {
-        text = takePassword(text.trimmed());
-        if (isRemoteLocation(text) && hasBackend(text.section(QLatin1Char(':'), 0, 0))) {
-            navigate(normalizeLocation(text));  // native: a location like any other
-            m_view->setFocus();
-            return;
-        }
-        if (isRemoteLocation(path()) && !text.startsWith(QLatin1Char('/')) && !text.startsWith(QLatin1Char('~')) &&
-            !isRemoteLocation(text)) {
-            navigate(normalizeLocation(joinPath(path(), text)));  // relative, on the server
-            m_view->setFocus();
-            return;
-        }
-        if (const QString uri = normalizeServerUri(text); !uri.isEmpty()) {
-            connectTo(uri);
-            m_view->setFocus();
-            return;
-        }
-        if (!text.startsWith(QLatin1Char('/')) && !text.startsWith(QLatin1Char('~')) &&
-            !text.startsWith(QLatin1String("file:")))
-            text = joinPath(path(), text);
-        navigate(expandUserPath(text));
+    connect(m_pathBar, &PathBar::pathEntered, this, [this](const QString& text) {
+        goTo(text);
         m_view->setFocus();
     });
     connect(m_pathBar, &PathBar::segmentClicked, this, [this](const QString& p) {
@@ -484,7 +464,7 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     connect(m_pathBar, &PathBar::segmentMiddleClicked, this, [this](const QString& p) { addTab(p, false); });
     connect(m_pathBar, &PathBar::focused, this, [this] { emit activated(this); });
 
-    connect(m_mountButton, &QToolButton::clicked, this, &Panel::showLocations);
+    connect(m_mountButton, &QToolButton::clicked, this, [this] { showLocations(); });
 
     // Servers and network mounts: inotify doesn't see other machines' changes,
     // so the shown folder is looked at again every few seconds.
@@ -2139,12 +2119,7 @@ void Panel::showLocations(bool server)
             PopupItem it;
             it.icon = IconCache::themed(path ? "folder" : "network-connect", "folder");
             it.title = path ? tr("Go to %1").arg(q) : tr("Connect to %1").arg(q);
-            it.run = [this, q, path] {
-                if (path)
-                    navigate(expandUserPath(q));
-                else
-                    connectTo(q.contains(QLatin1String("://")) ? q : normalizeServerUri(q));
-            };
+            it.run = [this, q] { goTo(q); };
             return it;
         };
         m_locations->keyHandler = [this](QKeyEvent* e, const PopupItem* it) {
@@ -2193,6 +2168,30 @@ void Panel::showLocations(bool server)
             m_locations->selectRow(i);
             break;
         }
+}
+
+// What was typed as a place, in the path bar or Locations: a folder (relative
+// to this one), a location on a server, or a server to connect to.
+void Panel::goTo(QString text)
+{
+    text = takePassword(text.trimmed());
+    if (isRemoteLocation(text) && hasBackend(text.section(QLatin1Char(':'), 0, 0))) {
+        navigate(normalizeLocation(text));  // native: a location like any other
+        return;
+    }
+    if (isRemoteLocation(path()) && !text.startsWith(QLatin1Char('/')) && !text.startsWith(QLatin1Char('~')) &&
+        !isRemoteLocation(text)) {
+        navigate(normalizeLocation(joinPath(path(), text)));  // relative, on the server
+        return;
+    }
+    if (const QString uri = normalizeServerUri(text); !uri.isEmpty()) {
+        connectTo(uri);
+        return;
+    }
+    if (!text.startsWith(QLatin1Char('/')) && !text.startsWith(QLatin1Char('~')) &&
+        !text.startsWith(QLatin1String("file:")))
+        text = joinPath(path(), text);
+    navigate(expandUserPath(text));
 }
 
 // "smb://bob:secret@nas": the backend gets the password for this session,
