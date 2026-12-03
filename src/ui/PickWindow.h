@@ -11,6 +11,7 @@
 class QLabel;
 class QLineEdit;
 class QMimeData;
+class QKeyEvent;
 class QTimer;
 
 namespace tandem {
@@ -18,17 +19,36 @@ namespace tandem {
 class PickList;
 class ViewerWindow;
 
+// What an app asks for when the picker is its file dialog (tandem-fm --portal).
+struct PickRequest {
+    enum class Kind { Drag, Open, Folder, Save };
+    Kind kind = Kind::Drag;
+    bool multiple = false;
+    QString title;
+    QString acceptLabel;
+    QString folder;  // where to start; empty: the places (saving: home)
+    QString name;    // saving: the name suggested
+    struct Filter {
+        QString name;
+        QStringList globs;      // "*.png"
+        QStringList mimeTypes;  // "image/png"
+    };
+    QList<Filter> filters;  // which files show; folders always do
+    int filter = 0;
+};
+
 // `tandem-fm --pick`: a small window over whatever you are in, to drag files
 // from into it. Starts with the shelves, bookmarks and visited folders; inside
 // a folder the newest come first. Steps aside while dragging, as it usually
 // covers the window the files are for, and is done once they were dropped.
 // A path typed instead of a name (/… or ~…) lists that folder as you type.
 // Tandem's keys for the bookmarks, the folder jump, sorting, hidden files
-// and the preview work here too. Its size is fixed: tiling compositors let such windows float.
+// and the preview work here too. Its size is fixed: tiling compositors let
+// such windows float. As a file dialog it hands back what was chosen.
 class PickWindow : public QWidget {
     Q_OBJECT
 public:
-    PickWindow();
+    explicit PickWindow(const PickRequest& request = {});
 
     void showPlaces();
     void openFolder(const QString& path);
@@ -40,6 +60,9 @@ public:
     SortSpec sort() const { return m_sort; }
     ViewerWindow* preview() const { return m_preview; }  // null: none shown
     void setPreview(bool on);
+    QLineEdit* nameEdit() const { return m_name; }  // saving only
+    int filter() const { return m_filter; }
+    void accept();  // the file dialog's button: what is chosen goes back
 
     // Every drag goes through here (tests replace it). True once dropped.
     std::function<bool(QMimeData*, const QPixmap&)> runDrag;
@@ -50,6 +73,8 @@ signals:
     void dropped();
     void copied();
     void closed();
+    // As a file dialog: these were chosen (saving: the one to write).
+    void chosen(const QStringList& paths);
 
 protected:
     bool eventFilter(QObject* obj, QEvent* e) override;
@@ -73,12 +98,22 @@ private:
     void reload();
     void showSort();
     void updatePreview();
+    bool commonKey(QKeyEvent* ke);  // Tandem's keys, from either field
+    bool chooser() const { return m_request.kind != PickRequest::Kind::Drag; }
+    void finish(const QStringList& paths);
+    void save();
+    void takeName(const QString& name);
+    void nextFilter();
     void copy();
     void drag();
     void showMarks();
     bool dragOut(QMimeData* mime, const QPixmap& pixmap);
 
+    PickRequest m_request;
+    int m_filter = 0;
+    QString m_confirm;  // saving: the file Enter again replaces
     QLineEdit* m_edit;
+    QLineEdit* m_name = nullptr;
     QWidget* m_pathRow;
     QLabel* m_path;
     QLabel* m_sortLabel;

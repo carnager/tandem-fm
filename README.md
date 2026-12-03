@@ -103,6 +103,27 @@ settings; in niri, for example:
 Mod+P { spawn "tandem-fm" "--pick"; }
 ```
 
+### Open and save dialogs
+
+The same window can be the file dialog of other apps, through the desktop
+portal (Linux). Enter takes the file (with Space, several), → opens a folder;
+saving has a name field, Tab switches between it and the search. Ctrl+T
+switches between the file types the app offers. It is off until you choose
+it: copy your desktop's file from `/usr/share/xdg-desktop-portal/` (for niri,
+`niri-portals.conf`) to `~/.config/xdg-desktop-portal/` and add a line under
+`[preferred]`; a file there replaces the desktop's, so keep its other lines:
+
+```ini
+[preferred]
+default=gnome;gtk;
+org.freedesktop.impl.portal.FileChooser=tandem
+```
+
+Then `systemctl --user restart xdg-desktop-portal`. Apps that use the portal
+get it: GTK 4 and Chromium-based browsers; Firefox with
+`widget.use-xdg-desktop-portal.file-picker` set to 1 in `about:config`; Qt
+apps with `QT_QPA_PLATFORMTHEME=xdgdesktopportal`.
+
 ## Keyboard basics
 
 | Key | Action |

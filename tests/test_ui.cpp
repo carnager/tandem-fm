@@ -4761,6 +4761,129 @@ private slots:
         Shelves::instance().clear(2);
     }
 
+    // The picker as other apps' file dialog (tandem-fm --portal): Enter hands
+    // back what was chosen; filters, folders only, saving with a name.
+    void pickChooser()
+    {
+        const QString dir = L("chooser");
+        QVERIFY(QDir().mkpath(dir + "/sub"));
+        writeFile(dir + "/a.png", "1");
+        writeFile(dir + "/b.txt", "2");
+        const timespec old[2] = {{1000, 0}, {1000, 0}};
+        QCOMPARE(utimensat(AT_FDCWD, QFile::encodeName(dir + "/sub").constData(), old, 0), 0);
+        const auto rows = [](PickWindow& w) { return w.list()->model()->rowCount(); };
+        const auto select = [](PickWindow& w, const QString& path) {
+            auto* m = static_cast<PopupModel*>(w.list()->model());
+            for (int r = 0; r < m->rowCount(); ++r)
+                if (m->item(r)->key == path)
+                    w.list()->setCurrentIndex(m->index(r));
+        };
+
+        // Opening: the filter's files and the folders; Ctrl+T the next filter.
+        PickRequest open;
+        open.kind = PickRequest::Kind::Open;
+        open.folder = dir;
+        open.filters = {{"Images", {"*.PNG"}, {}}, {"All", {"*"}, {}}};
+        PickWindow o(open);
+        o.show();
+        QSignalSpy chosen(&o, &PickWindow::chosen);
+        QTRY_COMPARE(rows(o), 2);
+        QTest::keyClick(o.edit(), Qt::Key_T, Qt::ControlModifier);
+        QTRY_COMPARE(rows(o), 3);
+        QCOMPARE(o.filter(), 1);
+        QTest::keyClick(o.edit(), Qt::Key_Space);  // one file only: a space is typed
+        QCOMPARE(o.edit()->text(), QStringLiteral(" "));
+        o.edit()->clear();
+        select(o, dir + "/b.txt");
+        QTest::keyClick(o.edit(), Qt::Key_Return);
+        QCOMPARE(chosen.size(), 1);
+        QCOMPARE(chosen[0][0].toStringList(), QStringList{dir + "/b.txt"});
+
+        // Several: Space marks files, not folders; Enter on a folder opens it.
+        open.multiple = true;
+        open.filters.clear();
+        PickWindow m(open);
+        m.show();
+        QSignalSpy mChosen(&m, &PickWindow::chosen);
+        QTRY_COMPARE(rows(m), 3);
+        select(m, dir + "/sub");
+        QTest::keyClick(m.edit(), Qt::Key_Space);
+        QVERIFY(m.marked().isEmpty());
+        select(m, dir + "/a.png");
+        QTest::keyClick(m.edit(), Qt::Key_Space);
+        select(m, dir + "/b.txt");
+        QTest::keyClick(m.edit(), Qt::Key_Space);
+        select(m, dir + "/sub");
+        QTest::keyClick(m.edit(), Qt::Key_Return);
+        QCOMPARE(m.folder(), dir + "/sub");
+        m.accept();
+        QCOMPARE(mChosen.size(), 1);
+        QCOMPARE(mChosen[0][0].toStringList(), QStringList({dir + "/a.png", dir + "/b.txt"}));
+
+        // A folder: only folders show; Enter takes the one under the cursor,
+        // Ctrl+Enter the one listed.
+        PickRequest folder;
+        folder.kind = PickRequest::Kind::Folder;
+        folder.folder = dir;
+        PickWindow f(folder);
+        f.show();
+        QSignalSpy fChosen(&f, &PickWindow::chosen);
+        QTRY_COMPARE(rows(f), 1);
+        QTest::keyClick(f.edit(), Qt::Key_Return);
+        QCOMPARE(fChosen[0][0].toStringList(), QStringList{dir + "/sub"});
+        PickWindow here(folder);
+        here.show();
+        QSignalSpy hereChosen(&here, &PickWindow::chosen);
+        QTRY_COMPARE(rows(here), 1);
+        QTest::keyClick(here.edit(), Qt::Key_Return, Qt::ControlModifier);
+        QCOMPARE(hereChosen[0][0].toStringList(), QStringList{dir});
+
+        // Saving: the name with its stem selected; replacing asks once, inline.
+        PickRequest save;
+        save.kind = PickRequest::Kind::Save;
+        save.folder = dir;
+        save.name = QStringLiteral("b.txt");
+        PickWindow sv(save);
+        sv.show();
+        QSignalSpy saved(&sv, &PickWindow::chosen);
+        QCOMPARE(sv.nameEdit()->selectedText(), QStringLiteral("b"));
+        QTest::keyClick(sv.nameEdit(), Qt::Key_Return);
+        const auto labels = [&] {
+            QStringList out;
+            for (QLabel* l : sv.findChildren<QLabel*>())
+                if (l->isVisible())
+                    out << l->text();
+            return out;
+        };
+        QTRY_VERIFY(labels().contains(QStringLiteral("“b.txt” already exists. Enter again replaces it.")));
+        QCOMPARE(saved.size(), 0);
+        QTest::keyClick(sv.nameEdit(), Qt::Key_Return);
+        QTRY_COMPARE(saved.size(), 1);
+        QCOMPARE(saved[0][0].toStringList(), QStringList{dir + "/b.txt"});
+
+        PickWindow sv2(save);
+        sv2.show();
+        QSignalSpy saved2(&sv2, &PickWindow::chosen);
+        sv2.nameEdit()->setText(QStringLiteral("sub"));  // a folder's name opens it
+        QTest::keyClick(sv2.nameEdit(), Qt::Key_Return);
+        QTRY_COMPARE(sv2.folder(), dir + "/sub");
+        sv2.nameEdit()->setText(QStringLiteral("nope/x.txt"));
+        QTest::keyClick(sv2.nameEdit(), Qt::Key_Return);
+        QTest::qWait(100);
+        QCOMPARE(saved2.size(), 0);
+        sv2.nameEdit()->setText(QStringLiteral("new.txt"));
+        QTest::keyClick(sv2.nameEdit(), Qt::Key_Return);
+        QTRY_COMPARE(saved2.size(), 1);
+        QCOMPARE(saved2[0][0].toStringList(), QStringList{dir + "/sub/new.txt"});
+
+        // Esc cancels.
+        PickWindow c(save);
+        c.show();
+        QSignalSpy cancelled(&c, &PickWindow::closed);
+        QTest::keyClick(c.nameEdit(), Qt::Key_Escape);
+        QCOMPARE(cancelled.size(), 1);
+    }
+
     void shelves()
     {
         auto cleanup = qScopeGuard([this] {

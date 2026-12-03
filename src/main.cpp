@@ -13,6 +13,7 @@
 #include "ui/Network.h"
 #include "ui/MainWindow.h"
 #include "ui/PickWindow.h"
+#include "ui/Portal.h"
 #ifdef Q_OS_MACOS
 #include "ui/MacAccessory.h"
 #endif
@@ -93,6 +94,7 @@ int main(int argc, char** argv)
         paths << QString::fromLocal8Bit(argv[i]);
     tandem::setupConfigDir(paths);  // before anything reads settings
     const bool pick = paths.removeAll(QStringLiteral("--pick")) > 0;
+    const bool portal = paths.removeAll(QStringLiteral("--portal")) > 0;
     // Older versions kept everything in one INI file (a plist on macOS).
     QVariantMap oldKeys;
     tandem::migrateOldSettings(tandem::configDir().isEmpty() ? QSettings::NativeFormat : QSettings::IniFormat,
@@ -122,6 +124,8 @@ int main(int argc, char** argv)
 #else
     QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("tandem-fm"), QIcon(QStringLiteral(":/icons/tandem-fm.svg"))));
 #endif
+    if (portal)
+        return tandem::runPortal(app);
     if (pick)
         return runPick(app, paths);
     tandem::DirWatcher::instance();  // must be created on the UI thread

@@ -18,15 +18,19 @@
 #include <QDateTime>
 #include <QCloseEvent>
 #include <QDir>
+#include <QFileInfo>
 #include <QDrag>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListView>
 #include <QMimeData>
+#include <QMimeDatabase>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPointer>
+#include <QPushButton>
+#include <QRegularExpression>
 #include <QSettings>
 #include <QTimer>
 #include <QHBoxLayout>
@@ -52,6 +56,14 @@ QString shortPath(const QString& path)
     if (path == home)
         return QStringLiteral("~");
     return path.startsWith(home + QLatin1Char('/')) ? QLatin1Char('~') + path.mid(home.size()) : path;
+}
+
+// A button label from GTK: "_Open" means Open, "__" an underscore.
+QString plainLabel(QString label)
+{
+    label.replace(QLatin1String("__"), QChar(1));
+    label.remove(QLatin1Char('_'));
+    return label.replace(QChar(1), QLatin1Char('_'));
 }
 
 QString nameOf(const QString& path)
@@ -159,10 +171,28 @@ private:
     std::optional<QPoint> m_press;
 };
 
-PickWindow::PickWindow()
+PickWindow::PickWindow(const PickRequest& request) : m_request(request)
 {
+    using Kind = PickRequest::Kind;
     setObjectName(QStringLiteral("pickWindow"));
-    setWindowTitle(tr("Pick files"));
+    m_filter = m_request.filters.isEmpty() ? 0 : std::clamp(m_request.filter, 0, int(m_request.filters.size()) - 1);
+    QString title = m_request.title, accept = plainLabel(m_request.acceptLabel);
+    switch (m_request.kind) {
+    case Kind::Drag: title = tr("Pick files"); break;
+    case Kind::Open:
+        title = title.isEmpty() ? tr("Open") : title;
+        accept = accept.isEmpty() ? tr("Open") : accept;
+        break;
+    case Kind::Folder:
+        title = title.isEmpty() ? tr("Choose a folder") : title;
+        accept = accept.isEmpty() ? tr("Choose") : accept;
+        break;
+    case Kind::Save:
+        title = title.isEmpty() ? tr("Save") : title;
+        accept = accept.isEmpty() ? tr("Save") : accept;
+        break;
+    }
+    setWindowTitle(title);
     const double scale = interfaceScale();
     setFixedSize(qRound(kWidth * scale), qRound(kHeight * scale));
     setAttribute(Qt::WA_StyledBackground);
@@ -174,7 +204,9 @@ PickWindow::PickWindow()
         "#pickList QLineEdit:focus { border-color: @accent; }"
         "#pickList QListView { background: transparent; border: none; outline: none; }"
         "#pickList QLabel { color: @dimText; }"
-        "#pickList QLabel#pickPath { color: @accent; font-weight: 600; }"));
+        "#pickList QLabel#pickPath { color: @accent; font-weight: 600; }"
+        "#pickList QPushButton { background: @accent; color: @accentText; border: none; border-radius: 8px;"
+        "  padding: 7px 18px; font-weight: 600; }"));
     auto* outer = new QHBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
     outer->setSpacing(0);
@@ -218,6 +250,25 @@ PickWindow::PickWindow()
     m_footer = new QLabel(this);
     m_footer->setWordWrap(true);
     layout->addWidget(m_footer);
+    if (chooser()) {  // the name to save as, and the button
+        auto* row = new QHBoxLayout;
+        row->setSpacing(8);
+        if (m_request.kind == Kind::Save) {
+            m_name = new QLineEdit(this);
+            m_name->setPlaceholderText(tr("Name"));
+            m_name->installEventFilter(this);
+            connect(m_name, &QLineEdit::textChanged, this, [this] { m_confirm.clear(); });
+            row->addWidget(m_name, 1);
+        } else {
+            row->addStretch(1);
+        }
+        auto* button = new QPushButton(accept, this);
+        button->setFocusPolicy(Qt::NoFocus);
+        button->setCursor(Qt::PointingHandCursor);
+        connect(button, &QPushButton::clicked, this, [this] { this->accept(); });
+        row->addWidget(button);
+        layout->addLayout(row);
+    }
     m_popup = new FuzzyPopup(this);
     m_bookmarkKeys = commandKeys(QStringLiteral("bookmarks-key-chains"), QStringLiteral("Ctrl+D"));
     m_jumpKeys = commandKeys(QStringLiteral("jump-to-folder-search"), QStringLiteral("Ctrl+J"));
@@ -246,15 +297,124 @@ PickWindow::PickWindow()
     connect(m_model, &QAbstractItemModel::modelReset, m_previewTimer, qOverload<>(&QTimer::start));
 
     connect(m_edit, &QLineEdit::textChanged, this, [this] { textChanged(); });
-    connect(m_list, &QListView::doubleClicked, this, [this](const QModelIndex& i) { enterRow(i.row()); });
+    connect(m_list, &QListView::doubleClicked, this, [this](const QModelIndex& i) {
+        const PopupItem* it = m_model->item(i.row());
+        if (it && m_files.contains(it->key) && m_request.kind == PickRequest::Kind::Open)
+            finish({it->key});
+        else if (it && m_files.contains(it->key) && m_name)
+            takeName(it->title);
+        else
+            enterRow(i.row());
+    });
     connect(&FolderHistory::instance(), &FolderHistory::bookmarksChanged, this, [this] {
         if (m_folder.isEmpty() && m_typed.isEmpty())
             fillPlaces();
     });
     showMarks();
     showPlaces();
+    if (m_request.kind == Kind::Save && m_request.folder.isEmpty())
+        m_request.folder = QDir::homePath();
+    if (!m_request.folder.isEmpty())
+        openFolder(m_request.folder);
     setPreview(settings.value(QStringLiteral("pick/preview"), false).toBool());
-    m_edit->setFocus();
+    if (m_name)
+        takeName(m_request.name);
+    else
+        m_edit->setFocus();
+}
+
+// Saving: the name, its stem selected to type over.
+void PickWindow::takeName(const QString& name)
+{
+    m_name->setText(name);
+    m_name->setFocus();
+    const int dot = name.lastIndexOf(QLatin1Char('.'));
+    m_name->setSelection(0, dot > 0 ? dot : int(name.size()));
+}
+
+void PickWindow::finish(const QStringList& paths)
+{
+    m_done = true;
+    hide();
+    emit chosen(paths);
+}
+
+void PickWindow::accept()
+{
+    const PopupItem* it = m_model->item(m_list->currentIndex().row());
+    switch (m_request.kind) {
+    case PickRequest::Kind::Drag:
+        return;
+    case PickRequest::Kind::Open:
+        if (!m_marked.isEmpty())
+            finish(m_marked);
+        else if (it && m_files.contains(it->key))
+            finish({it->key});
+        else if (it)
+            openFolder(QString(it->key));
+        return;
+    case PickRequest::Kind::Folder:
+        if (!m_marked.isEmpty())
+            finish(m_marked);
+        else if (it)
+            finish({it->key});
+        else if (!m_folder.isEmpty())
+            finish({m_folder});
+        return;
+    case PickRequest::Kind::Save:
+        save();
+        return;
+    }
+}
+
+// The name goes into the folder listed; a path in it goes there. Asks once
+// before replacing a file, inline; a folder's name opens it.
+void PickWindow::save()
+{
+    auto say = [this](const QString& text) {
+        m_message->setText(text);
+        m_message->show();
+        m_name->setFocus();
+    };
+    const QString name = m_name->text().trimmed();
+    if (name.isEmpty())
+        return say(tr("Type a name to save as"));
+    QString target;
+    if (name.startsWith(QLatin1Char('/')) || name == QLatin1String("~") || name.startsWith(QLatin1String("~/")))
+        target = expandUserPath(name);
+    else if (m_folder.isEmpty())
+        return say(tr("Open a folder to save in"));
+    else
+        target = QDir::cleanPath(m_folder + QLatin1Char('/') + name);
+    QPointer<PickWindow> self(this);
+    ioPool()->start([self, target, say] {
+        const QFileInfo file(target);
+        const bool exists = file.exists(), isDir = file.isDir();
+        const bool parentOk = QFileInfo(parentPath(target)).isDir();
+        postToUi([self, target, exists, isDir, parentOk, say] {
+            if (!self || self->m_done)
+                return;
+            if (isDir) {
+                self->m_name->clear();
+                self->openFolder(target);
+                self->m_name->setFocus();
+            } else if (!parentOk) {
+                say(tr("There is no folder “%1”").arg(shortPath(parentPath(target))));
+            } else if (exists && self->m_confirm != target) {
+                say(tr("“%1” already exists. Enter again replaces it.").arg(baseName(target)));
+                self->m_confirm = target;  // typing in the name clears it
+            } else {
+                self->finish({target});
+            }
+        });
+    });
+}
+
+void PickWindow::nextFilter()
+{
+    m_filter = (m_filter + 1) % int(m_request.filters.size());
+    showSort();
+    reload();
 }
 
 // A preview beside the list, as in Tandem's preview column; remembered.
@@ -313,7 +473,8 @@ void PickWindow::fillPlaces()
     m_files.clear();
     m_pathRow->hide();  // places aren't sorted
     QStringList shelved;
-    for (int shelf : Shelves::instance().used())
+    const bool files = m_request.kind == PickRequest::Kind::Drag || m_request.kind == PickRequest::Kind::Open;
+    for (int shelf : files ? Shelves::instance().used() : QList<int>())
         for (const QString& path : Shelves::instance().items(shelf)) {
             if (isRemoteLocation(path))
                 continue;
@@ -396,6 +557,8 @@ void PickWindow::showSort()
     }
     if (m_hidden)
         text += QStringLiteral("   ·   ") + tr("hidden files shown");
+    if (!m_request.filters.isEmpty())
+        text = m_request.filters[m_filter].name + QStringLiteral("   ·   ") + text;
     m_sortLabel->setText(text);
     const int room = width() - 40 - m_sortLabel->sizeHint().width();
     m_path->setText(m_path->fontMetrics().elidedText(shortPath(m_folder), Qt::ElideMiddle, room));
@@ -491,9 +654,35 @@ void PickWindow::load(const QString& path, bool hidden)
     ListOptions opt;
     opt.showHidden = hidden;
     opt.sort = m_sort;
+    const bool folders = m_request.kind == PickRequest::Kind::Folder;
+    const PickRequest::Filter filter = m_request.filters.value(m_filter);
     QPointer<PickWindow> self(this);
-    ioPool()->start([self, gen, path, opt] {
+    ioPool()->start([self, gen, path, opt, folders, filter] {
         auto result = std::make_shared<ListResult>(listDirectory(path, opt));
+        // What the app can open: folders, and files its filter takes.
+        QList<QRegularExpression> globs;
+        for (const QString& g : filter.globs)
+            globs << QRegularExpression::fromWildcard(g, Qt::CaseInsensitive);
+        const QMimeDatabase mimes;
+        auto wanted = [&](const FileEntry& e) {
+            if (e.isDir)
+                return true;
+            if (folders)
+                return false;
+            if (globs.isEmpty() && filter.mimeTypes.isEmpty())
+                return true;
+            for (const QRegularExpression& g : globs)
+                if (g.match(e.name).hasMatch())
+                    return true;
+            if (filter.mimeTypes.isEmpty())
+                return false;
+            const QMimeType type = mimes.mimeTypeForFile(e.name, QMimeDatabase::MatchExtension);
+            for (const QString& m : filter.mimeTypes)
+                if (type.inherits(m))
+                    return true;
+            return false;
+        };
+        std::erase_if(result->entries, [&](const FileEntry& e) { return !wanted(e); });
         postToUi([self, gen, result] {
             if (!self || gen != self->m_gen)
                 return;
@@ -594,6 +783,9 @@ void PickWindow::toggleMark(int row)
     const PopupItem* it = m_model->item(row);
     if (!it)
         return;
+    // A file dialog takes files, or folders: one kind.
+    if (m_request.kind == PickRequest::Kind::Open && !m_files.contains(it->key))
+        return;
     if (!m_marked.removeOne(it->key))
         m_marked << it->key;
     showMarks();
@@ -602,8 +794,27 @@ void PickWindow::toggleMark(int row)
 void PickWindow::showMarks()
 {
     m_list->viewport()->update();
-    QString keys = tr("Drag out   ·   → open folder   ·   Space mark   ·   %1 copy")
-                       .arg(QKeySequence(QKeySequence::Copy).toString(QKeySequence::NativeText));
+    QString keys;
+    const QString sep = QStringLiteral("   ·   ");
+    switch (m_request.kind) {
+    case PickRequest::Kind::Drag:
+        keys = tr("Drag out   ·   → open folder   ·   Space mark   ·   %1 copy")
+                   .arg(QKeySequence(QKeySequence::Copy).toString(QKeySequence::NativeText));
+        break;
+    case PickRequest::Kind::Open:
+        keys = tr("Enter choose   ·   → open folder");
+        break;
+    case PickRequest::Kind::Folder:
+        keys = tr("Enter choose   ·   → open folder   ·   Ctrl+Enter this folder");
+        break;
+    case PickRequest::Kind::Save:
+        keys = tr("Tab name or search   ·   → open folder");
+        break;
+    }
+    if (m_request.multiple)
+        keys += sep + tr("Space mark");
+    if (m_request.filters.size() > 1)
+        keys += sep + tr("Ctrl+T file type");
     if (!m_bookmarkKeys.isEmpty())
         keys += QStringLiteral("   ·   ") + tr("%1 bookmarks").arg(m_bookmarkKeys.first().toString(QKeySequence::NativeText));
     if (!m_jumpKeys.isEmpty())
@@ -614,7 +825,6 @@ void PickWindow::showMarks()
     if (!m_marked.isEmpty())
         keys = tr("%n marked", nullptr, int(m_marked.size())) + QStringLiteral("   ·   ") + keys;
     // Lines break between the hints only.
-    const QString sep = QStringLiteral("   ·   ");
     QStringList hints = keys.split(sep);
     for (QString& h : hints)
         h.replace(QLatin1Char(' '), QChar(0x00A0));
@@ -699,6 +909,8 @@ void PickWindow::copy()
 
 void PickWindow::drag()
 {
+    if (chooser())
+        return;
     // A drag from a row that isn't marked means that row, not the marked ones.
     const PopupItem* it = m_model->item(m_list->currentIndex().row());
     if (!it)
@@ -755,19 +967,8 @@ void PickWindow::closeEvent(QCloseEvent* e)
         emit closed();
 }
 
-bool PickWindow::eventFilter(QObject* obj, QEvent* e)
+bool PickWindow::commonKey(QKeyEvent* ke)
 {
-    if (obj != m_edit || e->type() != QEvent::KeyPress)
-        return QWidget::eventFilter(obj, e);
-    auto* ke = static_cast<QKeyEvent*>(e);
-    const int row = m_list->currentIndex().row();
-    const int rows = m_model->rowCount();
-    auto move = [&](int delta) {
-        if (rows > 0)
-            m_list->setCurrentIndex(m_model->index(std::clamp(row + delta, 0, rows - 1)));
-    };
-    const bool plain = !(ke->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::ShiftModifier));
-    const bool ctrl = ke->modifiers() & Qt::ControlModifier;
     const QKeySequence pressed(ke->keyCombination());
     if (m_bookmarkKeys.contains(pressed)) {
         openBookmarks();
@@ -801,13 +1002,55 @@ bool PickWindow::eventFilter(QObject* obj, QEvent* e)
             sortBy(column);
             return true;
         }
-    if (ke->matches(QKeySequence::Copy) && !m_edit->hasSelectedText()) {
+    if (m_request.filters.size() > 1 && pressed == QKeySequence(Qt::CTRL | Qt::Key_T)) {
+        nextFilter();
+        return true;
+    }
+    if (ke->key() == Qt::Key_Escape) {
+        close();
+        return true;
+    }
+    return false;
+}
+
+bool PickWindow::eventFilter(QObject* obj, QEvent* e)
+{
+    if ((obj != m_edit && obj != m_name) || e->type() != QEvent::KeyPress)
+        return QWidget::eventFilter(obj, e);
+    auto* ke = static_cast<QKeyEvent*>(e);
+    if (commonKey(ke))
+        return true;
+    if (obj == m_name) {  // saving: Enter saves, Tab goes to the search
+        if (ke->key() == Qt::Key_Return || ke->key() == Qt::Key_Enter) {
+            save();
+            return true;
+        }
+        if (ke->key() == Qt::Key_Tab || ke->key() == Qt::Key_Backtab) {
+            m_edit->setFocus();
+            return true;
+        }
+        return false;
+    }
+    const int row = m_list->currentIndex().row();
+    const int rows = m_model->rowCount();
+    auto move = [&](int delta) {
+        if (rows > 0)
+            m_list->setCurrentIndex(m_model->index(std::clamp(row + delta, 0, rows - 1)));
+    };
+    const bool plain = !(ke->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::ShiftModifier));
+    const bool ctrl = ke->modifiers() & Qt::ControlModifier;
+    if (!chooser() && ke->matches(QKeySequence::Copy) && !m_edit->hasSelectedText()) {
         copy();
         return true;
     }
+    const PopupItem* current = m_model->item(row);
+    const bool onFile = current && m_files.contains(current->key);
     switch (ke->key()) {
-    case Qt::Key_Escape:
-        close();
+    case Qt::Key_Tab:
+    case Qt::Key_Backtab:
+        if (!m_name)
+            return false;
+        m_name->setFocus();
         return true;
     case Qt::Key_Down:
         move(1);
@@ -836,6 +1079,8 @@ bool PickWindow::eventFilter(QObject* obj, QEvent* e)
     case Qt::Key_Insert:
         if (ke->key() == Qt::Key_Space && typingPath())
             return false;  // names have spaces too
+        if (chooser() && !m_request.multiple)
+            return false;
         toggleMark(row);
         move(1);
         return true;
@@ -843,6 +1088,18 @@ bool PickWindow::eventFilter(QObject* obj, QEvent* e)
     case Qt::Key_Enter:
         if (row < 0 && typingPath())
             openFolder(QString(m_typed));
+        else if (m_request.kind == PickRequest::Kind::Folder && ctrl && !m_folder.isEmpty())
+            finish({m_folder});  // the one listed
+        else if (m_request.kind == PickRequest::Kind::Open && onFile)
+            accept();
+        else if (m_request.kind == PickRequest::Kind::Open && !m_marked.isEmpty() && !current)
+            accept();
+        else if (m_request.kind == PickRequest::Kind::Folder)
+            accept();
+        else if (m_name && onFile)
+            takeName(current->title);  // to replace it
+        else if (m_name && !current)
+            save();
         else
             enterRow(row);
         return true;

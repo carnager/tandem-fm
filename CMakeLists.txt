@@ -146,9 +146,12 @@ if(APPLE)
   find_library(NETFS_FRAMEWORK NetFS REQUIRED)
   find_library(COREFOUNDATION_FRAMEWORK CoreFoundation REQUIRED)
   target_link_libraries(tandem_ui PRIVATE ${NETFS_FRAMEWORK} ${COREFOUNDATION_FRAMEWORK})
+  target_sources(tandem_ui PRIVATE src/ui/Portal.h src/ui/Portal_none.cpp)
 else()
   find_package(Qt6 REQUIRED COMPONENTS DBus)
   target_link_libraries(tandem_ui PRIVATE Qt6::DBus)
+  # tandem-fm --portal: the file dialog for other apps.
+  target_sources(tandem_ui PRIVATE src/ui/Portal.h src/ui/Portal.cpp)
 endif()
 
 # Optional: network locations and drives through GIO/GVfs.
@@ -360,4 +363,10 @@ else()
   endforeach()
   install(FILES data/icons/symbolic/tandem-fm-symbolic.svg DESTINATION share/icons/hicolor/symbolic/apps)
   install(FILES LICENSE DESTINATION share/licenses/tandem-fm)
+  # The file dialog: used only once chosen in portals.conf.
+  configure_file(data/portal/org.freedesktop.impl.portal.desktop.tandem.service.in
+                 org.freedesktop.impl.portal.desktop.tandem.service @ONLY)
+  install(FILES ${CMAKE_CURRENT_BINARY_DIR}/org.freedesktop.impl.portal.desktop.tandem.service
+          DESTINATION share/dbus-1/services)
+  install(FILES data/portal/tandem.portal DESTINATION share/xdg-desktop-portal/portals)
 endif()
