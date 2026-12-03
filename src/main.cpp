@@ -4,6 +4,7 @@
 #include "core/FolderHistory.h"
 #include "core/DirWatcher.h"
 #include "core/ServerFiles.h"
+#include "core/Shelves.h"
 #include "core/Util.h"
 #include "core/TomlSettings.h"
 #include "ui/Activation.h"
@@ -22,6 +23,7 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QDir>
+#include <QFileInfo>
 #include <QIcon>
 #include <QLibraryInfo>
 #include <QLocale>
@@ -29,9 +31,43 @@
 #include <QTranslator>
 #include <QTimer>
 
+#include <cstdio>
 #include <cstdlib>
 
 namespace {
+
+// tandem-fm --shelve [--shelf N] PATH…: puts files on a shelf without a window,
+// for scripts and drop zones. A running Tandem shows them at once.
+int runShelve(QStringList args)
+{
+    int shelf = tandem::Shelves::instance().lastUsed();
+    const int at = int(args.indexOf(QStringLiteral("--shelf")));
+    if (at >= 0) {
+        bool ok = false;
+        shelf = args.value(at + 1).toInt(&ok);
+        if (!ok || shelf < 1 || shelf > tandem::Shelves::kCount) {
+            std::fprintf(stderr, "tandem-fm: --shelf takes 1 to %d\n", tandem::Shelves::kCount);
+            return 2;
+        }
+        args.remove(at, 2);
+    }
+    QStringList paths;
+    for (const QString& a : std::as_const(args)) {
+        const QFileInfo fi(a);
+        if (!fi.exists() && !fi.isSymLink()) {
+            std::fprintf(stderr, "tandem-fm: %s: no such file\n", qPrintable(a));
+            continue;
+        }
+        paths << QDir::cleanPath(fi.absoluteFilePath());
+    }
+    if (paths.isEmpty()) {
+        std::fprintf(stderr, "usage: tandem-fm --shelve [--shelf 1-%d] PATH...\n", tandem::Shelves::kCount);
+        return 2;
+    }
+    const int added = tandem::Shelves::instance().add(shelf, paths);
+    std::printf("shelf %d: %d added, %d on it\n", shelf, added, int(tandem::Shelves::instance().items(shelf).size()));
+    return 0;
+}
 
 // tandem-fm --pick: a small window to drag files from, instead of the panels.
 // A folder given starts it there.
@@ -95,10 +131,13 @@ int main(int argc, char** argv)
     tandem::setupConfigDir(paths);  // before anything reads settings
     const bool pick = paths.removeAll(QStringLiteral("--pick")) > 0;
     const bool portal = paths.removeAll(QStringLiteral("--portal")) > 0;
+    const bool shelve = paths.removeAll(QStringLiteral("--shelve")) > 0;
     // Older versions kept everything in one INI file (a plist on macOS).
     QVariantMap oldKeys;
     tandem::migrateOldSettings(tandem::configDir().isEmpty() ? QSettings::NativeFormat : QSettings::IniFormat,
                                QString(), &oldKeys);
+    if (shelve)
+        return runShelve(paths);
 
     QApplication app(argc, argv);
     QApplication::setApplicationDisplayName(QStringLiteral("Tandem"));

@@ -2636,6 +2636,15 @@ private slots:
         for (int old = 5; old <= 9; ++old)
             QVERIFY(!st.contains(QStringLiteral("shelves/%1").arg(old)));
         QCOMPARE(st.value("shelves/last").toInt(), 4);
+
+        // Another program (tandem-fm --shelve) added to a shelf: what it put
+        // there stays when this one changes the shelf.
+        st.setValue("shelves/1", QStringList{"/one", "/dropped"});
+        QCOMPARE(s.add(1, {"/new"}), 1);
+        QCOMPARE(s.items(1), QStringList({"/one", "/dropped", "/new"}));
+        st.setValue("shelves/1", QStringList{"/one", "/dropped", "/new", "/later"});
+        s.remove(1, {"/one"});
+        QCOMPARE(s.items(1), QStringList({"/dropped", "/new", "/later"}));
     }
 
     void workspaces()
