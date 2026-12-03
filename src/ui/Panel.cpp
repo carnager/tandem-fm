@@ -43,6 +43,7 @@
 #include <QProcess>
 #include <QPushButton>
 #include <QScrollBar>
+#include <QMouseEvent>
 #include <QTabBar>
 #include <QSettings>
 #include <QTimer>
@@ -64,6 +65,7 @@ namespace {
 class TabStrip : public QTabBar {
 public:
     using QTabBar::QTabBar;
+    std::function<void(int)> middleClicked;  // closes the tab, as in browsers
     QSize minimumSizeHint() const override
     {
         const int w = count() <= 1 ? sizeHint().width() : qMin(sizeHint().width(), 90);
@@ -71,6 +73,15 @@ public:
     }
 
 protected:
+    void mouseReleaseEvent(QMouseEvent* e) override
+    {
+        if (e->button() == Qt::MiddleButton && middleClicked) {
+            if (const int i = tabAt(e->position().toPoint()); i >= 0)
+                middleClicked(i);
+            return;
+        }
+        QTabBar::mouseReleaseEvent(e);
+    }
     void tabInserted(int index) override
     {
         QTabBar::tabInserted(index);
@@ -422,12 +433,14 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
         if (i >= 0 && i != m_current)
             showTab(i);
     });
-    connect(m_tabBar, &QTabBar::tabBarDoubleClicked, this, [this](int i) {
+    auto closeTab = [this](int i) {
         if (i >= 0) {
             showTab(i);
             closeCurrentTab();
         }
-    });
+    };
+    connect(m_tabBar, &QTabBar::tabBarDoubleClicked, this, closeTab);
+    static_cast<TabStrip*>(m_tabBar)->middleClicked = closeTab;
 
     connect(m_pathBar, &PathBar::pathEntered, this, [this](QString text) {
         text = takePassword(text.trimmed());
@@ -748,7 +761,8 @@ void Panel::updateTabTitles()
         const DirTab* t = m_tabs[size_t(i)];
         m_tabBar->setTabText(i, QStringLiteral("%1  %2").arg(t->slot).arg(t->title()));
         m_tabBar->setTabIcon(i, t->pinned ? pin : QIcon());
-        m_tabBar->setTabToolTip(i, t->pinned ? tr("Pinned: %1").arg(t->path()) : t->path());
+        m_tabBar->setTabToolTip(i, (t->pinned ? tr("Pinned: %1").arg(t->path()) : t->path()) + QLatin1Char('\n') +
+                                       tr("Double- or middle-click: close   ·   right-click: more"));
     }
 }
 

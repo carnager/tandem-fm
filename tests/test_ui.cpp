@@ -379,6 +379,18 @@ private slots:
         QTRY_COMPARE(m_left->tabPaths(), QStringList({L()}));
     }
 
+    // A middle click closes a tab, as a double click does.
+    void middleClickClosesTab()
+    {
+        m_left->addTab(L("sub"), false);
+        QTRY_COMPARE(m_left->tabPaths().size(), 2);
+        auto* bar = m_left->findChild<QTabBar*>();
+        QVERIFY(bar);
+        QVERIFY(bar->tabToolTip(1).contains(L("sub")));
+        QTest::mouseClick(bar, Qt::MiddleButton, {}, bar->tabRect(1).center());
+        QTRY_COMPARE(m_left->tabPaths(), QStringList({L()}));
+    }
+
     void enterAndLeaveFolder()
     {
         moveCursorTo(m_left, "sub");

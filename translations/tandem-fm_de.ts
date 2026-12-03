@@ -2280,6 +2280,10 @@ Enter: im Hintergrund   ·   Strg+Enter: im Terminal   ·   ↑↓: Verlauf</tra
 <context>
     <name>tandem::FileView</name>
     <message>
+        <source>Click: sort   ·   right-click: choose the columns</source>
+        <translation>Klick: sortieren   ·   Rechtsklick: Spalten wählen</translation>
+    </message>
+    <message>
         <source>any other key: that bookmark</source>
         <translation>jede andere Taste: dieses Lesezeichen</translation>
     </message>
@@ -4345,6 +4349,10 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Angeheftet: %1</translation>
     </message>
     <message>
+        <source>Double- or middle-click: close   ·   right-click: more</source>
+        <translation>Doppel- oder Mittelklick: schließen   ·   Rechtsklick: mehr</translation>
+    </message>
+    <message>
         <source>Search results can&apos;t be pinned</source>
         <translation>Suchergebnisse lassen sich nicht anheften</translation>
     </message>
@@ -4619,6 +4627,13 @@ sftp und smb sind eingebaut; die anderen werden mit GVfs eingehängt (andere Pro
     <message>
         <source>Could not unmount</source>
         <translation>Aushängen fehlgeschlagen</translation>
+    </message>
+</context>
+<context>
+    <name>tandem::PathBar</name>
+    <message>
+        <source>Middle-click: open in a new tab   ·   click beside: type a path</source>
+        <translation>Mittelklick: in neuem Tab öffnen   ·   daneben klicken: Pfad eingeben</translation>
     </message>
 </context>
 <context>

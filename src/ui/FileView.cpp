@@ -455,6 +455,7 @@ FileView::FileView(QWidget* parent) : QTreeView(parent)
     h->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     h->setMinimumSectionSize(30);
     h->setContextMenuPolicy(Qt::CustomContextMenu);
+    h->setToolTip(tr("Click: sort   ·   right-click: choose the columns"));
     connect(h, &QHeaderView::customContextMenuRequested, this, &FileView::showHeaderMenu);
     setThemeStyle(h, QStringLiteral(
         "QHeaderView { background: @base; border: none; border-bottom: 1px solid @border; }"

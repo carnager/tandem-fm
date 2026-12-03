@@ -177,7 +177,7 @@ void PathBar::rebuild()
         b->setAutoRaise(true);
         b->setFocusPolicy(Qt::NoFocus);
         b->setCursor(Qt::PointingHandCursor);
-        b->setToolTip(s.path);
+        b->setToolTip(s.path + QLatin1Char('\n') + tr("Middle-click: open in a new tab   ·   click beside: type a path"));
         b->setProperty("path", s.path);
         if (last) {
             QFont f = b->font();
