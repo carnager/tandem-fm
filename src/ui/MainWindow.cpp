@@ -1292,7 +1292,7 @@ void MainWindow::copyOrMoveTo(CopyJob::Mode mode, QWidget* anchor)
             add(tp[i], hint, tabs, IconCache::themed("tab-new", "folder"), 2000);
         }
     }
-    for (const FolderHistory::Bookmark& b : FolderHistory::instance().bookmarks())
+    for (const FolderHistory::Bookmark& b : FolderHistory::instance().pinnedBookmarks())  // with a key or not, in their order
         add(b.path, b.key, tr("Bookmarks"), pin, 1000);
     int recent = 0;
     for (const FolderHistory::Item& f : FolderHistory::instance().items()) {

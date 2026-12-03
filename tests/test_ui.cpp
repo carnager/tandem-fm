@@ -1127,6 +1127,31 @@ private slots:
         QVERIFY(QFile::exists(L("file2.txt")));  // copied, not moved
     }
 
+    // Copy to lists every bookmark, also one without a key.
+    void copyToListsAllBookmarks()
+    {
+        FolderHistory& h = FolderHistory::instance();
+        QTRY_VERIFY(h.isLoaded());
+        h.setPinned(L("sub"), true);
+        auto cleanup = qScopeGuard([&] { h.setPinned(L("sub"), false); });
+        m_left->view()->setFocus();
+        QTRY_VERIFY(m_left->isActive());
+        moveCursorTo(m_left, "file2.txt");
+        QTest::keyClick(m_left->view(), Qt::Key_F5, Qt::AltModifier | Qt::ShiftModifier);
+        FuzzyPopup* popup = nullptr;
+        QTRY_VERIFY([&] {
+            for (auto* p : m_window->findChildren<FuzzyPopup*>())
+                if (p->isVisible())
+                    popup = p;
+            return popup != nullptr;
+        }());
+        QTest::keyClicks(QApplication::focusWidget(), "sub");
+        QTRY_VERIFY(popup->currentItem() && popup->currentItem()->key == L("sub"));
+        QCOMPARE(popup->currentItem()->section, QObject::tr("Bookmarks"));
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_Escape);
+        QTRY_VERIFY(!popup->isVisible());
+    }
+
     // The selection bar's ▾ next to Move offers the same targets, and moves.
     void moveToFromSelectionBar()
     {
