@@ -347,6 +347,7 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
         b->setCheckable(true);
         b->setAutoExclusive(true);
         b->setFocusPolicy(Qt::NoFocus);
+        b->setToolTip(tr("Tab in the search field switches between names and contents"));
     }
     m_searchNames->setChecked(true);
     m_searchEdit = new QLineEdit(m_searchBar);
@@ -2176,7 +2177,7 @@ void Panel::showLocations()
     }
     emit activated(this);
     m_locations->openUnder(m_mountButton, tr("Where to? Type to filter, or a path or server address"),
-                           locationItems(), tr("Enter: open   ·   Esc: close"));
+                           locationItems(), tr("Enter: open   ·   Del: remove or unmount   ·   Ctrl+E: edit   ·   Esc: close"));
 }
 
 // "smb://bob:secret@nas": the backend gets the password for this session,

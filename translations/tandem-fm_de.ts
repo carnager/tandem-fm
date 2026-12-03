@@ -4341,6 +4341,10 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Wörter oder *.ext – Alt+S mit Unterordnern, Esc leert, Enter/↓ zurück zur Liste</translation>
     </message>
     <message>
+        <source>Tab in the search field switches between names and contents</source>
+        <translation>Tab im Suchfeld wechselt zwischen Namen und Inhalten</translation>
+    </message>
+    <message>
         <source>This tab is pinned: unpin it to close it</source>
         <translation>Dieser Tab ist angeheftet: zum Schließen erst lösen</translation>
     </message>
@@ -4489,10 +4493,6 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Strg+S: speichern   ·   Entf: vergessen</translation>
     </message>
     <message>
-        <source>Enter: open   ·   Esc: close</source>
-        <translation>Enter: öffnen   ·   Esc: schließen</translation>
-    </message>
-    <message>
         <source>Locations</source>
         <translation>Orte</translation>
     </message>
@@ -4571,6 +4571,10 @@ F3 lädt es herunter und öffnet es</translation>
     <message>
         <source>Where to? Type to filter, or a path or server address</source>
         <translation>Wohin? Tippen zum Filtern, oder ein Pfad oder eine Serveradresse</translation>
+    </message>
+    <message>
+        <source>Enter: open   ·   Del: remove or unmount   ·   Ctrl+E: edit   ·   Esc: close</source>
+        <translation>Enter: öffnen   ·   Entf: entfernen oder aushängen   ·   Strg+E: bearbeiten   ·   Esc: schließen</translation>
     </message>
     <message>
         <source>Tandem was built without GIO: mount with sshfs/rclone and browse the folder</source>

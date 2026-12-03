@@ -3540,6 +3540,14 @@ private slots:
             return popup != nullptr;
         }());
         QCOMPARE(popup->currentItem()->title, QString("Home"));
+        // The footer names the keys beyond Enter.
+        const QStringList footers = [&] {
+            QStringList out;
+            for (QLabel* l : popup->findChildren<QLabel*>())
+                out << l->text();
+            return out;
+        }();
+        QVERIFY(footers.join('|').contains("Ctrl+E"));
         auto* edit = popup->findChild<QLineEdit*>();
         QTest::keyClicks(edit, R());
         QTRY_COMPARE(popup->currentItem()->title, QString("Go to %1").arg(R()));
