@@ -1070,8 +1070,8 @@ bool PickWindow::eventFilter(QObject* obj, QEvent* e)
         return true;
     case Qt::Key_Space:
     case Qt::Key_Insert:
-        if (ke->key() == Qt::Key_Space && typingPath())
-            return false;  // names have spaces too
+        if (ke->key() == Qt::Key_Space && !m_edit->text().isEmpty())
+            return false;  // while searching, names have spaces too; Insert marks
         if (chooser() && !m_request.multiple)
             return false;
         toggleMark(row);
