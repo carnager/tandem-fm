@@ -2,56 +2,34 @@
 
 <img src="data/tandem-owl.jpg" alt="Tandem's mascot: an owl with one blue and one orange eye, like the two panels." width="150" align="right">
 
-**A two-panel file manager for Linux, built for the keyboard.**
+A two-panel file manager for Linux that you can run from the keyboard.
 
-Keep your source in one panel and your destination in the other. Browse with
-tabs, preview files in place, and copy, move or rename them with familiar
-Total Commander keys. Tandem is built with Qt 6 Widgets and C++20, with
-background file operations and built-in SFTP and SMB.
-
-[Install](#install) · [Keyboard basics](#keyboard-basics) ·
-[With other apps](#with-other-apps) · [Build from source](#build-from-source) · [Contribute](CONTRIBUTING.md)
+If you grew up with Total Commander, the keys will feel familiar: F5 copies,
+F6 moves, Tab switches sides. Tandem is written in C++ with Qt 6, does its
+copying in the background, and talks to SFTP and SMB servers on its own.
 
 ![Tandem with wallpapers in the left panel, the Tandem source folder in the right, and a preview of the selected image on the right.](docs/screenshots/overview.png)
 
-*Two file panels, with a preview of the selected file beside them.*
+## What's in it
 
-## What you can do
+- Tabs, bookmarks on letter keys, quick search, filter as you type, and a
+  jump list of every folder you've been to
+- Copy, move and delete in the background, with queues, pause and undo
+- SFTP (jump hosts included) and SMB built in, other protocols through GVfs
+- Archives you can open like folders and update
+- A viewer and previews for text, images, PDF, Markdown, video and music
+- Batch rename with a live preview, folder sync, duplicate finder, disk usage,
+  checksums, permissions and ACLs
+- Themes, rebindable keys, optional vim-style keys, and [plugins](docs/plugins.md)
+- A small [pick window](docs/other-apps.md) for dragging files into other apps,
+  which can also act as their open and save dialog
 
-- **Get around quickly.** Tabs in each panel, clickable paths, quick search,
-  filtering as you type, bookmarks on letter keys, and fuzzy search through
-  your visited folders. Pin a tab to keep it in its folder and across
-  workspaces. Save the tabs of both panels as a workspace and get
-  them back with Alt+W. A command palette puts the rest within reach.
-- **Keep working during transfers.** Copy, move and delete in the background,
-  with progress, pause, cancel and queues per drive. Undo supported local
-  operations with Ctrl+Z.
-- **Work with servers and archives.** Connect over SFTP or SMB, with other
-  protocols available through GVfs. Browse archives like folders, extract
-  files, and update ZIP, 7z and tar archives. Save servers with their user,
-  port and key file under **Servers…**, or import them from `~/.ssh/config`;
-  they are kept in `servers.toml` and passwords in the desktop keyring when
-  available. An SSH server can be reached through another one (a jump
-  host), and directly while you are in its home network.
-- **Look before you open.** An integrated viewer and content previews handle
-  text, hex, images, PDF, Markdown, fonts, video and audio. Browse pictures
-  with a thumbnail grid and see Git status alongside your files.
-- **Handle the bigger jobs.** Rename batches with a live preview, compare and
-  synchronize folders, find duplicates, inspect disk usage, calculate and
-  verify checksums, and edit permissions, ACLs and filesystem flags.
-- **Make it yours.** Rebind command keys, enable optional vim/yazi-style
-  modal keys, choose light and dark themes, or add your own theme. External
-  programs become file actions through [plugins](docs/plugins.md).
-
-Linux is the main platform. An experimental macOS build is available; see
-[the macOS notes](packaging/macos/README.md) for setup and platform differences.
-The interface is available in English and German.
+It runs on Linux. There's an experimental [macOS build](packaging/macos/README.md).
+The interface is in English and German.
 
 ## Install
 
-### Arch Linux
-
-The Arch package is built from this repository's main branch:
+On Arch, build the package from this repository:
 
 ```sh
 git clone https://github.com/carnager/tandem-fm.git
@@ -59,140 +37,29 @@ cd tandem-fm/packaging/arch
 makepkg -si
 ```
 
-### Other Linux distributions
+Anywhere else, [build from source](#build-from-source).
 
-[Build from source](#build-from-source), then run `./build/tandem-fm` or
-install it with CMake.
+## First steps
 
-You can choose the starting folders on the command line:
-
-```sh
-tandem-fm ~/Projects ~/Downloads
-```
-
-## Keyboard basics
-
-| Key | Action |
+| Key | What it does |
 | --- | --- |
 | Tab | Switch panels |
-| Enter / Backspace | Open the current item / go to the parent folder |
-| Insert / Space | Mark or unmark an item |
-| Shift+↑/↓/PgUp/PgDn/Home/End | Mark (or unmark) the files the cursor passes over |
-| F3 / F4 | View / edit; the viewer follows the cursor, ↑ / ↓ (j / k) and N / P step through the folder, T keeps to the same type, Space plays videos and music |
+| Enter / Backspace | Open / go up |
+| Space or Insert | Mark a file |
+| F3 / F4 | View / edit |
 | F5 / F6 | Copy / move to the other panel |
 | F7 / F8 | New folder / move to trash |
-| F2, Shift+F6 | Rename (the name is selected; F2 again adds the extension) |
-| Ctrl+M | Rename multiple files |
-| Ctrl+Q | Show or hide previews |
-| Ctrl+F | Filter the current folder: every word must match; of patterns like `*.pdf *.odt` one is enough |
-| Alt+F7 | Search a local folder tree by name or file contents; results open in a new tab |
-| Ctrl+Shift+F | Filter as you type through all subfolders (also on servers), in a new tab; results work like any folder |
-| Ctrl+B / Ctrl+Shift+B | Put the selection on shelf 1–4 / bring a shelf here, which empties it: 1–4 copies, Shift+1–4 moves, Space looks inside (or click one at the bottom) |
-| Ctrl+J | Jump to a visited folder |
-| Alt+W | Open a workspace, or save the open tabs as one |
-| Ctrl+Shift+P | Open the command palette |
+| F2 | Rename |
+| Ctrl+F | Filter the folder |
+| Ctrl+J | Jump to a folder you've visited |
+| Ctrl+Shift+P | Command palette |
 
-**F1** opens the searchable shortcut reference. Change command keys in
-**Settings → Keys**; **Ctrl+,** opens Settings. Modal keys are optional and
-can also be customized in `keys.toml`.
-
-## With other apps
-
-### Pick window
-
-`tandem-fm --pick` opens a small window over a maximized app, so you can
-drag files into that app without arranging windows. It steps aside while you
-drag and closes after the drop. It lists your shelves, bookmarks and visited
-folders:
-
-- Type to search, or type a path (`~/Mus`).
-- → and ← walk folders, Space marks, Ctrl+D and a bookmark's key jump there,
-  Ctrl+J searches every folder you visited.
-- Folders list the newest first; Ctrl+F3 to Ctrl+F6 sort as in Tandem (again
-  to reverse), Ctrl+H shows hidden files.
-- Ctrl+Q shows a preview (Shift+PgUp/PgDn scrolls it, Ctrl+I shows details).
-
-`tandem-fm --pick ~/Downloads` starts in a folder, and given a file, on that
-file. Give it a shortcut in your desktop's settings; in niri, for example:
-
-```kdl
-Mod+P { spawn "tandem-fm" "--pick"; }
-```
-
-### Shelves from other programs
-
-`tandem-fm --shelve [--shelf 1-4] PATH…` puts files and folders on a shelf
-(the last one used, if no number is given) without opening a window. An open
-Tandem shows them on its shelf bar at once, so a script, a launcher or a drop
-zone can collect files for later.
-
-### Open and save dialogs
-
-On Linux, the pick window can be the file dialog of other apps, through the
-desktop portal. Enter takes the file (with Space, several), → opens a folder;
-saving has a name field, and Tab switches between it and the search. Ctrl+T
-switches between the file types the app offers.
-
-It is off until you choose it: copy your desktop's file from
-`/usr/share/xdg-desktop-portal/` (for niri, `niri-portals.conf`) to
-`~/.config/xdg-desktop-portal/` and add a line under `[preferred]`. A file
-there replaces the desktop's, so keep its other lines:
-
-```ini
-[preferred]
-default=gnome;gtk;
-org.freedesktop.impl.portal.FileChooser=tandem
-```
-
-Then run `systemctl --user restart xdg-desktop-portal`. Apps that use the
-portal get it: GTK 4 apps and Chromium-based browsers; Firefox with
-`widget.use-xdg-desktop-portal.file-picker` set to 1 in `about:config`; Qt
-apps with `QT_QPA_PLATFORMTHEME=xdgdesktopportal`.
-
-## Rename with a preview
-
-Build names from counters, dates, EXIF dates and parts of the old name.
-Find and replace, regular expressions and case changes work together,
-and the preview highlights what will change before you apply it.
-
-![Batch rename preview turning numbered camera filenames into autumn-walk_001.jpg and similar names.](docs/screenshots/batch-rename.png)
-
-Prefer your editor? Send the names to a text editor, change them there,
-then review the resulting plan in Tandem.
-
-## Compare and synchronize
-
-Compare two folder trees and review the actions before copying anything.
-Copy changes in both directions or mirror one side onto the other. Change
-individual actions, leave files alone, or open a file comparison from the
-list. Synchronization works with local folders and supported servers.
-
-![Folder comparison showing which example files will be copied left or right, and why.](docs/screenshots/folder-sync.png)
-
-## Themes, settings and plugins
-
-Tandem includes its own light and dark themes alongside Nord, Dracula,
-Gruvbox, Catppuccin, Solarized, Tokyo Night and others. It can follow your
-desktop's light/dark preference. Custom themes are JSON files; optional
-file-type colours come from the theme too.
-
-Settings and key bindings live in readable TOML files. The settings dialog
-preserves your comments when changing values, and saved key bindings reload
-without restarting. Use `--config-dir` to keep settings, keys, open tabs,
-bookmarks and folder history together in a folder of your choice:
-
-```sh
-tandem-fm --config-dir ~/Sync/tandem
-```
-
-- [Themes](docs/themes.md): choose a theme, make your own, or colour files by type.
-- [Settings and keys](docs/configuration.md): file locations, TOML examples and portable configuration.
-- [Plugins](docs/plugins.md): turn scripts and installed tools into commands on your selection.
+F1 lists every key. Ctrl+, opens the settings, where you can change them.
 
 ## Build from source
 
-You need a C++20 compiler, CMake 3.24 or newer, Ninja, **Qt 6.5 or newer**
-(Core, Gui, Widgets, Pdf and Test), **libarchive 3.3 or newer**, and **toml++**.
+You need a C++20 compiler, CMake 3.24+, Ninja, Qt 6.5+ (Core, Gui, Widgets,
+Pdf, Test), libarchive 3.3+ and toml++.
 
 ```sh
 git clone https://github.com/carnager/tandem-fm.git
@@ -202,48 +69,32 @@ cmake --build build
 ./build/tandem-fm
 ```
 
-Optional integrations are enabled when their development libraries are
-found at build time:
+These are picked up when installed, and switch on more features:
 
-| Dependency | Enables |
+| Library | For |
 | --- | --- |
-| libssh ≥ 0.11 | Native SFTP |
-| libsmbclient | Native SMB |
-| fuse3 (Linux) | Apps open SFTP and SMB files directly and stream them, without a full download |
-| GIO, with GVfs at runtime | Other network locations and devices |
-| libsecret | Server passwords in the desktop keyring |
-| libacl | POSIX ACL editing on Linux |
-| KSyntaxHighlighting for Qt 6 | Syntax highlighting in the viewer |
-| Qt Multimedia (with its FFmpeg backend at runtime) | Playing videos and music in the viewer and preview |
-| wayland-client and wayland-scanner | Programs started from Tandem get the focus on Wayland, also on another workspace |
-| Qt Linguist tools | Compiled translations and translation updates |
+| libssh 0.11+ | SFTP |
+| libsmbclient | SMB |
+| fuse3 | Opening server files in other apps without downloading them first |
+| GIO (GVfs at runtime) | Other network locations and devices |
+| libsecret | Passwords in the desktop keyring |
+| libacl | ACL editing |
+| KSyntaxHighlighting | Syntax colours in the viewer |
+| Qt Multimedia | Video and music playback |
+| wayland-client, wayland-scanner | Focus for programs started from Tandem on Wayland |
+| Qt Linguist tools | Translations |
 
-At runtime, `fd` speeds up filename search, `rg` handles content search,
-and `ffmpeg` provides video/audio previews and video thumbnails. Name search
-has a built-in fallback; content search can use `grep` when `rg` is missing.
-Install a diff tool such as `meld` for graphical file comparisons, or use
-the built-in display of `diff -u` output.
+At runtime, `fd`, `rg` and `ffmpeg` make search and previews faster and
+better, and a diff tool like `meld` is used to compare files.
 
-To install the build:
+`sudo cmake --install build` installs it; `ctest --test-dir build` runs the tests.
 
-```sh
-sudo cmake --install build
-```
+## More
 
-To run the tests:
+- [Settings and keys](docs/configuration.md)
+- [Themes](docs/themes.md)
+- [Plugins](docs/plugins.md)
+- [Tandem with other apps](docs/other-apps.md)
+- [Contributing](CONTRIBUTING.md)
 
-```sh
-ctest --test-dir build --output-on-failure
-```
-
-## Contributing
-
-Bug reports, translations and focused improvements are welcome. See
-[CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and
-[AGENTS.md](AGENTS.md) for the code and UI guidelines. For a bug report,
-include the steps to reproduce it, your platform, and whether it involves
-local files, a server or an archive.
-
-## License
-
-[GPL-3.0-or-later](LICENSE).
+Licensed under [GPL-3.0-or-later](LICENSE).
