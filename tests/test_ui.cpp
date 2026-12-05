@@ -4993,7 +4993,7 @@ private slots:
         // Marks stay while filtering and leaving the folder.
         QTest::keyClicks(w.edit(), "old");
         QCOMPARE(w.list()->model()->rowCount(), 1);
-        QTest::keyClick(w.edit(), Qt::Key_Space);
+        QTest::keyClick(w.edit(), Qt::Key_Insert);  // while searching, Space is typed
         w.edit()->clear();
         QTest::keyClick(w.edit(), Qt::Key_Space);
         QCOMPARE(w.marked(), QStringList({L("pick-src/old.txt"), L("pick-src/new.txt")}));
@@ -5214,6 +5214,11 @@ private slots:
         QTest::keyClick(m.edit(), Qt::Key_Space);
         select(m, dir + "/b.txt");
         QTest::keyClick(m.edit(), Qt::Key_Space);
+        QTest::keyClicks(m.edit(), QStringLiteral("x y"));  // while searching, Space types
+        QCOMPARE(m.edit()->text(), QStringLiteral("x y"));
+        QCOMPARE(m.marked().size(), 2);
+        m.edit()->clear();
+        QTRY_COMPARE(rows(m), 3);
         select(m, dir + "/sub");
         QTest::keyClick(m.edit(), Qt::Key_Return);
         QCOMPARE(m.folder(), dir + "/sub");
@@ -5248,6 +5253,9 @@ private slots:
         sv.show();
         QSignalSpy saved(&sv, &PickWindow::chosen);
         QCOMPARE(sv.nameEdit()->selectedText(), QStringLiteral("b"));
+        QTest::keyClicks(sv.nameEdit(), QStringLiteral("my b"));
+        QCOMPARE(sv.nameEdit()->text(), QStringLiteral("my b.txt"));
+        sv.nameEdit()->setText(QStringLiteral("b.txt"));
         QTest::keyClick(sv.nameEdit(), Qt::Key_Return);
         const auto labels = [&] {
             QStringList out;

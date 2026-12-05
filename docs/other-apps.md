@@ -8,7 +8,7 @@ drag and closes after the drop. It lists your shelves, bookmarks and visited
 folders:
 
 - Type to search, or type a path (`~/Mus`).
-- → and ← walk folders, Space marks, Ctrl+D and a bookmark's key jump there,
+- → and ← walk folders, Space marks (Insert while you search), Ctrl+D and a bookmark's key jump there,
   Ctrl+J searches every folder you visited.
 - Folders list the newest first; Ctrl+F3 to Ctrl+F6 sort as in Tandem (again
   to reverse), Ctrl+H shows hidden files.
