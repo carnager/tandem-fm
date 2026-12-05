@@ -115,6 +115,17 @@ private slots:
         QCOMPARE(w->mode(), ViewerWindow::Mode::Hex);
     }
 
+    // Types the image plugins name differently still open as images:
+    // APNG is a PNG subtype the PNG plugin reads.
+    void imageSubtypesOpenAsImage()
+    {
+        QFile::remove(P("pic.apng"));
+        QVERIFY(QFile::copy(P("pic.png"), P("pic.apng")));
+        auto w = open({P("pic.apng")});
+        QCOMPARE(w->mode(), ViewerWindow::Mode::Image);
+        QCOMPARE(w->imageView()->image().size(), QSize(64, 32));
+    }
+
     void largeTextScrollsAndSearches()
     {
         auto w = open({P("big.log")});

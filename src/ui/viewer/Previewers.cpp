@@ -8,11 +8,13 @@
 
 #include <QDateTime>
 #include <QFile>
+#include <QFileInfo>
 #include <QFontDatabase>
 #include <QImageReader>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMimeDatabase>
 #include <QMutex>
 #include <QPainter>
 #include <QPdfDocument>
@@ -88,6 +90,33 @@ QImage grabFrame(const QString& path, double at, int maxWidth)
     return QImage::fromData(png, "PNG");
 }
 
+// What the image plugins read. Their type names don't always match the
+// system's: PSB and APNG are subtypes, RAW files have aliases, and a few
+// (CUR, SGI, Sun raster, some RAWs) only match by extension.
+bool isReadableImage(const QString& path, const QString& mimeName)
+{
+    static const QSet<QString> mimes = [] {
+        QSet<QString> out;
+        for (const QByteArray& m : QImageReader::supportedMimeTypes())
+            out << QString::fromLatin1(m);
+        return out;
+    }();
+    static const QSet<QString> suffixes = [] {
+        QSet<QString> out;
+        for (const QByteArray& f : QImageReader::supportedImageFormats())
+            out << QString::fromLatin1(f);
+        return out;
+    }();
+    if (mimes.contains(mimeName))
+        return true;
+    const QMimeType mime = QMimeDatabase().mimeTypeForName(mimeName);
+    for (const QStringList& names : {mime.aliases(), mime.allAncestors()})
+        for (const QString& n : names)
+            if (mimes.contains(n))
+                return true;
+    return mimeName.startsWith(QLatin1String("image/")) && suffixes.contains(QFileInfo(path).suffix().toLower());
+}
+
 QImage readImage(const QString& path, QSize maxSize, QString* error, QString* info)
 {
     QImageReader reader(path);
@@ -124,7 +153,7 @@ PreviewKind classifyPreview(const QString& path, const QString& mime, bool isDir
     if (mime.startsWith(QLatin1String("font/")) || mime == QLatin1String("application/x-font-ttf") ||
         mime == QLatin1String("application/x-font-otf") || mime == QLatin1String("application/vnd.ms-opentype"))
         return PreviewKind::Font;
-    if (QImageReader::supportedMimeTypes().contains(mime.toLatin1()))
+    if (isReadableImage(path, mime))
         return PreviewKind::Image;
     if (mime == QLatin1String("text/markdown"))
         return PreviewKind::Markdown;
