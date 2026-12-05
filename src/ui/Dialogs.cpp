@@ -19,6 +19,16 @@
 
 namespace tandem {
 
+void keepDefaultButton(QMessageBox& box)
+{
+    const auto buttons = box.buttons();
+    for (QAbstractButton* b : buttons)
+        if (auto* p = qobject_cast<QPushButton*>(b))
+            p->setAutoDefault(false);
+    if (QPushButton* d = box.defaultButton())
+        d->setFocus();
+}
+
 QString askDestination(QWidget* parent, const QString& title, const QString& label, const QString& initial,
                        bool* startNow)
 {

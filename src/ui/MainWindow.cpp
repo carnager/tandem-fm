@@ -1398,6 +1398,7 @@ void MainWindow::deleteSelected(bool permanent)
     box.setStandardButtons(QMessageBox::Yes | QMessageBox::No);
     // Enter confirms, as in Total Commander; not when it can't be undone.
     box.setDefaultButton(permanent ? QMessageBox::No : QMessageBox::Yes);
+    keepDefaultButton(box);
     if (box.exec() != QMessageBox::Yes)
         return;
     m_jobs->add(new DeleteJob(paths, !permanent));
