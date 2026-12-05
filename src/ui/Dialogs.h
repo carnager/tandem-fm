@@ -3,6 +3,7 @@
 #include "core/Job.h"
 
 #include <QDialog>
+#include <QMessageBox>
 
 #include <optional>
 
@@ -21,6 +22,11 @@ struct PackChoice {
     bool startNow = false;
 };
 // base: the target without extension. Relative names are left to the caller.
+// Enter answers with the default button only. Qt's buttons otherwise take
+// over Enter when they get the focus, which a late window activation can
+// give to Yes.
+void keepDefaultButton(QMessageBox& box);
+
 std::optional<PackChoice> askPack(QWidget* parent, const QString& what, const QString& base);
 
 // Conflict / error prompt for a running job. Finishes with done(int(Answer)).

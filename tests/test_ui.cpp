@@ -5741,7 +5741,11 @@ private slots:
         answerNextDialog([&](QWidget* w) {
             if (auto* box = qobject_cast<QMessageBox*>(w)) {
                 info = box->informativeText();
-                enterKeeps = box->defaultButton() == box->button(QMessageBox::No);
+                // Yes getting the focus doesn't take Enter over.
+                QFocusEvent focusIn(QEvent::FocusIn, Qt::ActiveWindowFocusReason);
+                QApplication::sendEvent(box->button(QMessageBox::Yes), &focusIn);
+                enterKeeps = static_cast<QPushButton*>(box->button(QMessageBox::No))->isDefault()
+                             && !static_cast<QPushButton*>(box->button(QMessageBox::Yes))->isDefault();
                 box->button(QMessageBox::Yes)->click();
             }
         });
