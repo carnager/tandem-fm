@@ -85,7 +85,9 @@ These are picked up when installed, and switch on more features:
 | Qt Linguist tools | Translations |
 
 At runtime, `fd`, `rg` and `ffmpeg` make search and previews faster and
-better, and a diff tool like `meld` is used to compare files.
+better, and a diff tool like `meld` is used to compare files. Image format
+plugins (`qt6-imageformats`, `kimageformats`) add WebP, AVIF, HEIC, JPEG XL,
+camera RAW and more to the viewer.
 
 `sudo cmake --install build` installs it; `ctest --test-dir build` runs the tests.
 
