@@ -6,11 +6,12 @@ class QAudioOutput;
 class QImage;
 class QLabel;
 class QMediaPlayer;
-class QSlider;
 class QToolButton;
 class QVideoSink;
 
 namespace tandem {
+
+class SeekBar;
 
 // Play / pause, position and sound for the video or audio file shown in the
 // viewer. Nothing is loaded until play is pressed, unless autoplay is on.
@@ -32,6 +33,7 @@ public:
     void togglePlay();
     void pause();
     void seekBy(qint64 ms);
+    qint64 position() const;
     void toggleMute();
 
 signals:
@@ -41,13 +43,15 @@ private:
     void ensurePlayer();
     void updateTime();
     void updateButtons();
+    void seekTo(double fraction);
 
     QString m_path;
     QMediaPlayer* m_player = nullptr;
     QAudioOutput* m_audio = nullptr;
     QVideoSink* m_sink = nullptr;
     QToolButton* m_play = nullptr;
-    QSlider* m_slider = nullptr;
+    SeekBar* m_bar = nullptr;
+    double m_pendingSeek = -1;  // a click before the length was known
     QLabel* m_time = nullptr;
     QToolButton* m_mute = nullptr;
 };

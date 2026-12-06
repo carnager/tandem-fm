@@ -289,11 +289,27 @@ private slots:
         QTest::keyClick(v.get(), Qt::Key_Space);
         QTRY_VERIFY(!media->isPlaying());
 
+        // A click anywhere on the bar jumps there.
+        auto* bar = media->findChild<QWidget*>("seekBar");
+        QVERIFY(bar);
+        const auto at = [bar](double f) { return QPoint(6 + int((bar->width() - 12) * f), bar->height() / 2); };
+        QTest::mouseClick(bar, Qt::LeftButton, {}, at(0.75));
+        QTRY_VERIFY(qAbs(media->position() - 1500) < 200);
+
         // The next file stops it; a text file has no player bar.
         QTest::keyClick(v.get(), Qt::Key_N);
         QTRY_COMPARE(v->currentPath(), P("hello.cpp"));
         QVERIFY(!media->hasPlayer());
         QVERIFY(!media->isVisible());
+
+        // Before playing too: it plays from there.
+        auto c = open({P("clip.mp4")});
+        auto* cBar = c->mediaControls()->findChild<QWidget*>("seekBar");
+        QTRY_VERIFY(cBar->isVisible());
+        QTest::mouseClick(cBar, Qt::LeftButton, {}, QPoint(cBar->width() / 2, cBar->height() / 2));
+        QVERIFY(c->mediaControls()->hasPlayer());
+        QTRY_VERIFY_WITH_TIMEOUT(c->mediaControls()->position() >= 900, 15000);
+        c->mediaControls()->pause();
 
         // With autoplay on, it starts by itself.
         QSettings().setValue("viewer/autoplay", true);

@@ -3925,10 +3925,6 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Abspielen / anhalten (Leertaste)</translation>
     </message>
     <message>
-        <source>Position (← / → jump 5 seconds)</source>
-        <translation>Position (← / →: 5 Sekunden springen)</translation>
-    </message>
-    <message>
         <source>Sound on / off (M)</source>
         <translation>Ton an / aus (M)</translation>
     </message>
