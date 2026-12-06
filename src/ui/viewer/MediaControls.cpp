@@ -9,11 +9,16 @@
 #include <QLabel>
 #include <QMediaPlayer>
 #include <QSettings>
-#include <QSlider>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QToolTip>
 #include <QToolButton>
 #include <QUrl>
 #include <QVideoFrame>
 #include <QVideoSink>
+
+#include <algorithm>
+#include <functional>
 
 namespace tandem {
 
@@ -29,6 +34,120 @@ QString clockText(qint64 ms)
 }
 
 }  // namespace
+
+// Where the file is: a click anywhere jumps there, dragging scrubs, and the
+// mouse shows the time it points at.
+class SeekBar : public QWidget {
+public:
+    explicit SeekBar(QWidget* parent) : QWidget(parent)
+    {
+        setObjectName(QStringLiteral("seekBar"));
+        setMouseTracking(true);
+        setCursor(Qt::PointingHandCursor);
+        setMinimumWidth(60);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    }
+
+    std::function<void(double)> seeked;  // to this fraction of the length
+
+    void setDuration(qint64 ms)
+    {
+        m_duration = ms;
+        update();
+    }
+    void setPosition(qint64 ms)
+    {
+        if (m_dragging)
+            return;
+        m_position = ms;
+        update();
+    }
+    QSize sizeHint() const override { return {200, 22}; }
+
+protected:
+    void paintEvent(QPaintEvent*) override
+    {
+        const Theme& t = theme();
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(Qt::NoPen);
+        const bool active = m_hover || m_dragging;
+        const qreal h = active ? 6 : 4;
+        const QRectF track(kInset, (height() - h) / 2, width() - 2 * kInset, h);
+        p.setBrush(t.control);  // @border is too faint on the bar
+        p.drawRoundedRect(track, h / 2, h / 2);
+        const double done = m_duration > 0 ? std::clamp(double(m_position) / m_duration, 0.0, 1.0) : 0.0;
+        QRectF played = track;
+        played.setWidth(track.width() * done);
+        p.setBrush(t.accent);
+        p.drawRoundedRect(played, h / 2, h / 2);
+        if (active && m_duration > 0) {
+            p.drawEllipse(QPointF(played.right(), track.center().y()), 6, 6);
+            if (m_hover && !m_dragging) {  // where a click would go
+                QColor c = t.text;
+                c.setAlphaF(0.5);
+                p.setBrush(c);
+                p.drawRect(QRectF(m_hoverX - 0.5, track.top() - 3, 1, track.height() + 6));
+            }
+        }
+    }
+    void mousePressEvent(QMouseEvent* e) override
+    {
+        if (e->button() != Qt::LeftButton)
+            return;
+        m_dragging = true;
+        scrub(e->position().x());
+    }
+    void mouseMoveEvent(QMouseEvent* e) override
+    {
+        m_hoverX = std::clamp(e->position().x(), qreal(kInset), qreal(width() - kInset));
+        if (m_dragging)
+            scrub(e->position().x());
+        if (m_duration > 0)
+            QToolTip::showText(e->globalPosition().toPoint() - QPoint(0, 40), clockText(qint64(fractionAt(m_hoverX) * m_duration)), this);
+        update();
+    }
+    void mouseReleaseEvent(QMouseEvent* e) override
+    {
+        if (e->button() == Qt::LeftButton)
+            m_dragging = false;
+        update();
+    }
+    void enterEvent(QEnterEvent*) override
+    {
+        m_hover = true;
+        update();
+    }
+    void leaveEvent(QEvent*) override
+    {
+        m_hover = false;
+        QToolTip::hideText();
+        update();
+    }
+
+private:
+    static constexpr int kInset = 6;  // room for the knob at both ends
+
+    double fractionAt(qreal x) const
+    {
+        return std::clamp((x - kInset) / qMax<qreal>(1, width() - 2 * kInset), 0.0, 1.0);
+    }
+    void scrub(qreal x)
+    {
+        const double f = fractionAt(x);
+        if (m_duration > 0)
+            m_position = qint64(f * m_duration);
+        update();
+        if (seeked)
+            seeked(f);
+    }
+
+    qint64 m_duration = 0;
+    qint64 m_position = 0;
+    qreal m_hoverX = 0;
+    bool m_hover = false;
+    bool m_dragging = false;
+};
 
 MediaControls::MediaControls(QWidget* parent) : QWidget(parent)
 {
@@ -51,22 +170,16 @@ MediaControls::MediaControls(QWidget* parent) : QWidget(parent)
         return b;
     };
     m_play = button(tr("Play / pause (Space)"));
-    m_slider = new QSlider(Qt::Horizontal, this);
-    m_slider->setFocusPolicy(Qt::NoFocus);
-    m_slider->setRange(0, 0);
-    m_slider->setToolTip(tr("Position (← / → jump 5 seconds)"));
+    m_bar = new SeekBar(this);
+    m_bar->seeked = [this](double f) { seekTo(f); };
     m_time = new QLabel(this);
     m_mute = button(tr("Sound on / off (M)"));
     l->addWidget(m_play);
-    l->addWidget(m_slider, 1);
+    l->addWidget(m_bar, 1);
     l->addWidget(m_time);
     l->addWidget(m_mute);
     connect(m_play, &QToolButton::clicked, this, &MediaControls::togglePlay);
     connect(m_mute, &QToolButton::clicked, this, &MediaControls::toggleMute);
-    connect(m_slider, &QSlider::sliderMoved, this, [this](int ms) {
-        if (m_player)
-            m_player->setPosition(ms);
-    });
     connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, this, &MediaControls::updateButtons);
     updateButtons();
     updateTime();
@@ -109,7 +222,9 @@ void MediaControls::clear()
         m_sink = nullptr;
     }
     m_path.clear();
-    m_slider->setRange(0, 0);
+    m_pendingSeek = -1;
+    m_bar->setDuration(0);
+    m_bar->setPosition(0);
     updateButtons();
     updateTime();
 }
@@ -130,12 +245,15 @@ void MediaControls::ensurePlayer()
             emit frame(f.toImage());
     });
     connect(m_player, &QMediaPlayer::durationChanged, this, [this](qint64 ms) {
-        m_slider->setRange(0, int(ms));
+        m_bar->setDuration(ms);
+        if (m_pendingSeek >= 0 && ms > 0) {
+            m_player->setPosition(qint64(m_pendingSeek * ms));
+            m_pendingSeek = -1;
+        }
         updateTime();
     });
     connect(m_player, &QMediaPlayer::positionChanged, this, [this](qint64 ms) {
-        if (!m_slider->isSliderDown())
-            m_slider->setValue(int(ms));
+        m_bar->setPosition(ms);
         updateTime();
     });
     connect(m_player, &QMediaPlayer::playbackStateChanged, this, &MediaControls::updateButtons);
@@ -173,6 +291,26 @@ void MediaControls::seekBy(qint64 ms)
         return;
     const qint64 to = m_player->position() + ms;
     m_player->setPosition(qBound<qint64>(0, to, qMax<qint64>(0, m_player->duration())));
+}
+
+qint64 MediaControls::position() const
+{
+    return m_player ? m_player->position() : 0;
+}
+
+// Before playing, the length isn't known yet: a click starts playing from
+// there once it is.
+void MediaControls::seekTo(double fraction)
+{
+    if (m_player && m_player->duration() > 0) {
+        m_player->setPosition(qint64(fraction * m_player->duration()));
+        return;
+    }
+    if (m_path.isEmpty())
+        return;
+    m_pendingSeek = fraction;
+    if (!isPlaying())
+        togglePlay();
 }
 
 void MediaControls::toggleMute()

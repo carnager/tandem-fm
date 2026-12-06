@@ -18,6 +18,8 @@ bool MediaControls::isPlaying() const { return false; }
 void MediaControls::togglePlay() {}
 void MediaControls::pause() {}
 void MediaControls::seekBy(qint64) {}
+qint64 MediaControls::position() const { return 0; }
+void MediaControls::seekTo(double) {}
 void MediaControls::toggleMute() {}
 void MediaControls::ensurePlayer() {}
 void MediaControls::updateTime() {}
