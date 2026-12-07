@@ -2087,6 +2087,47 @@ private slots:
         QVERIFY(!QFileInfo::exists(a + "/b/a/b/a"));  // what was there before, nothing more
     }
 
+    // OpenSSH 10 adds key types libssh doesn't know to known_hosts; libssh
+    // then took the whole host as unknown and Tandem asked on every connection.
+    void sftpKnownHostsNewKeyTypes()
+    {
+        registerBuiltinBackends();
+        if (!hasBackend("sftp"))
+            QSKIP("built without libssh");
+        QAtomicInt questions = 0;
+        setAuthHandler([&](const AuthQuestion&) -> std::optional<QString> {
+            ++questions;
+            return QString("yes");
+        });
+        auto restore = qScopeGuard([] { setAuthHandler({}); });
+        QTemporaryDir tmp;
+        // known_hosts with an ML-DSA line and then key, for this server.
+        auto knownHosts = [](const SshServer& server, const QString& keyFile) {
+            const QByteArray host = QStringLiteral("[127.0.0.1]:%1 ").arg(server.port()).toUtf8();
+            const QByteArray key = readFile(keyFile).split(' ').mid(0, 2).join(' ');
+            writeFile(server.dir() + "/known_hosts",
+                      host + "ssh-mldsa44-ed25519 AAAAE3NzaC1tbGRzYTQ0LWVkMjU1MTk=\n" + host + key + "\n");
+        };
+
+        SshServer server;
+        if (!server.start())
+            QSKIP("could not start a test sshd");
+        knownHosts(server, server.dir() + "/host_key.pub");
+        ListResult l = listLocation(server.location(tmp.path()), ListOptions());
+        QVERIFY2(l.error == 0, qPrintable(l.errorText));
+        QCOMPARE(int(questions), 0);
+
+        // A different key is still a changed key, not a new server.
+        SshServer changed;
+        if (!changed.start())
+            QSKIP("could not start a test sshd");
+        knownHosts(changed, server.dir() + "/host_key.pub");
+        l = listLocation(changed.location(tmp.path()), ListOptions());
+        QCOMPARE(l.error, EACCES);
+        QVERIFY2(l.errorText.contains("CHANGED"), qPrintable(l.errorText));
+        QCOMPARE(int(questions), 0);
+    }
+
     void sftpBackend()
     {
         registerBuiltinBackends();
