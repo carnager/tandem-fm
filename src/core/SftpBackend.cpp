@@ -263,6 +263,55 @@ QString fingerprintOf(ssh_session s, QString* type)
     return out;
 }
 
+// libssh rejects all of a host's known_hosts lines when one of them has a key
+// type it doesn't know (OpenSSH 10 adds ssh-mldsa44-ed25519 keys), and then
+// calls the server unknown: Tandem would ask again on every connection. Read
+// the lines one by one instead, skipping the ones libssh can't parse.
+ssh_known_hosts_e knownServer(ssh_session s)
+{
+    const ssh_known_hosts_e known = ssh_session_is_known_server(s);
+    if (known != SSH_KNOWN_HOSTS_UNKNOWN)
+        return known;
+    ssh_key key = nullptr;
+    if (ssh_get_server_publickey(s, &key) != SSH_OK)
+        return known;
+    char* host = nullptr;
+    unsigned int port = 22;
+    ssh_options_get(s, SSH_OPTIONS_HOST, &host);
+    ssh_options_get_port(s, &port);
+    QByteArray name(host);
+    ssh_string_free_char(host);
+    if (port != 22)
+        name = '[' + name + "]:" + QByteArray::number(port);  // as libssh writes it
+    bool same = false, changed = false, other = false;
+    for (const auto option : {SSH_OPTIONS_KNOWNHOSTS, SSH_OPTIONS_GLOBAL_KNOWNHOSTS}) {
+        char* path = nullptr;
+        if (ssh_options_get(s, option, &path) != SSH_OK)
+            continue;
+        QFile file(QFile::decodeName(path));
+        ssh_string_free_char(path);
+        if (!file.open(QIODevice::ReadOnly))
+            continue;
+        while (!same && !file.atEnd()) {
+            const QByteArray line = file.readLine().trimmed();
+            if (line.isEmpty() || line.startsWith('#') || line.startsWith('@'))
+                continue;
+            ssh_knownhosts_entry* entry = nullptr;
+            if (ssh_known_hosts_parse_line(name.constData(), line.constData(), &entry) != SSH_OK)
+                continue;  // another host, or a key type libssh doesn't know
+            if (ssh_key_cmp(key, entry->publickey, SSH_KEY_CMP_PUBLIC) == 0)
+                same = true;
+            else if (ssh_key_type(key) == ssh_key_type(entry->publickey))
+                changed = true;
+            else
+                other = true;
+            ssh_knownhosts_entry_free(entry);
+        }
+    }
+    ssh_key_free(key);
+    return same ? SSH_KNOWN_HOSTS_OK : changed ? SSH_KNOWN_HOSTS_CHANGED : other ? SSH_KNOWN_HOSTS_OTHER : known;
+}
+
 class SftpBackend : public Backend {
 public:
     SftpBackend()
@@ -542,7 +591,7 @@ public:
             std::lock_guard<std::mutex> lock(link->mutex);
             link->connected = true;
         }
-        if (ssh_session_is_known_server(c->ssh) == SSH_KNOWN_HOSTS_OK)
+        if (knownServer(c->ssh) == SSH_KNOWN_HOSTS_OK)
             return SSH_OK;
         HopStep step(link, true);
         Server* server = s_self->serverFor(c->location);
@@ -653,7 +702,7 @@ public:
             ssh_options_set(c->ssh, SSH_OPTIONS_TIMEOUT, &timeout);
             // Another machine at the home address (another network that
             // uses the same addresses): not the one we know.
-            const auto known = ssh_session_is_known_server(c->ssh);
+            const auto known = knownServer(c->ssh);
             if (known == SSH_KNOWN_HOSTS_CHANGED || known == SSH_KNOWN_HOSTS_OTHER) {
                 if (fallBack)
                     *fallBack = true;
@@ -665,7 +714,7 @@ public:
         // (extra lanes log in at the same time). Questions are asked by one
         // connection at a time; the others then find the host key known and
         // the password remembered.
-        if (ssh_session_is_known_server(c->ssh) != SSH_KNOWN_HOSTS_OK) {
+        if (knownServer(c->ssh) != SSH_KNOWN_HOSTS_OK) {
             std::lock_guard<std::mutex> login(server->loginMutex);
             if (const int e = verifyHost(c.get(), errText); e != 0) {
                 err = e;
@@ -699,7 +748,7 @@ public:
     int verifyHost(Conn* c, QString* errText)
     {
         QString type;
-        switch (ssh_session_is_known_server(c->ssh)) {
+        switch (knownServer(c->ssh)) {
         case SSH_KNOWN_HOSTS_OK:
             return 0;
         case SSH_KNOWN_HOSTS_CHANGED:
