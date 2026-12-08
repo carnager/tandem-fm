@@ -47,6 +47,15 @@ JobRow::JobRow(Job* job, JobManager* manager, QWidget* parent) : QWidget(parent)
     m_label->setMinimumWidth(100);
     m_label->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);  // long paths are shortened, not widening
     line->addWidget(m_label, 1);
+    m_numbers = new QLabel(this);
+    m_numbers->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    QFont digits = m_numbers->font();
+    digits.setFeature("tnum", 1);  // digits of one width: no jitter while counting
+    m_numbers->setFont(digits);
+    m_numbers->hide();
+    line->addSpacing(12);
+    line->addWidget(m_numbers);
+    line->addSpacing(6);
 
     m_startNow = rowButton(this);
     m_startNow->setIcon(IconCache::themed("media-skip-forward", "go-next"));
@@ -116,9 +125,9 @@ void JobRow::resizeEvent(QResizeEvent* e)
     showTexts();
 }
 
-double JobRow::speed() const
+QString JobRow::text() const
 {
-    return m_job->isFinished() ? 0 : m_speed;
+    return QStringList{m_titleText, m_detailText, m_numbers->text()}.join(QLatin1Char(' '));
 }
 
 void JobRow::refresh()
@@ -132,9 +141,10 @@ void JobRow::refresh()
         m_lastMs = now;
     }
 
-    // Line 1: what and where to (the job's title). Line 2: how it's going,
-    // and which file it is on.
+    // Left: what, where to, and how it's going in words. Right, by the
+    // buttons: the numbers.
     QString detail;
+    QStringList numbers;
     const QString current = s.current.isEmpty() ? QString() : baseName(s.current);
     const QString files = s.filesTotal > 0 ? tr("%1 of %2 files").arg(s.filesDone).arg(s.filesTotal) : QString();
     switch (s.state) {
@@ -152,17 +162,17 @@ void JobRow::refresh()
         QStringList parts;
         if (s.paused)
             parts << tr("Paused");
-        if (!files.isEmpty())
-            parts << files;
-        if (s.bytesTotal > 0) {
-            parts << QStringLiteral("%1 / %2").arg(formatSize(s.bytesDone), formatSize(s.bytesTotal));
-            if (!s.paused && m_speed > 1)
-                parts << formatSpeed(m_speed)
-                      << tr("%1 left").arg(formatDuration(int64_t(double(s.bytesTotal - s.bytesDone) / m_speed)));
-        }
         if (!current.isEmpty())
             parts << current;
         detail = parts.join(QStringLiteral("  ·  "));
+        if (!files.isEmpty())
+            numbers << files;
+        if (s.bytesTotal > 0) {
+            numbers << QStringLiteral("%1 / %2").arg(formatSize(s.bytesDone), formatSize(s.bytesTotal));
+            if (!s.paused && m_speed > 1)
+                numbers << formatSpeed(m_speed)
+                        << tr("%1 left").arg(formatDuration(int64_t(double(s.bytesTotal - s.bytesDone) / m_speed)));
+        }
         break;
     }
     case Job::State::Done:
@@ -180,6 +190,10 @@ void JobRow::refresh()
     m_titleText = m_job->title();
     m_detailText = detail;
     showTexts();
+    // Only grows, so the buttons don't move as the numbers change.
+    m_numbers->setText(numbers.join(QStringLiteral("  ·  ")));
+    m_numbers->setMinimumWidth(qMax(m_numbers->minimumWidth(), m_numbers->sizeHint().width()));
+    m_numbers->setVisible(!numbers.isEmpty());
     m_label->setToolTip(s.errorCount ? m_job->errors().join(QLatin1Char('\n')) : m_job->title());
 
     int permille = 0;
