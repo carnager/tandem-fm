@@ -1150,8 +1150,13 @@ private slots:
     {
         FolderHistory& h = FolderHistory::instance();
         QTRY_VERIFY(h.isLoaded());
-        h.setPinned(L("sub"), true);
-        auto cleanup = qScopeGuard([&] { h.setPinned(L("sub"), false); });
+        // A name the random temp folder can't match: "sub" could ("…bXYZ/right").
+        QVERIFY(QDir().mkpath(L("bookmarked-only")));
+        h.setPinned(L("bookmarked-only"), true);
+        auto cleanup = qScopeGuard([&] {
+            h.setPinned(L("bookmarked-only"), false);
+            QDir(L("bookmarked-only")).removeRecursively();
+        });
         m_left->view()->setFocus();
         QTRY_VERIFY(m_left->isActive());
         moveCursorTo(m_left, "file2.txt");
@@ -1163,8 +1168,8 @@ private slots:
                     popup = p;
             return popup != nullptr;
         }());
-        QTest::keyClicks(QApplication::focusWidget(), "sub");
-        QTRY_VERIFY(popup->currentItem() && popup->currentItem()->key == L("sub"));
+        QTest::keyClicks(QApplication::focusWidget(), "bookmarkedonly");
+        QTRY_VERIFY(popup->currentItem() && popup->currentItem()->key == L("bookmarked-only"));
         QCOMPARE(popup->currentItem()->section, QObject::tr("Bookmarks"));
         QTest::keyClick(QApplication::focusWidget(), Qt::Key_Escape);
         QTRY_VERIFY(!popup->isVisible());
