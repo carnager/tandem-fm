@@ -250,43 +250,16 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     m_view->setInArchiveCheck([this] { return inArchive(); });
     layout->addWidget(m_view, 1);
 
-    // A transfer into this folder shows here, where its files arrive: below
-    // the list, which then ends higher up; the rows on screen stay put.
-    m_transfer = new QFrame(this);
-    m_transfer->setObjectName(QStringLiteral("transfer"));
-    setThemeStyle(m_transfer, QStringLiteral(
-        "#transfer { background: @headerActive; border: 1px solid @control; border-radius: 10px; }"
-        "QProgressBar { background: @border; border: none; border-radius: 2px; }"
-        "QProgressBar::chunk { background: @accent; border-radius: 2px; }"));
-    auto* tl = new QVBoxLayout(m_transfer);
-    tl->setContentsMargins(12, 7, 6, 8);
-    tl->setSpacing(6);
-    auto* trow = new QHBoxLayout;
-    m_transferText = new QLabel(m_transfer);
-    m_transferText->setTextFormat(Qt::RichText);
-    m_transferText->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-    m_transferPause = new QToolButton(m_transfer);
-    m_transferPause->setAutoRaise(true);
-    m_transferPause->setFocusPolicy(Qt::NoFocus);
-    connect(m_transferPause, &QToolButton::clicked, this, [this] {
-        if (m_transferJob)
-            m_transferJob->setPaused(!m_transferJob->snapshot().paused);
-    });
-    trow->addWidget(m_transferText, 1);
-    trow->addWidget(m_transferPause);
-    tl->addLayout(trow);
-    m_transferBar = new QProgressBar(m_transfer);
-    m_transferBar->setTextVisible(false);
-    m_transferBar->setFixedHeight(4);
-    m_transferBar->setRange(0, 1000);
-    tl->addWidget(m_transferBar);
-    m_transfer->hide();
-    auto* twrap = new QHBoxLayout;
-    twrap->setContentsMargins(8, 4, 8, 4);
-    twrap->addWidget(m_transfer);
-    layout->addLayout(twrap);
-    m_transferHide.setSingleShot(true);
-    connect(&m_transferHide, &QTimer::timeout, m_transfer, &QWidget::hide);
+    // A transfer into this folder: a thin line along the bottom of the
+    // header fills as it runs. The details are in the jobs bar below.
+    m_transferLine = new QProgressBar(m_header);
+    m_transferLine->setTextVisible(false);
+    m_transferLine->setRange(0, 1000);
+    setThemeStyle(m_transferLine, QStringLiteral(
+        "QProgressBar { background: @border; border: none; }"
+        "QProgressBar::chunk { background: @accent; }"));
+    m_transferLine->hide();
+    m_header->installEventFilter(this);
 
     m_filterBar = new QWidget(this);
     m_filterBar->setObjectName(QStringLiteral("filterBar"));
@@ -1356,63 +1329,32 @@ void Panel::markAll(bool on)
         t->model()->markAll(on);
 }
 
-void Panel::showTransfer(Job* job, const QString& text)
+void Panel::showTransfer(Job* job)
 {
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
     if (!job) {
-        // Shown: stays a moment, so it doesn't just flash.
-        const qint64 left = kTransferMinShow - (now - m_transferShownAt);
-        if (m_transfer->isVisible() && left > 0) {
-            if (!m_transferHide.isActive())
-                m_transferHide.start(int(left));
-        } else {
-            m_transfer->hide();
-        }
-        m_transferJob = nullptr;
+        m_transferLine->hide();
         return;
     }
-    m_transferHide.stop();
     const Job::Snapshot s = job->snapshot();
-    if (job != m_transferJob) {  // a new one: speed from scratch
-        if (!m_transferJob)
-            m_transferSince = now;
-        m_transferJob = job;
-        m_transferBytes = s.bytesDone;
-        m_transferMs = now;
-        m_transferSpeed = 0;
-    } else if (now - m_transferMs >= 500) {
-        const double inst = double(s.bytesDone - m_transferBytes) * 1000.0 / double(now - m_transferMs);
-        m_transferSpeed = m_transferSpeed <= 0 ? inst : m_transferSpeed * 0.6 + inst * 0.4;
-        m_transferBytes = s.bytesDone;
-        m_transferMs = now;
-    }
-    QStringList how;
-    if (s.paused)
-        how << tr("paused");
-    else if (s.state == Job::State::Scanning || s.state == Job::State::Pending)
-        how << tr("counting…");
-    else if (s.state == Job::State::Queued)
-        how << tr("waiting for its drive");
-    if (!s.current.isEmpty())
-        how << baseName(s.current).toHtmlEscaped();
-    if (!s.paused && m_transferSpeed > 1 && s.bytesTotal > 0) {
-        how << formatSpeed(m_transferSpeed);
-        how << tr("%1 left").arg(formatDuration(int64_t(double(s.bytesTotal - s.bytesDone) / m_transferSpeed)));
-    }
-    m_transferText->setText(text + (how.isEmpty() ? QString()
-                                                   : QStringLiteral("&nbsp;&nbsp;<span style=\"color:%1\">%2</span>")
-                                                         .arg(theme().dimText.name(), how.join(QStringLiteral(" · ")))));
-    m_transferText->setToolTip(job->title());
     const int permille = s.bytesTotal > 0 ? int(1000 * s.bytesDone / s.bytesTotal)
                                           : (s.filesTotal > 0 ? int(1000 * s.filesDone / s.filesTotal) : 0);
-    m_transferBar->setValue(permille);
-    m_transferPause->setIcon(IconCache::themed(s.paused ? "media-playback-start" : "media-playback-pause"));
-    m_transferPause->setToolTip(s.paused ? tr("Resume") : tr("Pause"));
-    // Quick ones (a move on one drive, a few small files) never show.
-    if (!m_transfer->isVisible() && now - m_transferSince >= kTransferDelay) {
-        m_transfer->show();
-        m_transferShownAt = now;
+    m_transferLine->setValue(permille);
+    m_transferLine->setToolTip(job->title());
+    if (m_transferLine->isHidden()) {
+        placeTransferLine();
+        m_transferLine->show();
+        m_transferLine->raise();
     }
+}
+
+bool Panel::showsTransfer() const
+{
+    return !m_transferLine->isHidden();
+}
+
+void Panel::placeTransferLine()
+{
+    m_transferLine->setGeometry(8, m_header->height() - 2, qMax(0, m_header->width() - 16), 2);
 }
 
 void Panel::markNames(const QStringList& names)
@@ -2337,6 +2279,8 @@ void Panel::disconnectMount(const QString& mountPath)
 
 bool Panel::eventFilter(QObject* obj, QEvent* e)
 {
+    if (obj == m_header && e->type() == QEvent::Resize)
+        placeTransferLine();
     if ((obj == m_filterEdit || obj == m_search) && (e->type() == QEvent::FocusIn || e->type() == QEvent::FocusOut))
         m_view->setTypingFor(e->type() == QEvent::FocusIn);
     if (e->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(e)->key() == Qt::Key_Escape &&

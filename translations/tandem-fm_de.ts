@@ -2445,31 +2445,23 @@ Enter: im Hintergrund   ·   Strg+Enter: im Terminal   ·   ↑↓: Verlauf</tra
         <translation>Alle pausieren</translation>
     </message>
     <message>
-        <source>Background operations: click to show or hide</source>
-        <translation>Hintergrundvorgänge: klicken zum Ein- oder Ausblenden</translation>
-    </message>
-    <message>
-        <source>Needs your answer</source>
-        <translation>Antwort erforderlich</translation>
-    </message>
-    <message>
-        <source>%1 operations  %2%</source>
-        <translation>%1 Vorgänge  %2%</translation>
+        <source>Less</source>
+        <translation>Weniger</translation>
     </message>
     <message numerus="yes">
-        <source>%n problem(s): click to see</source>
+        <source>%n more</source>
         <translation>
-            <numerusform>%n Problem: klicken zum Anzeigen</numerusform>
-            <numerusform>%n Probleme: klicken zum Anzeigen</numerusform>
+            <numerusform>%n weiterer</numerusform>
+            <numerusform>%n weitere</numerusform>
         </translation>
     </message>
     <message>
-        <source>Done</source>
-        <translation>Fertig</translation>
+        <source>Hide the other operations</source>
+        <translation>Die anderen Vorgänge ausblenden</translation>
     </message>
     <message>
-        <source>%1 queued</source>
-        <translation>%1 in Warteschlange</translation>
+        <source>Show all operations</source>
+        <translation>Alle Vorgänge zeigen</translation>
     </message>
     <message>
         <source>Resume all</source>
@@ -3003,18 +2995,6 @@ Enter: im Hintergrund   ·   Strg+Enter: im Terminal   ·   ↑↓: Verlauf</tra
             <numerusform>%n auf Regal %1 gelegt</numerusform>
             <numerusform>%n auf Regal %1 gelegt</numerusform>
         </translation>
-    </message>
-    <message>
-        <source>Copying %1 here from %2</source>
-        <translation>%1 wird hierher kopiert aus %2</translation>
-    </message>
-    <message>
-        <source>Moving %1 here from %2</source>
-        <translation>%1 wird hierher verschoben aus %2</translation>
-    </message>
-    <message>
-        <source>Extracting %1 here</source>
-        <translation>%1 wird hier entpackt</translation>
     </message>
     <message numerus="yes">
         <source>%n folder(s)</source>
@@ -4240,30 +4220,6 @@ F3 lädt es herunter und öffnet es</translation>
     <message>
         <source>Patterns, separated by spaces or &apos;;&apos;. Add a trailing / for folders (e.g. build/):</source>
         <translation>Muster, getrennt durch Leerzeichen oder „;“. Ein abschließendes / steht für Ordner (z. B. build/):</translation>
-    </message>
-    <message>
-        <source>paused</source>
-        <translation>pausiert</translation>
-    </message>
-    <message>
-        <source>counting…</source>
-        <translation>wird gezählt …</translation>
-    </message>
-    <message>
-        <source>waiting for its drive</source>
-        <translation>wartet auf sein Laufwerk</translation>
-    </message>
-    <message>
-        <source>%1 left</source>
-        <translation>noch %1</translation>
-    </message>
-    <message>
-        <source>Resume</source>
-        <translation>Fortsetzen</translation>
-    </message>
-    <message>
-        <source>Pause</source>
-        <translation>Pausieren</translation>
     </message>
     <message>
         <source>A name cannot contain &apos;/&apos;</source>

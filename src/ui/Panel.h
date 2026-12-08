@@ -122,7 +122,8 @@ public:
     void syncZoom();        // the slider shows the zoom of what is shown
     QFrame* selectionBar() const { return m_selectionBar; }
     // A copy, move or extraction into the shown folder, as it happens (nullptr: none).
-    void showTransfer(class Job* job, const QString& text);
+    void showTransfer(class Job* job);
+    bool showsTransfer() const;
     // The columns in their order, by name: "size 92" (its width), "-owner"
     // (hidden). Saved like this, columns added later don't upset it.
     QStringList columnLayout() const;
@@ -202,18 +203,8 @@ private:
     FileView* m_view;
     QLabel* m_status;
     QFrame* m_selectionBar = nullptr;
-    QFrame* m_transfer = nullptr;
-    QLabel* m_transferText = nullptr;
-    QProgressBar* m_transferBar = nullptr;
-    QToolButton* m_transferPause = nullptr;
-    QPointer<class Job> m_transferJob;
-    qint64 m_transferBytes = 0, m_transferMs = 0;
-    qint64 m_transferSince = 0;    // since when a transfer has been going on here
-    qint64 m_transferShownAt = 0;  // when the bar appeared
-    QTimer m_transferHide;
-    static constexpr qint64 kTransferDelay = 800;   // ms before the bar shows
-    static constexpr qint64 kTransferMinShow = 1000;  // ms it stays once shown
-    double m_transferSpeed = 0;
+    QProgressBar* m_transferLine = nullptr;
+    void placeTransferLine();
     QSlider* m_zoom = nullptr;
     QLineEdit* m_search;
     QWidget* m_filterBar;

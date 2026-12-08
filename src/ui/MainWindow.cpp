@@ -195,13 +195,13 @@ MainWindow::MainWindow(const QStringList& startPaths)
     m_vsplit->setHandleWidth(8);
     m_vsplit->addWidget(m_splitter);
     layout->addWidget(m_vsplit, 1);
+    // Running operations, between the panels and the F-keys.
+    m_jobsPanel = new JobsPanel(m_jobs, central);
+    layout->addWidget(m_jobsPanel);
 
     QWidget* fkeys = createFKeyBar();
     layout->addWidget(fkeys);
     setCentralWidget(central);
-    // Floats over the panels in the bottom-right corner, above the F-key bar.
-    m_jobsPanel = new JobsPanel(m_jobs, central);
-    m_jobsPanel->setBottomMargin(fkeys->sizeHint().height() + 14);
 
     for (Panel* p : {m_left, m_right}) {
         connect(p, &Panel::activated, this, &MainWindow::setActive);
@@ -847,35 +847,27 @@ QWidget* MainWindow::createFKeyBar()
 
 void MainWindow::updateTransfers()
 {
+    // The panel the files go to shows it too, once the jobs bar does.
     bool running = false;
     for (Panel* p : {m_left, m_right}) {
         const QString here = p->path();
         Job* found = nullptr;
-        QString text;
         for (Job* j : m_jobs->jobs()) {
             if (j->isFinished())
                 continue;
             running = true;
-            if (found)
+            if (found || !m_jobsPanel->isVisible())
                 continue;
             if (auto* c = dynamic_cast<CopyJob*>(j)) {
                 const QString dest = c->destination();
-                if (dest.isEmpty() || (dest != here && parentPath(dest) != here))
-                    continue;
-                const QStringList src = c->sources();
-                const QString what = QStringLiteral("<b>%1</b>").arg(itemsSummary(src).toHtmlEscaped());
-                const QString from = src.isEmpty() ? QString() : parentPath(src.first()).toHtmlEscaped();
-                text = (c->mode() == CopyJob::Mode::Copy ? tr("Copying %1 here from %2") : tr("Moving %1 here from %2"))
-                           .arg(what, from);
-                found = j;
+                if (!dest.isEmpty() && (dest == here || parentPath(dest) == here))
+                    found = j;
             } else if (auto* x = dynamic_cast<ExtractJob*>(j)) {
-                if (x->destination() != here)
-                    continue;
-                text = tr("Extracting %1 here").arg(QStringLiteral("<b>%1</b>").arg(baseName(x->archivePath()).toHtmlEscaped()));
-                found = j;
+                if (x->destination() == here)
+                    found = j;
             }
         }
-        p->showTransfer(found, text);
+        p->showTransfer(found);
     }
     if (!running)
         m_transferTimer->stop();
