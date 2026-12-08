@@ -1239,6 +1239,14 @@ private slots:
         QVERIFY(waited.elapsed() >= 700);
         QCOMPARE(bar->mainRow()->job(), job);
         QVERIFY(bar->mainRow()->text().contains(job->title()));
+        // The numbers sit on the right, by the buttons, not after the title.
+        QTRY_VERIFY(bar->mainRow()->text().contains("4.00 MiB"));
+        QLabel* numbers = nullptr;
+        for (QLabel* l : bar->mainRow()->findChildren<QLabel*>())
+            if (l->text().contains("4.00 MiB"))
+                numbers = l;
+        QVERIFY(numbers && numbers->isVisible());
+        QVERIFY(numbers->mapTo(bar, QPoint(0, 0)).x() > bar->width() / 2);
         QTRY_VERIFY(m_right->showsTransfer());
         QVERIFY(!m_left->showsTransfer());
 

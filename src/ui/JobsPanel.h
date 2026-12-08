@@ -24,8 +24,7 @@ public:
     JobRow(Job* job, JobManager* manager, QWidget* parent);
     void refresh();
     Job* job() const { return m_job; }
-    double speed() const;  // bytes/s, 0 once finished
-    QString text() const { return m_titleText + QLatin1Char(' ') + m_detailText; }
+    QString text() const;
 
 protected:
     void resizeEvent(QResizeEvent* e) override;
@@ -36,6 +35,7 @@ private:
     Job* m_job;
     JobManager* m_manager;
     QLabel* m_label;
+    QLabel* m_numbers;
     QProgressBar* m_bar;
     QToolButton* m_pause;
     QToolButton* m_startNow;
