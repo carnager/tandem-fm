@@ -10,6 +10,7 @@
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QGridLayout>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
@@ -19,12 +20,78 @@
 
 namespace tandem {
 
+namespace {
+
+// Enter answers only the default button, so a late focus change can't
+// answer for you. Tab, Shift+Tab and the arrow keys are a deliberate
+// choice: they move the default along the buttons as they are on screen.
+class DefaultFollowsKeys : public QObject {
+public:
+    DefaultFollowsKeys(QWidget* dialog, const QList<QPushButton*>& buttons) : QObject(dialog), m_buttons(buttons)
+    {
+        for (QPushButton* b : buttons)
+            b->installEventFilter(this);
+    }
+
+protected:
+    bool eventFilter(QObject* obj, QEvent* e) override
+    {
+        if (e->type() != QEvent::KeyPress)
+            return false;
+        auto* ke = static_cast<QKeyEvent*>(e);
+        if (ke->modifiers() & ~(Qt::ShiftModifier | Qt::KeypadModifier))
+            return false;
+        int step = 0;
+        switch (ke->key()) {
+        case Qt::Key_Tab:
+        case Qt::Key_Right:
+        case Qt::Key_Down:
+            step = 1;
+            break;
+        case Qt::Key_Backtab:
+        case Qt::Key_Left:
+        case Qt::Key_Up:
+            step = -1;
+            break;
+        default:
+            return false;
+        }
+        QList<QPushButton*> order;
+        for (QPushButton* b : std::as_const(m_buttons))
+            if (b->isVisible() && b->isEnabled())
+                order.append(b);
+        if (order.isEmpty())
+            return false;
+        auto* window = static_cast<QWidget*>(parent());
+        std::stable_sort(order.begin(), order.end(), [window](QPushButton* a, QPushButton* b) {
+            const QPoint pa = a->mapTo(window, QPoint(0, 0)), pb = b->mapTo(window, QPoint(0, 0));
+            return pa.y() != pb.y() ? pa.y() < pb.y() : pa.x() < pb.x();
+        });
+        int at = int(order.indexOf(qobject_cast<QPushButton*>(obj)));
+        for (int i = 0; i < order.size(); ++i)
+            if (order[i]->isDefault())
+                at = i;
+        QPushButton* next = order[(qMax(0, at) + step + order.size()) % order.size()];
+        next->setDefault(true);
+        next->setFocus(Qt::TabFocusReason);
+        return true;
+    }
+
+private:
+    QList<QPushButton*> m_buttons;
+};
+
+}  // namespace
+
 void keepDefaultButton(QMessageBox& box)
 {
-    const auto buttons = box.buttons();
-    for (QAbstractButton* b : buttons)
-        if (auto* p = qobject_cast<QPushButton*>(b))
+    QList<QPushButton*> buttons;
+    for (QAbstractButton* b : box.buttons())
+        if (auto* p = qobject_cast<QPushButton*>(b)) {
             p->setAutoDefault(false);
+            buttons.append(p);
+        }
+    new DefaultFollowsKeys(&box, buttons);
     if (QPushButton* d = box.defaultButton())
         d->setFocus();
 }
@@ -313,6 +380,7 @@ PromptDialog::PromptDialog(const PromptRequest& req, QWidget* parent) : QDialog(
     add(row2, tr("&Cancel operation"), Answer::Cancel);  // Esc also maps to Cancel (0)
     layout->addLayout(row1);
     layout->addLayout(row2);
+    new DefaultFollowsKeys(this, findChildren<QPushButton*>());
 }
 
 }  // namespace tandem

@@ -3070,6 +3070,43 @@ private slots:
         QCOMPARE(defaultAnswer(1000, 2000), QObject::tr("&Skip"));
     }
 
+    // Tab and the arrow keys pick another answer, and Enter then takes it.
+    void dialogKeysChooseTheAnswer()
+    {
+        auto keysThenEnter = [](QMessageBox::StandardButton start, const QList<Qt::Key>& keys) {
+            QMessageBox box(QMessageBox::Question, "Move to trash", "Move it?", QMessageBox::Yes | QMessageBox::No);
+            box.setDefaultButton(start);
+            keepDefaultButton(box);
+            box.show();
+            box.activateWindow();
+            if (!QTest::qWaitForWindowActive(&box))
+                return QMessageBox::NoButton;
+            for (Qt::Key k : keys)
+                QTest::keyClick(QApplication::focusWidget(), k);
+            QTest::keyClick(QApplication::focusWidget(), Qt::Key_Return);
+            return box.standardButton(box.clickedButton());
+        };
+        QCOMPARE(keysThenEnter(QMessageBox::Yes, {}), QMessageBox::Yes);
+        QCOMPARE(keysThenEnter(QMessageBox::Yes, {Qt::Key_Tab}), QMessageBox::No);
+        QCOMPARE(keysThenEnter(QMessageBox::No, {Qt::Key_Left}), QMessageBox::Yes);
+        QCOMPARE(keysThenEnter(QMessageBox::No, {Qt::Key_Left, Qt::Key_Right}), QMessageBox::No);
+        QCOMPARE(keysThenEnter(QMessageBox::Yes, {Qt::Key_Down, Qt::Key_Down}), QMessageBox::Yes);  // wraps
+
+        // The job prompts too, over both rows of buttons.
+        PromptRequest req;
+        req.kind = PromptRequest::Kind::Error;
+        req.srcPath = "/a/f";
+        PromptDialog dlg(req, nullptr);
+        int result = -1;
+        QObject::connect(&dlg, &QDialog::finished, [&result](int r) { result = r; });
+        dlg.show();
+        dlg.activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(&dlg));
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_Right);  // Retry -> Skip
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_Return);
+        QTRY_COMPARE(result, int(Answer::Skip));
+    }
+
     // macOS: a button's underlined letter presses it (alone, or with Option
     // in a text field). Installed here by hand; Linux has it built in.
     void dialogLetterKeys()
