@@ -129,7 +129,7 @@
 <context>
     <name>tandem::JobsPanel</name>
     <message numerus="yes">
-        <source>%n problem(s): click to see</source>
+        <source>%n more</source>
         <translation type="unfinished">
             <numerusform></numerusform>
             <numerusform></numerusform>

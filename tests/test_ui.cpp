@@ -7,6 +7,7 @@
 #include "ui/DirTab.h"
 #include "ui/KeyButton.h"
 #include "core/Permissions.h"
+#include "ui/JobManager.h"
 #include "ui/JobsPanel.h"
 #include "ui/PickWindow.h"
 #include "ui/ShelfPanel.h"
@@ -1211,36 +1212,56 @@ private slots:
         QTRY_VERIFY(!QFile::exists(L("to-move.txt")));  // moved, not copied
     }
 
-    // A transfer shows in the panel it goes to; a drag says what dropping would do.
+    // Operations show in one bar above the F-keys, and the panel the files
+    // go to fills a line under its header; a drag says what dropping would do.
     void transfersWhereTheyHappen()
     {
         QTemporaryDir tmp;
         writeFile(tmp.filePath("big.bin"), QByteArray(4 << 20, 'b'));
-        CopyJob job(CopyJob::Mode::Copy, {tmp.filePath("big.bin")}, R());
-        job.setPaused(true);
-        job.start();
-        QTRY_VERIFY(job.snapshot().paused);
-        // Not at once: quick ones never show. Below the list, so the rows
-        // on screen stay where they are.
-        m_right->showTransfer(&job, "Copying <b>big.bin</b> here from /tmp");
-        auto* strip = m_right->findChild<QFrame*>("transfer");
-        QVERIFY(strip && !strip->isVisible());
-        const int listTop = m_right->view()->mapTo(m_right, QPoint(0, 0)).y();
-        // Reported again and again, as the window's timer does: shows after 0.8 s.
+        writeFile(tmp.filePath("second.bin"), QByteArray(4 << 20, 's'));
+        auto* jobs = m_window->findChild<JobManager*>();
+        auto* bar = m_window->findChild<JobsPanel*>();
+        QVERIFY(jobs && bar && !bar->isVisible());
+        auto* job = new CopyJob(CopyJob::Mode::Copy, {tmp.filePath("big.bin")}, R());
+        job->setPaused(true);
         QElapsedTimer waited;
         waited.start();
-        QTRY_VERIFY_WITH_TIMEOUT((m_right->showTransfer(&job, "Copying <b>big.bin</b> here from /tmp"), strip->isVisible()), 3000);
+        jobs->add(job);
+        // Not at once: quick ones never show.
+        QVERIFY(!bar->isVisible());
+        QVERIFY(!m_right->showsTransfer());
+        QTRY_VERIFY_WITH_TIMEOUT(bar->isVisible(), 3000);
         QVERIFY(waited.elapsed() >= 700);
-        QVERIFY(strip->findChild<QLabel*>()->text().contains("paused"));
-        QTest::qWait(50);
-        QCOMPARE(m_right->view()->mapTo(m_right, QPoint(0, 0)).y(), listTop);
-        QVERIFY(strip->mapTo(m_right, QPoint(0, 0)).y() > listTop);
-        // Done: it stays a moment, then goes.
-        m_right->showTransfer(nullptr, {});
-        QVERIFY(strip->isVisible());
-        QTRY_VERIFY(!strip->isVisible());
-        job.cancel();
-        QTRY_VERIFY(job.isFinished());
+        QCOMPARE(bar->mainRow()->job(), job);
+        QVERIFY(bar->mainRow()->text().contains(job->title()));
+        QTRY_VERIFY(m_right->showsTransfer());
+        QVERIFY(!m_left->showsTransfer());
+
+        // A second one waits its turn: the bar keeps the running one and
+        // offers the other above it.
+        auto* second = new CopyJob(CopyJob::Mode::Copy, {tmp.filePath("second.bin")}, L());
+        second->setPaused(true);
+        jobs->add(second);
+        QTest::qWait(250);
+        QCOMPARE(bar->mainRow()->job(), job);
+        auto rowOf = [bar](Job* j) {
+            for (JobRow* r : bar->findChildren<JobRow*>())
+                if (r->job() == j)
+                    return r;
+            return static_cast<JobRow*>(nullptr);
+        };
+        QVERIFY(rowOf(second) && !rowOf(second)->isVisible());
+        bar->setExpanded(true);
+        QVERIFY(rowOf(second)->isVisible());
+        QVERIFY(rowOf(second)->mapTo(bar, QPoint(0, 0)).y() < bar->mainRow()->mapTo(bar, QPoint(0, 0)).y());
+        bar->setExpanded(false);
+        QVERIFY(!rowOf(second)->isVisible());
+
+        // Cancelled: both go, and so do the bar and the line.
+        jobs->dismiss(second);
+        jobs->dismiss(job);
+        QTRY_VERIFY(!m_right->showsTransfer());
+        QTRY_VERIFY_WITH_TIMEOUT(!bar->isVisible(), 5000);
 
         m_left->navigate(L());
         QTRY_COMPARE(leftModel()->path(), L());
