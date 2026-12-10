@@ -102,6 +102,7 @@ private:
     bool m_searchChosen = false;  // Search picked with Tab or a click, not because no key fits
     QString m_placeholder;        // as open() got it; Search mode says what it searches
     QListView* m_list;
+    QLabel* m_empty = nullptr;
     QLabel* m_footer;
     PopupModel* m_model;
     QList<PopupItem> m_items;

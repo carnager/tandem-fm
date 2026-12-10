@@ -262,6 +262,14 @@ FuzzyPopup::FuzzyPopup(QWidget* window) : QFrame(window)
     m_list->setUniformItemSizes(false);
     m_list->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     m_list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    auto* emptyLayout = new QVBoxLayout(m_list->viewport());
+    emptyLayout->setContentsMargins(12, 8, 12, 8);
+    m_empty = new QLabel(tr("No matches"), m_list->viewport());
+    m_empty->setAlignment(Qt::AlignCenter);
+    m_empty->setAttribute(Qt::WA_TransparentForMouseEvents);
+    setThemeStyle(m_empty, QStringLiteral("color: @dimText;"));
+    m_empty->hide();
+    emptyLayout->addWidget(m_empty, 1, Qt::AlignCenter);
     layout->addWidget(m_list, 1);
     m_footer = new QLabel(this);
     m_footer->setWordWrap(true);  // never cut off
@@ -390,6 +398,7 @@ void FuzzyPopup::refilter()
             if (exact > 0)
                 keyed.move(exact, 0);
             m_model->set(&m_shown, keyed);
+            m_empty->hide();
             m_list->setCurrentIndex(m_model->index(0));
             place();
             if (keyed.size() == 1 && exact >= 0)
@@ -420,7 +429,7 @@ void FuzzyPopup::refilter()
             if (s < 0)
                 continue;
         }
-        rows.append({i, pos});
+        rows.append({i, pos, {}});
         scores.append(s + it.bonus);
     }
     if (!q.isEmpty()) {
@@ -448,6 +457,7 @@ void FuzzyPopup::refilter()
         }
     }
     m_model->set(&m_shown, rows);
+    m_empty->setVisible(m_model->rowCount() == 0);
     if (m_model->rowCount() > 0)
         m_list->setCurrentIndex(m_model->index(0));
     place();
@@ -500,9 +510,10 @@ void FuzzyPopup::place()
         setGeometry(qBound(10, at.x() - 6, w->width() - dw - 10), at.y(), dw, h);
         return;
     }
-    m_list->setFixedHeight(qMax(listHeight + 4, 40));
+    const int topY = qMin(72, w->height() / 8);
+    m_list->setFixedHeight(qBound(40, listHeight + 4, qMax(120, w->height() - topY - 110)));
     adjustSize();
-    setGeometry((w->width() - width) / 2, qMin(72, w->height() / 8), width, sizeHint().height());
+    setGeometry((w->width() - width) / 2, topY, width, sizeHint().height());
 }
 
 void FuzzyPopup::activate()
@@ -524,8 +535,11 @@ bool FuzzyPopup::eventFilter(QObject* obj, QEvent* e)
     if (obj != m_edit)
         return false;
     if (e->type() == QEvent::FocusOut) {
-        if (!m_list->underMouse())
+        if (!m_list->underMouse()) {
             hide();
+            m_anchor = nullptr;
+            m_over = false;
+        }
         return false;
     }
     if (e->type() == QEvent::ShortcutOverride) {

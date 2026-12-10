@@ -2,10 +2,12 @@
 #include "ui/FileModel.h"
 
 #include "core/Util.h"
+#include "ui/Dialogs.h"
+#include "ui/DialogSize.h"
 #include "ui/IconCache.h"
 #include "ui/Theme.h"
-#include "ui/DialogSize.h"
 
+#include <QApplication>
 #include <QDateTime>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -65,6 +67,7 @@ TrashDialog::TrashDialog(QWidget* parent) : QDialog(parent)
     m_filter->setPlaceholderText(tr("Find by name or where it came from"));
     m_filter->setClearButtonEnabled(true);
     m_filter->setMinimumWidth(320);
+    m_filter->installEventFilter(this);
     top->addWidget(m_filter);
     layout->addLayout(top);
 
@@ -79,7 +82,7 @@ TrashDialog::TrashDialog(QWidget* parent) : QDialog(parent)
     m_list->header()->resizeSection(From, 330);
     m_list->header()->resizeSection(Deleted, 130);
     m_list->header()->resizeSection(Size, 90);
-    m_list->setStyleSheet(QStringLiteral("QTreeWidget::item { padding: 3px 2px; }"));
+    setThemeStyle(m_list, QStringLiteral("QTreeWidget::item { padding: 3px 2px; }"));
     m_list->installEventFilter(this);
     m_list->sortByColumn(Deleted, Qt::DescendingOrder);  // the latest first
     m_list->headerItem()->setTextAlignment(Size, Qt::AlignRight | Qt::AlignVCenter);
@@ -97,7 +100,8 @@ TrashDialog::TrashDialog(QWidget* parent) : QDialog(parent)
     m_delete = new QPushButton(tr("Delete permanently"), this);
     m_delete->setAutoDefault(false);
     m_restore = new QPushButton(tr("Restore"), this);
-    m_restore->setDefault(true);
+    m_restore->setAutoDefault(false);
+    m_restore->setDefault(false);
     auto* close = new QPushButton(tr("Close"), this);
     close->setAutoDefault(false);
     bottom->addWidget(close);
@@ -112,11 +116,14 @@ TrashDialog::TrashDialog(QWidget* parent) : QDialog(parent)
     connect(m_delete, &QPushButton::clicked, this, [this] { deleteSelected(true); });
     connect(close, &QPushButton::clicked, this, &QDialog::accept);
     connect(m_empty, &QPushButton::clicked, this, [this] {
-        if (QMessageBox::warning(this, tr("Empty trash"),
-                                 plural(tr("Delete all %n item(s) in the trash for good? This cannot be undone.", nullptr,
-                                           int(m_items.size())),
-                                        int(m_items.size())),
-                                 QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Yes)
+        QMessageBox box(QMessageBox::Warning, tr("Empty trash"),
+                        plural(tr("Delete all %n item(s) in the trash for good? This cannot be undone.", nullptr,
+                                  int(m_items.size())),
+                               int(m_items.size())),
+                        QMessageBox::Yes | QMessageBox::Cancel, this);
+        box.setDefaultButton(QMessageBox::Cancel);
+        keepDefaultButton(box);
+        if (box.exec() != QMessageBox::Yes)
             return;
         const QList<TrashItem> all = m_items;
         run([all] { return deleteTrashItems(all); }, tr("The trash is empty"));
@@ -171,7 +178,8 @@ void TrashDialog::fill()
     m_list->setSortingEnabled(true);
     if (m_list->topLevelItemCount() && m_list->selectedItems().isEmpty()) {
         m_list->setCurrentItem(m_list->topLevelItem(0));  // Enter and Del work right away
-        m_list->setFocus();
+        if (!m_filter->hasFocus())
+            m_list->setFocus();
     }
     m_summary->setText(m_items.isEmpty() ? tr("The trash is empty")
                                          : plural(tr("%n item(s)", nullptr, int(m_items.size())), int(m_items.size())) +
@@ -227,17 +235,45 @@ void TrashDialog::deleteSelected(bool confirm)
     const QList<TrashItem> items = selectedItems();
     if (items.isEmpty() || m_loading)
         return;
-    if (confirm &&
-        QMessageBox::warning(this, tr("Delete permanently"),
-                             plural(tr("Delete %n item(s) permanently? This cannot be undone.", nullptr, int(items.size())),
-                                    int(items.size())),
-                             QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Yes)
-        return;
+    if (confirm) {
+        QMessageBox box(QMessageBox::Warning, tr("Delete permanently"),
+                        plural(tr("Delete %n item(s) permanently? This cannot be undone.", nullptr, int(items.size())),
+                               int(items.size())),
+                        QMessageBox::Yes | QMessageBox::Cancel, this);
+        box.setDefaultButton(QMessageBox::Cancel);
+        keepDefaultButton(box);
+        if (box.exec() != QMessageBox::Yes)
+            return;
+    }
     run([items] { return deleteTrashItems(items); }, {});
 }
 
 bool TrashDialog::eventFilter(QObject* obj, QEvent* e)
 {
+    if (obj == m_filter && e->type() == QEvent::KeyPress) {
+        auto* k = static_cast<QKeyEvent*>(e);
+        switch (k->key()) {
+        case Qt::Key_Up:
+        case Qt::Key_Down:
+        case Qt::Key_PageUp:
+        case Qt::Key_PageDown:
+            QApplication::sendEvent(m_list, e);
+            return true;
+        case Qt::Key_Return:
+        case Qt::Key_Enter:
+            if (m_list->topLevelItemCount() > 0)
+                m_list->setFocus();
+            return true;
+        case Qt::Key_Escape:
+            if (!m_filter->text().isEmpty()) {
+                m_filter->clear();
+                return true;
+            }
+            break;
+        default:
+            break;
+        }
+    }
     if (obj == m_list && e->type() == QEvent::KeyPress) {
         auto* k = static_cast<QKeyEvent*>(e);
         if (k->key() == Qt::Key_Delete) {
