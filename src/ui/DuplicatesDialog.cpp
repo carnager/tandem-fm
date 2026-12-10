@@ -1,9 +1,10 @@
 #include "ui/DuplicatesDialog.h"
 
 #include "core/Util.h"
+#include "ui/Dialogs.h"
+#include "ui/DialogSize.h"
 #include "ui/IconCache.h"
 #include "ui/Theme.h"
-#include "ui/DialogSize.h"
 
 #include <QButtonGroup>
 #include <QCheckBox>
@@ -12,6 +13,7 @@
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
+#include <QMessageBox>
 #include <QPointer>
 #include <QPushButton>
 #include <QThreadPool>
@@ -112,6 +114,28 @@ DuplicatesDialog::DuplicatesDialog(QString here, QString other, QWidget* parent)
         const QStringList paths = ticked();
         if (paths.isEmpty())
             return;
+        bool wholeGroup = false;
+        for (int g = 0; g < m_tree->topLevelItemCount(); ++g) {
+            QTreeWidgetItem* head = m_tree->topLevelItem(g);
+            int n = 0;
+            for (int i = 0; i < head->childCount(); ++i)
+                if (head->child(i)->checkState(0) == Qt::Checked)
+                    ++n;
+            if (n > 0 && n == head->childCount()) {
+                wholeGroup = true;
+                break;
+            }
+        }
+        if (wholeGroup) {
+            QMessageBox box(QMessageBox::Warning, tr("Move every copy to the trash?"),
+                            tr("In at least one group, every copy is ticked and none will be kept. Move all ticked "
+                               "files to the trash anyway?"),
+                            QMessageBox::Yes | QMessageBox::Cancel, this);
+            box.setDefaultButton(QMessageBox::Cancel);
+            keepDefaultButton(box);
+            if (box.exec() != QMessageBox::Yes)
+                return;
+        }
         emit trashRequested(paths);
         // Out of the results; groups with one file left aren't duplicates anymore.
         for (DuplicateGroup& g : m_groups)

@@ -6,6 +6,7 @@
 #include <QComboBox>
 #include <QDialog>
 #include <QKeyEvent>
+#include <QKeySequenceEdit>
 #include <QLineEdit>
 #include <QPlainTextEdit>
 #include <QTextEdit>
@@ -38,7 +39,7 @@ bool takesText(const QWidget* w)
     if (auto* c = qobject_cast<const QComboBox*>(w))
         return c->isEditable();
     return qobject_cast<const QTextEdit*>(w) || qobject_cast<const QPlainTextEdit*>(w) ||
-           qobject_cast<const QAbstractSpinBox*>(w);
+           qobject_cast<const QAbstractSpinBox*>(w) || qobject_cast<const QKeySequenceEdit*>(w);
 }
 
 class DialogKeys : public QObject {

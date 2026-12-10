@@ -2,6 +2,7 @@
 
 #include "core/Util.h"
 #include "core/DesktopApps.h"
+#include "ui/Dialogs.h"
 #include "ui/MultiRenameDialog.h"
 
 #include <QFile>
@@ -77,14 +78,14 @@ QStringList EditNamesSession::editorCommand(const QString& file, QString* error)
             return argv << file;
         const QString terminal = DesktopApps::instance().defaultTerminal();
         if (terminal.isEmpty()) {
-            *error = QObject::tr("No terminal found for $EDITOR. Set tools/terminal or tools/nameEditor.");
+            *error = QObject::tr("No terminal found for $EDITOR. Choose one in Settings › Tools.");
             return {};
         }
         return DesktopApps::terminalCommand(terminal, argv << file);
     }
     if (!QStandardPaths::findExecutable(QStringLiteral("kate")).isEmpty())
         return {QStringLiteral("kate"), QStringLiteral("-b"), file};
-    *error = QObject::tr("No editor configured. Set $EDITOR, or tools/nameEditor to a command that waits.");
+    *error = QObject::tr("No editor configured. Set $EDITOR, or set a command in Settings › Tools.");
     return {};
 }
 
@@ -170,6 +171,8 @@ void EditNamesSession::editorFinished()
         box.setInformativeText(tr("Each line is one file, in the same order. Don't add or remove lines."));
         QPushButton* again = box.addButton(tr("Edit again"), QMessageBox::AcceptRole);
         box.addButton(QMessageBox::Cancel);
+        box.setDefaultButton(again);
+        keepDefaultButton(box);
         box.exec();
         if (box.clickedButton() == again)
             openEditor();  // the file still holds the user's edits
@@ -182,8 +185,8 @@ void EditNamesSession::editorFinished()
     if (plan.changes == 0 && plan.problems == 0) {
         // An editor that returns at once (GUI app forking away) looks the same.
         if (m_clock.elapsed() < 1500)
-            emit message(tr("The editor returned immediately. Set tools/nameEditor to a command that waits "
-                            "(e.g. “kate -b”)."),
+            emit message(tr("The editor returned immediately. Set “Renaming in an editor” in Settings › Tools to a "
+                            "command that waits (e.g. “kate -b”)."),
                          true);
         else
             emit message(tr("No names changed"), false);

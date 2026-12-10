@@ -11,6 +11,7 @@
 #include <QHeaderView>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QMenu>
 #include <QMessageBox>
 #include <QPainter>
 #include <QPointer>
@@ -90,7 +91,7 @@ DiskUsageDialog::DiskUsageDialog(QString root, bool remote, QWidget* parent)
     m_list->header()->resizeSection(Files, 90);
     m_list->headerItem()->setTextAlignment(Size, Qt::AlignRight | Qt::AlignVCenter);
     m_list->headerItem()->setTextAlignment(Files, Qt::AlignRight | Qt::AlignVCenter);
-    m_list->setStyleSheet(QStringLiteral("QTreeWidget::item { padding: 4px 2px; }"));
+    setThemeStyle(m_list, QStringLiteral("QTreeWidget::item { padding: 4px 2px; }"));
     m_list->installEventFilter(this);
     layout->addWidget(m_list, 1);
 
@@ -102,6 +103,8 @@ DiskUsageDialog::DiskUsageDialog(QString root, bool remote, QWidget* parent)
     bottom->addWidget(keys, 1);
     m_show = new QPushButton(tr("Show in panel"), this);
     m_delete = new QPushButton(m_remote ? tr("Delete") : tr("Move to trash"), this);
+    m_show->setEnabled(false);
+    m_delete->setEnabled(false);
     auto* close = new QPushButton(tr("Close"), this);
     for (QPushButton* b : {m_show, m_delete})
         b->setAutoDefault(false);
@@ -110,6 +113,13 @@ DiskUsageDialog::DiskUsageDialog(QString root, bool remote, QWidget* parent)
     bottom->addWidget(m_delete);
     bottom->addWidget(m_show);
     layout->addLayout(bottom);
+    auto updateActions = [this] {
+        const bool has = !m_counting && selectedNode() != nullptr;
+        m_show->setEnabled(has);
+        m_delete->setEnabled(has);
+    };
+    connect(m_list, &QTreeWidget::itemSelectionChanged, this, updateActions);
+    connect(m_list, &QTreeWidget::currentItemChanged, this, updateActions);
     connect(close, &QPushButton::clicked, this, &QDialog::accept);
     connect(m_show, &QPushButton::clicked, this, [this] {
         if (UsageNode* n = selectedNode()) {
@@ -190,21 +200,49 @@ void DiskUsageDialog::fill()
     QList<UsageNode*> chain;
     for (UsageNode* n = m_current; n; n = n->parent)
         chain.prepend(n);
-    for (int i = 0; i < chain.size(); ++i) {
-        if (i)
-            m_crumbs->addWidget(new QLabel(QStringLiteral("›"), this));
+    auto addCrumb = [&](UsageNode* node, bool last) {
         auto* b = new QToolButton(this);
-        b->setText(i == 0 ? chain[i]->name : chain[i]->name);
+        b->setText(node->name);
+        b->setToolTip(node->path());
         b->setAutoRaise(true);
         b->setFocusPolicy(Qt::NoFocus);
-        if (i == chain.size() - 1) {
+        if (last) {
             QFont f = b->font();
             f.setBold(true);
             b->setFont(f);
         }
-        UsageNode* target = chain[i];
-        connect(b, &QToolButton::clicked, this, [this, target] { enter(target); });
+        connect(b, &QToolButton::clicked, this, [this, node] { enter(node); });
         m_crumbs->addWidget(b);
+    };
+    // Collapse deep middle ancestors into a "…" menu so long paths don't widen the dialog.
+    constexpr int kMaxCrumbs = 5;
+    if (chain.size() > kMaxCrumbs) {
+        addCrumb(chain.first(), false);
+        m_crumbs->addWidget(new QLabel(QStringLiteral("›"), this));
+        auto* more = new QToolButton(this);
+        more->setText(QStringLiteral("…"));
+        more->setAutoRaise(true);
+        more->setFocusPolicy(Qt::NoFocus);
+        more->setPopupMode(QToolButton::InstantPopup);
+        setThemeStyle(more, QStringLiteral("QToolButton::menu-indicator { image: none; width: 0px; }"));
+        auto* menu = new QMenu(more);
+        const int tailStart = int(chain.size()) - (kMaxCrumbs - 2);
+        for (int i = 1; i < tailStart; ++i) {
+            UsageNode* node = chain[i];
+            menu->addAction(node->name, this, [this, node] { enter(node); });
+        }
+        more->setMenu(menu);
+        m_crumbs->addWidget(more);
+        for (int i = tailStart; i < chain.size(); ++i) {
+            m_crumbs->addWidget(new QLabel(QStringLiteral("›"), this));
+            addCrumb(chain[i], i == chain.size() - 1);
+        }
+    } else {
+        for (int i = 0; i < chain.size(); ++i) {
+            if (i)
+                m_crumbs->addWidget(new QLabel(QStringLiteral("›"), this));
+            addCrumb(chain[i], i == chain.size() - 1);
+        }
     }
     m_crumbs->addStretch(1);
 
