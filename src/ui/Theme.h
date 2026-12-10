@@ -66,6 +66,7 @@ struct ThemeInfo {
     QString id, name;
     bool dark = true;
     bool builtIn = true;
+    QColor window, base, accent;
 };
 QList<ThemeInfo> availableThemes();
 QString themesFolder();

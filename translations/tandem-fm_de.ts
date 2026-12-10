@@ -5710,10 +5710,6 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Rechts</translation>
     </message>
     <message>
-        <source>In the file lists</source>
-        <translation>In den Dateilisten</translation>
-    </message>
-    <message>
         <source>Show Git status (changed, new, ignored files)</source>
         <translation>Git-Status zeigen (geänderte, neue, ignorierte Dateien)</translation>
     </message>
@@ -5802,6 +5798,18 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Datum</translation>
     </message>
     <message>
+        <source>Theme &amp; language</source>
+        <translation>Farbschema &amp; Sprache</translation>
+    </message>
+    <message>
+        <source>Fonts &amp; size</source>
+        <translation>Schriften &amp; Größe</translation>
+    </message>
+    <message>
+        <source>File lists</source>
+        <translation>Dateilisten</translation>
+    </message>
+    <message>
         <source>Relative (2 h ago, Yesterday)</source>
         <translation>Relativ (vor 2 Std., Gestern)</translation>
     </message>
@@ -5812,6 +5820,10 @@ F3 lädt es herunter und öffnet es</translation>
     <message>
         <source>The exact time is always in the tooltip.</source>
         <translation>Die genaue Zeit steht immer im Tooltip.</translation>
+    </message>
+    <message>
+        <source>Window &amp; preview</source>
+        <translation>Fenster &amp; Vorschau</translation>
     </message>
     <message>
         <source>Keyboard</source>
@@ -5832,6 +5844,10 @@ F3 lädt es herunter und öffnet es</translation>
     <message>
         <source>Letters are commands, as in vim and yazi: j k h l to move, v for visual mode, y x p to copy, cut and paste, d to trash, r to rename, a to create, t q for tabs, / to search, : for the palette. F1 lists them all. Typing no longer starts the quick search.</source>
         <translation>Buchstaben sind Befehle, wie in vim und yazi: j k h l zum Bewegen, v für den visuellen Modus, y x p zum Kopieren, Ausschneiden und Einfügen, d in den Papierkorb, r zum Umbenennen, a zum Anlegen, t q für Tabs, / zum Suchen, : für die Palette. F1 zeigt alle. Tippen startet nicht mehr die Schnellsuche.</translation>
+    </message>
+    <message>
+        <source>Drag and drop</source>
+        <translation>Ziehen und Ablegen</translation>
     </message>
     <message>
         <source>Only on the same drive</source>
@@ -5880,6 +5896,10 @@ F3 lädt es herunter und öffnet es</translation>
     <message>
         <source>Folders (left  │  right)</source>
         <translation>Ordner (links  │  rechts)</translation>
+    </message>
+    <message>
+        <source>No workspaces saved yet. Save the open tabs below to create one.</source>
+        <translation>Noch keine Arbeitsbereiche gespeichert. Speichere unten die offenen Tabs, um einen anzulegen.</translation>
     </message>
     <message>
         <source>Each workspace needs a name of its own.</source>
@@ -5976,6 +5996,14 @@ F3 lädt es herunter und öffnet es</translation>
     <message>
         <source>Found automatically (else diff -u)</source>
         <translation>Automatisch gefunden (sonst diff -u)</translation>
+    </message>
+    <message>
+        <source>Installed</source>
+        <translation>Installiert</translation>
+    </message>
+    <message>
+        <source>External programs</source>
+        <translation>Externe Programme</translation>
     </message>
     <message>
         <source>Used by the sync dialog&apos;s Enter.</source>

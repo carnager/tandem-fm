@@ -492,8 +492,10 @@ QByteArray themeJson(const Theme& t)
 
 QList<ThemeInfo> availableThemes()
 {
-    QList<ThemeInfo> out{{QStringLiteral("tandem-dark"), QStringLiteral("Tandem Dark"), true, true},
-                         {QStringLiteral("tandem-light"), QStringLiteral("Tandem Light"), false, true}};
+    const Theme dark = builtinDark();
+    const Theme light = builtinLight();
+    QList<ThemeInfo> out{{dark.id, dark.name, true, true, dark.window, dark.base, dark.accent},
+                         {light.id, light.name, false, true, light.window, light.base, light.accent}};
     QSet<QString> seen{out[0].id, out[1].id};
     QList<ThemeInfo> more;
     for (const QString& dir : themeFolders()) {
@@ -503,7 +505,7 @@ QList<ThemeInfo> availableThemes()
             if (seen.contains(fi.completeBaseName()) || !loadThemeFile(fi.filePath(), t))
                 continue;
             seen.insert(t.id);
-            more.append({t.id, t.name, t.dark, builtIn});
+            more.append({t.id, t.name, t.dark, builtIn, t.window, t.base, t.accent});
         }
     }
     std::sort(more.begin(), more.end(),
