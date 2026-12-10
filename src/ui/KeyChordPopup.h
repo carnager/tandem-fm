@@ -51,6 +51,7 @@ protected:
     void keyPressEvent(QKeyEvent* e) override;
     void focusOutEvent(QFocusEvent* e) override;
     bool event(QEvent* e) override;
+    bool eventFilter(QObject* obj, QEvent* e) override;
 
 private:
     void type(const QString& keys);

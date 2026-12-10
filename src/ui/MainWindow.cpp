@@ -93,6 +93,7 @@
 #include <QScrollArea>
 #include <QSet>
 #include <QSettings>
+#include <QTextDocument>
 #include <QSplitter>
 #include <QVBoxLayout>
 
@@ -119,10 +120,11 @@ protected:
     void resizeEvent(QResizeEvent* e) override
     {
         QLabel::resizeEvent(e);
-        QLabel probe;
-        probe.setFont(font());
-        probe.setText(m_full);
-        const QString want = probe.sizeHint().width() <= width() ? m_full : m_brief;
+        QTextDocument doc;
+        doc.setDocumentMargin(0);
+        doc.setDefaultFont(font());
+        doc.setHtml(m_full);
+        const QString want = doc.idealWidth() <= width() ? m_full : m_brief;
         if (text() != want)
             setText(want);
     }
@@ -1967,8 +1969,13 @@ QWidget* MainWindow::createTopBar(QWidget* parent)
     m_searchField->setObjectName(QStringLiteral("searchField"));
     m_searchField->setFocusPolicy(Qt::NoFocus);
     m_searchField->setCursor(Qt::IBeamCursor);
-    m_searchField->setMinimumWidth(420);
-    m_searchField->setMaximumWidth(560);
+    auto sizeSearchField = [this] {
+        const double s = interfaceScale();
+        m_searchField->setMinimumWidth(qRound(260 * s));
+        m_searchField->setMaximumWidth(qRound(560 * s));
+    };
+    sizeSearchField();
+    connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, m_searchField, sizeSearchField);
     m_searchField->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     connect(m_searchField, &QPushButton::clicked, this, &MainWindow::commandPalette);
     // Its key on the right, like the key caps in the lists (set by updateFKeys).
