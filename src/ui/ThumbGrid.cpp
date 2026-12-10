@@ -12,7 +12,10 @@
 
 #include <QApplication>
 #include <QContextMenuEvent>
-#include <QFileInfo>
+#include <QDragEnterEvent>
+#include <QDragLeaveEvent>
+#include <QDragMoveEvent>
+#include <QDropEvent>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -25,6 +28,13 @@ ThumbGrid::ThumbGrid(FileView* view) : QWidget(view->viewport()), m_view(view)
 {
     setAttribute(Qt::WA_OpaquePaintEvent);
     setFocusPolicy(Qt::NoFocus);  // the list keeps the keys
+    setAcceptDrops(true);
+    setFont(theme().listFont);
+    connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, this, [this] {
+        setFont(theme().listFont);
+        relayout();
+        update();
+    });
     m_scroll = new QScrollBar(Qt::Vertical, this);
     m_scroll->setFocusPolicy(Qt::NoFocus);
     connect(m_scroll, &QScrollBar::valueChanged, this, qOverload<>(&QWidget::update));
@@ -117,6 +127,8 @@ void ThumbGrid::relayout()
     const int n = m ? m->count() : 0;
     const int rows = (n + columns() - 1) / columns();
     const int content = spacing() + rows * (cell().height() + spacing());
+    const bool needScroll = content > height();
+    m_scroll->setVisible(needScroll);
     m_scroll->setGeometry(width() - m_scroll->sizeHint().width(), 0, m_scroll->sizeHint().width(), height());
     m_scroll->setRange(0, qMax(0, content - height()));
     m_scroll->setPageStep(height());
@@ -279,7 +291,8 @@ void ThumbGrid::wheelEvent(QWheelEvent* e)
             emit m_view->zoomStepRequested(dy > 0 ? 1 : -1);
         return;
     }
-    m_scroll->setValue(m_scroll->value() - e->angleDelta().y());
+    const int dy = !e->pixelDelta().isNull() ? e->pixelDelta().y() : e->angleDelta().y();
+    m_scroll->setValue(m_scroll->value() - dy);
 }
 
 void ThumbGrid::mousePressEvent(QMouseEvent* e)
@@ -326,6 +339,26 @@ void ThumbGrid::contextMenuEvent(QContextMenuEvent* e)
     if (row >= 0)
         m_view->setCurrentRow(row);
     emit m_view->contextMenuRequested(e->globalPos(), row);
+}
+
+void ThumbGrid::dragEnterEvent(QDragEnterEvent* e)
+{
+    QApplication::sendEvent(m_view->viewport(), e);
+}
+
+void ThumbGrid::dragMoveEvent(QDragMoveEvent* e)
+{
+    QApplication::sendEvent(m_view->viewport(), e);
+}
+
+void ThumbGrid::dragLeaveEvent(QDragLeaveEvent* e)
+{
+    QApplication::sendEvent(m_view->viewport(), e);
+}
+
+void ThumbGrid::dropEvent(QDropEvent* e)
+{
+    QApplication::sendEvent(m_view->viewport(), e);
 }
 
 }  // namespace tandem

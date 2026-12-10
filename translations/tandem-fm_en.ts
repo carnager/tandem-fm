@@ -278,6 +278,13 @@
 <context>
     <name>tandem::Panel</name>
     <message numerus="yes">
+        <source>%n file(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>%n folder(s)</source>
         <translation type="unfinished">
             <numerusform></numerusform>

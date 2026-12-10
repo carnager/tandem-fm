@@ -45,6 +45,7 @@ protected:
     int m_ascent = 12;
     qint64 m_scale = 1;
     bool m_syncing = false;
+    int m_wheelRemainder = 0;
     qint64 m_hlStart = -1, m_hlLen = 0;
 };
 

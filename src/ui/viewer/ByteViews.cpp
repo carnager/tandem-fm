@@ -93,9 +93,18 @@ void ByteViewBase::wheelEvent(QWheelEvent* e)
         zoom(e->angleDelta().y() > 0 ? 1 : -1);
         return;
     }
-    const int steps = -e->angleDelta().y() / 40;  // 3 rows per notch
-    if (steps)
+    const int delta = e->angleDelta().y();
+    if (!delta)
+        return;
+    // Accumulate fine touchpad scroll events so small deltas aren't lost.
+    if ((delta > 0) != (m_wheelRemainder > 0))
+        m_wheelRemainder = 0;
+    m_wheelRemainder += delta;
+    const int steps = -m_wheelRemainder / 40;  // 3 rows per notch
+    if (steps) {
+        m_wheelRemainder += steps * 40;
         scrollRows(steps);
+    }
 }
 
 // ---------------------------------------------------------- TextScrollView

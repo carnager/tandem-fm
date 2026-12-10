@@ -5,6 +5,7 @@
 #include "core/Archive.h"
 #include "core/DirLister.h"
 #include "core/Util.h"
+#include "ui/Theme.h"
 
 #include <QDateTime>
 #include <QFile>
@@ -386,13 +387,14 @@ QImage renderFontSample(const QByteArray& fontData, QString* familyOut)
     const QStringList families = QFontDatabase::applicationFontFamilies(id);
     const QString family = families.value(0);
     *familyOut = family;
+    const Theme& t = theme();
     QImage img(1400, 900, QImage::Format_ARGB32_Premultiplied);
-    img.fill(Qt::white);
+    img.fill(t.base);
     int y = 20;
     {
         QPainter p(&img);
         p.setRenderHint(QPainter::TextAntialiasing);
-        p.setPen(QColor(0x22, 0x22, 0x22));
+        p.setPen(t.text);
         auto line = [&](int px, const QString& text) {
             QFont f(family);
             f.setPixelSize(px);

@@ -339,12 +339,20 @@
         <translation>unbekannt</translation>
     </message>
     <message>
+        <source>%1  (copied)</source>
+        <translation>%1  (kopiert)</translation>
+    </message>
+    <message>
         <source>computing…</source>
         <translation>wird berechnet…</translation>
     </message>
     <message>
         <source>not readable</source>
         <translation>nicht lesbar</translation>
+    </message>
+    <message>
+        <source>Click to copy</source>
+        <translation>Zum Kopieren klicken</translation>
     </message>
     <message>
         <source>modified</source>
@@ -3265,10 +3273,6 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Menü</translation>
     </message>
     <message>
-        <source>Settings (Ctrl+,)</source>
-        <translation>Einstellungen (Strg+,)</translation>
-    </message>
-    <message>
         <source>  (on)</source>
         <translation>  (an)</translation>
     </message>
@@ -3909,8 +3913,24 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Abspielen / anhalten (Leertaste)</translation>
     </message>
     <message>
+        <source>Play or pause</source>
+        <translation>Abspielen oder pausieren</translation>
+    </message>
+    <message>
         <source>Sound on / off (M)</source>
         <translation>Ton an / aus (M)</translation>
+    </message>
+    <message>
+        <source>Mute</source>
+        <translation>Stumm</translation>
+    </message>
+    <message>
+        <source>Play / pause</source>
+        <translation>Abspielen / Pause</translation>
+    </message>
+    <message>
+        <source>Sound on / off</source>
+        <translation>Ton an / aus</translation>
     </message>
     <message>
         <source>Cannot play this file</source>
@@ -4165,10 +4185,6 @@ F3 lädt es herunter und öffnet es</translation>
 </context>
 <context>
     <name>tandem::Panel</name>
-    <message>
-        <source>Locations (Alt+F1 / Alt+F2)</source>
-        <translation>Orte (Alt+F1 / Alt+F2)</translation>
-    </message>
     <message>
         <source>Search results — click (or Esc) to leave</source>
         <translation>Suchergebnisse – Klick (oder Esc) verlässt sie</translation>

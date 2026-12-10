@@ -8,6 +8,7 @@
 #include "ui/viewer/ViewerWindow.h"
 
 #include <QApplication>
+#include <QClipboard>
 #include <QLabel>
 #include <QPushButton>
 #include <QDirIterator>
@@ -363,7 +364,11 @@ private slots:
                 compute = b;
         QVERIFY(compute);
         compute->click();
-        QTRY_COMPARE(compute->text(), QString("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"));
+        const QString expectedHash = QStringLiteral("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        QTRY_COMPARE(compute->text(), expectedHash);
+        // Clicking the computed hash copies it rather than recomputing.
+        compute->click();
+        QCOMPARE(QApplication::clipboard()->text(), expectedHash);
         QTest::keyClick(w.get(), Qt::Key_I);  // back to the content
         QTRY_COMPARE(w->mode(), ViewerWindow::Mode::Text);
 

@@ -15,7 +15,6 @@ ImageView::ImageView(QWidget* parent) : QAbstractScrollArea(parent)
 {
     setFrameShape(QFrame::NoFrame);
     setFocusPolicy(Qt::StrongFocus);
-    viewport()->setCursor(Qt::OpenHandCursor);
 }
 
 void ImageView::setImage(const QImage& image)
@@ -70,17 +69,32 @@ void ImageView::zoom(int steps)
     relayout();
 }
 
+bool ImageView::canPan() const
+{
+    return horizontalScrollBar()->maximum() > 0 || verticalScrollBar()->maximum() > 0;
+}
+
+void ImageView::updateCursor()
+{
+    viewport()->setCursor(canPan() ? Qt::OpenHandCursor : Qt::ArrowCursor);
+}
+
 void ImageView::relayout()
 {
     const double s = scale();
     const QSize size = shownSize();
-    if (!m_live && !m_image.isNull() && m_scaled.size() != size)
-        m_scaled = QPixmap::fromImage(m_image.scaled(size, Qt::KeepAspectRatio,
-                                                     s < 1.0 ? Qt::SmoothTransformation : Qt::FastTransformation));
+    const qreal dpr = qMax<qreal>(1.0, devicePixelRatioF());
+    const QSize physSize(qMax(1, qRound(size.width() * dpr)), qMax(1, qRound(size.height() * dpr)));
+    if (!m_live && !m_image.isNull() && (m_scaled.size() != physSize || !qFuzzyCompare(m_scaled.devicePixelRatio(), dpr))) {
+        m_scaled = QPixmap::fromImage(m_image.scaled(physSize, Qt::KeepAspectRatio,
+                                                     s * dpr < 1.0 ? Qt::SmoothTransformation : Qt::FastTransformation));
+        m_scaled.setDevicePixelRatio(dpr);
+    }
     horizontalScrollBar()->setRange(0, qMax(0, size.width() - viewport()->width()));
     verticalScrollBar()->setRange(0, qMax(0, size.height() - viewport()->height()));
     horizontalScrollBar()->setPageStep(viewport()->width());
     verticalScrollBar()->setPageStep(viewport()->height());
+    updateCursor();
     emit scaleChanged();
     viewport()->update();
 }
@@ -98,7 +112,7 @@ void ImageView::paintEvent(QPaintEvent*)
     p.fillRect(viewport()->rect(), m_background.isValid() ? m_background : t.window);
     if (m_live ? m_image.isNull() : m_scaled.isNull())
         return;
-    const QSize s = m_live ? shownSize() : m_scaled.size();
+    const QSize s = m_live ? shownSize() : m_scaled.deviceIndependentSize().toSize();
     const int x = s.width() < viewport()->width() ? (viewport()->width() - s.width()) / 2 : -horizontalScrollBar()->value();
     const int y = s.height() < viewport()->height() ? (viewport()->height() - s.height()) / 2 : -verticalScrollBar()->value();
     const QRect target(QPoint(x, y), s);
@@ -133,6 +147,8 @@ void ImageView::wheelEvent(QWheelEvent* e)
 void ImageView::mousePressEvent(QMouseEvent* e)
 {
     m_dragFrom = e->position().toPoint();
+    if ((e->buttons() & Qt::LeftButton) && canPan())
+        viewport()->setCursor(Qt::ClosedHandCursor);
 }
 
 void ImageView::mouseMoveEvent(QMouseEvent* e)
@@ -143,6 +159,12 @@ void ImageView::mouseMoveEvent(QMouseEvent* e)
     m_dragFrom = e->position().toPoint();
     horizontalScrollBar()->setValue(horizontalScrollBar()->value() - d.x());
     verticalScrollBar()->setValue(verticalScrollBar()->value() - d.y());
+}
+
+void ImageView::mouseReleaseEvent(QMouseEvent* e)
+{
+    QAbstractScrollArea::mouseReleaseEvent(e);
+    updateCursor();
 }
 
 }  // namespace tandem
