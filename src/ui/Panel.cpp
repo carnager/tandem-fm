@@ -619,6 +619,15 @@ static bool tabBefore(const DirTab* a, const DirTab* b)
     return a->slot < b->slot;
 }
 
+// A server address no built-in backend reads (smb:// on macOS, WebDAV through
+// GVfs), as Connect takes it; empty for anything the tab reads directly.
+static QString addressToMount(const QString& path)
+{
+    if (!isRemoteLocation(path) || hasBackend(path.section(QLatin1Char(':'), 0, 0)))
+        return {};
+    return normalizeServerUri(path);
+}
+
 DirTab* Panel::addTab(const QString& path, bool activate, int slot, const QString& focus)
 {
     if (slot <= 0)
@@ -630,6 +639,9 @@ DirTab* Panel::addTab(const QString& path, bool activate, int slot, const QStrin
             return m_tabs[size_t(i)];
         }
     }
+    // A server to mount first: the tab opens here and goes there once mounted.
+    const QString mount = addressToMount(path);
+    const QString start = mount.isEmpty() ? path : (tab() ? this->path() : QDir::homePath());
     auto* t = new DirTab(this);
     t->slot = slot;
     t->gridView = tab() && tab()->gridView;  // a new tab looks like the one it came from
@@ -642,15 +654,17 @@ DirTab* Panel::addTab(const QString& path, bool activate, int slot, const QStrin
     m_tabs.insert(m_tabs.begin() + index, t);
     {
         QSignalBlocker block(m_tabBar);
-        m_tabBar->insertTab(index, baseName(path));
+        m_tabBar->insertTab(index, baseName(start));
         if (m_current >= index)
             m_current++;
     }
-    t->navigate(path, focus);
+    t->navigate(start, focus);
     updateTabTitles();  // after navigate: the title comes from the path being loaded
     if (activate || m_current < 0)
         showTab(index);
     emit stateChanged();
+    if (!mount.isEmpty() && tab() == t)
+        connectTo(mount);
     return t;
 }
 
@@ -1096,6 +1110,11 @@ static bool staysPinned(const DirTab* t)
 
 void Panel::navigate(const QString& p, const QString& focus)
 {
+    // A bookmark on such a server: mounted first, as Connect does.
+    if (const QString uri = addressToMount(p); !uri.isEmpty()) {
+        connectTo(uri);
+        return;
+    }
     DirTab* t = tab();
     if (staysPinned(t) && p != t->path())
         addTab(p, true, 0, focus);
