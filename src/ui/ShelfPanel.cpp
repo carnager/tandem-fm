@@ -147,6 +147,7 @@ ShelfPanel::ShelfPanel(QWidget* window) : QFrame(window)
     closeButton->setObjectName(QStringLiteral("shelfClose"));
     closeButton->setText(QStringLiteral("✕"));
     closeButton->setToolTip(tr("Close (Esc)"));
+    closeButton->setAccessibleName(tr("Close"));
     closeButton->setFocusPolicy(Qt::NoFocus);
     connect(closeButton, &QToolButton::clicked, this, &ShelfPanel::close);
     head->addWidget(m_title, 1);
@@ -237,13 +238,14 @@ void ShelfPanel::close()
 void ShelfPanel::place()
 {
     QWidget* w = parentWidget();
-    const int width = qMin(440, w->width() - 20);
+    const int width = qMin(qRound(440 * interfaceScale()), w->width() - 20);
+    const int bottom = m_above && m_above->isVisible() ? m_above->mapTo(w, QPoint(0, 0)).y() : w->height() - 4;
     const int rows = qBound(1, m_list->count(), 10);
     const int rowHeight = m_list->sizeHintForRow(0) > 0 ? m_list->sizeHintForRow(0) : fontMetrics().height() + 12;
-    m_list->setFixedHeight(rows * rowHeight + 4);
+    const int maxList = qMax(rowHeight + 4, bottom - 130);
+    m_list->setFixedHeight(qMin(rows * rowHeight + 4, maxList));
     adjustSize();
-    const int h = sizeHint().height();
-    const int bottom = m_above && m_above->isVisible() ? m_above->mapTo(w, QPoint(0, 0)).y() : w->height() - 4;
+    const int h = qMin(sizeHint().height(), qMax(80, bottom - 16));
     setGeometry(w->width() - width - 10, qMax(10, bottom - h - 6), width, h);
 }
 

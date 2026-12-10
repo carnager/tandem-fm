@@ -60,14 +60,17 @@ JobRow::JobRow(Job* job, JobManager* manager, QWidget* parent) : QWidget(parent)
     m_startNow = rowButton(this);
     m_startNow->setIcon(IconCache::themed("media-skip-forward", "go-next"));
     m_startNow->setToolTip(tr("Start now, alongside the running operation"));
+    m_startNow->setAccessibleName(tr("Start now"));
     m_startNow->hide();
     connect(m_startNow, &QToolButton::clicked, this, [this] { m_job->startNow(); });
     m_pause = rowButton(this);
+    m_pause->setAccessibleName(tr("Pause"));
     connect(m_pause, &QToolButton::clicked, this, [this] {
         m_job->setPaused(!m_job->snapshot().paused);
         refresh();
     });
     m_close = rowButton(this);
+    m_close->setAccessibleName(tr("Cancel"));
     // Cancels a running job; dismisses a finished one.
     connect(m_close, &QToolButton::clicked, this, [this] { m_manager->dismiss(m_job); });
     line->addWidget(m_startNow);
@@ -224,8 +227,10 @@ void JobRow::refresh()
     m_pause->setVisible(!m_job->isFinished());
     m_pause->setIcon(IconCache::themed(s.paused ? "media-playback-start" : "media-playback-pause"));
     m_pause->setToolTip(s.paused ? tr("Resume") : tr("Pause"));
+    m_pause->setAccessibleName(s.paused ? tr("Resume") : tr("Pause"));
     m_close->setIcon(m_job->isFinished() ? IconCache::themed("window-close") : IconCache::themed("process-stop", "window-close"));
     m_close->setToolTip(m_job->isFinished() ? tr("Dismiss") : tr("Cancel"));
+    m_close->setAccessibleName(m_job->isFinished() ? tr("Dismiss") : tr("Cancel"));
 }
 
 // --------------------------------------------------------------- JobsPanel

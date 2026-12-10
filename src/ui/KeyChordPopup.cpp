@@ -12,6 +12,7 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QListView>
+#include <QMouseEvent>
 #include <QVBoxLayout>
 
 namespace tandem {
@@ -68,6 +69,8 @@ KeyChordPopup::KeyChordPopup(QWidget* window) : QFrame(window)
     m_hint->setWordWrap(true);  // never cut off
     layout->addWidget(m_hint);
     hide();
+    if (window)
+        window->installEventFilter(this);
 }
 
 void KeyChordPopup::close()
@@ -284,8 +287,12 @@ void KeyChordPopup::refreshChoices()
         auto* text = new QLabel(c.text, m_grid);
         text->setTextFormat(Qt::PlainText);
         text->setObjectName(c.unavailable.isEmpty() ? QString() : QStringLiteral("dim"));
-        cap->show();
-        text->show();
+        for (QLabel* w : {cap, text}) {
+            w->setProperty("choiceNumber", c.number);
+            w->setCursor(Qt::PointingHandCursor);
+            w->installEventFilter(this);
+            w->show();
+        }
         m_gridLayout->addWidget(cap, row, 0, Qt::AlignLeft);
         m_gridLayout->addWidget(text, row, 1, 1, 5);
         ++row;
@@ -293,9 +300,30 @@ void KeyChordPopup::refreshChoices()
     place();
 }
 
+bool KeyChordPopup::eventFilter(QObject* obj, QEvent* e)
+{
+    if (obj == parentWidget()) {
+        if (e->type() == QEvent::Resize && isVisible())
+            place();
+        return false;
+    }
+    if (m_mode == Mode::Choices && e->type() == QEvent::MouseButtonPress) {
+        auto* me = static_cast<QMouseEvent*>(e);
+        if (me->button() == Qt::LeftButton) {
+            const int n = obj->property("choiceNumber").toInt();
+            if (n > 0) {
+                pickChoice(n, me->modifiers() & Qt::ShiftModifier);
+                return true;
+            }
+        }
+    }
+    return QFrame::eventFilter(obj, e);
+}
+
 void KeyChordPopup::place()
 {
     QWidget* w = parentWidget();
+    const double s = interfaceScale();
     if (m_mode == Mode::Assign) {  // where and as wide as Ctrl+D's list; a dozen rows, the rest scroll
         QStyleOptionViewItem opt;
         opt.initFrom(m_list);
@@ -304,7 +332,7 @@ void KeyChordPopup::place()
             listHeight += m_list->itemDelegate()->sizeHint(opt, m_model->index(r)).height();
         m_list->setFixedHeight(listHeight + 4);
         if (m_anchor) {  // under the star, its right edge at the star's
-            const int width = qMin(520, w->width() - 20);
+            const int width = qMin(qRound(520 * s), w->width() - 20);
             setFixedWidth(width);
             layout()->activate();
             adjustSize();
@@ -312,21 +340,22 @@ void KeyChordPopup::place()
             move(qBound(10, at.x() - width, w->width() - width - 10), at.y());
             return;
         }
-        const int width = qMin(680, w->width() - 40);
+        const int width = qMin(qRound(680 * s), w->width() - 40);
         setFixedWidth(width);
         layout()->activate();
         adjustSize();
         move((w->width() - width) / 2, qMin(72, w->height() / 8));
         return;
     }
-    const int width = qMin(860, w->width() - 40);
+    const int width = qMin(qRound(860 * s), w->width() - 40);
     setFixedWidth(width);
     // The grid was just refilled: let it measure the new rows before the
     // popup takes its height, or the rows are squeezed and cut off.
     m_gridLayout->activate();
     layout()->activate();
     adjustSize();
-    move((w->width() - width) / 2, w->height() - height() - 64);
+    const int bottomGap = qRound(64 * s);
+    move((w->width() - width) / 2, qMax(10, w->height() - height() - bottomGap));
 }
 
 }  // namespace tandem

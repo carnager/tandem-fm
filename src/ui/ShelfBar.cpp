@@ -102,14 +102,16 @@ void ShelfBar::dragEnterEvent(QDragEnterEvent* e)
 void ShelfBar::dragMoveEvent(QDragMoveEvent* e)
 {
     const int over = shelfAt(e->position().toPoint());
-    for (QToolButton* c : m_chips) {
-        const bool target = c->property("shelf").toInt() == over;
-        if (c->property("target").toBool() != target) {
-            c->setProperty("target", target);
-            c->style()->unpolish(c);
-            c->style()->polish(c);
+    auto setTarget = [](QToolButton* b, bool on) {
+        if (b->property("target").toBool() != on) {
+            b->setProperty("target", on);
+            b->style()->unpolish(b);
+            b->style()->polish(b);
         }
-    }
+    };
+    for (QToolButton* c : m_chips)
+        setTarget(c, c->property("shelf").toInt() == over);
+    setTarget(m_new, m_new->isVisible() && over == 0);
     e->setDropAction(Qt::LinkAction);  // nothing moves: the shelf only points at them
     e->accept();
 }
@@ -117,6 +119,9 @@ void ShelfBar::dragMoveEvent(QDragMoveEvent* e)
 void ShelfBar::dragLeaveEvent(QDragLeaveEvent*)
 {
     setDragging(false);
+    m_new->setProperty("target", false);
+    m_new->style()->unpolish(m_new);
+    m_new->style()->polish(m_new);
     for (QToolButton* c : m_chips)
         c->setProperty("target", false);
     rebuild();
@@ -126,6 +131,16 @@ void ShelfBar::dropEvent(QDropEvent* e)
 {
     int shelf = shelfAt(e->position().toPoint());
     setDragging(false);
+    m_new->setProperty("target", false);
+    m_new->style()->unpolish(m_new);
+    m_new->style()->polish(m_new);
+    for (QToolButton* c : m_chips) {
+        if (c->property("target").toBool()) {
+            c->setProperty("target", false);
+            c->style()->unpolish(c);
+            c->style()->polish(c);
+        }
+    }
     if (shelf == 0) {  // the first free shelf
         const QList<int> used = Shelves::instance().used();
         for (int n = 1; n <= Shelves::kCount && shelf == 0; ++n)
