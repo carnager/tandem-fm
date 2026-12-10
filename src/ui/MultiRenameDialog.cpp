@@ -165,8 +165,7 @@ RenameConfirmDialog::RenameConfirmDialog(const RenamePlan& plan, QWidget* parent
     setWindowTitle(plural(tr("Rename %n item(s)", nullptr, plan.changes), plan.changes));
     resize(820, 560);
     rememberSize(this, QStringLiteral("renamePreview"));
-    auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(16, 14, 16, 12);
+    auto* layout = dialogLayout(this);
     auto* model = new RenamePreviewModel(this);
     model->setPlan(plan);
     layout->addWidget(makeRenamePreview(model, this), 1);
@@ -296,7 +295,7 @@ MultiRenameDialog::MultiRenameDialog(QList<RenameItem> items, QString folder, QS
     m_recent->setText(tr("recent"));
     m_recent->setToolTip(tr("Recent templates"));
     m_recent->setPopupMode(QToolButton::InstantPopup);
-    m_recent->setFocusPolicy(Qt::NoFocus);
+    m_recent->setFocusPolicy(Qt::TabFocus);
     auto* recentMenu = new QMenu(m_recent);
     m_recent->setMenu(recentMenu);
     connect(recentMenu, &QMenu::aboutToShow, this, [this, recentMenu] {
@@ -324,8 +323,8 @@ MultiRenameDialog::MultiRenameDialog(QList<RenameItem> items, QString folder, QS
     chips->addWidget(chip(tr("date modified"), QStringLiteral("{date}"), tr("Modified date; {date:yyyyMMdd_HHmm} for another format")));
     chips->addWidget(chip(tr("folder"), QStringLiteral("{folder}"), tr("Name of the folder the items are in")));
     auto* help = dim(tr("type { for more · {name[0:4]} first 4 letters · {name|lower}"));
-    chips->addWidget(help);
-    chips->addStretch();
+    help->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    chips->addWidget(help, 1);
     grid->addLayout(chips, 1, 1);
 
     // Find and replace, with the usual two toggles.
@@ -338,7 +337,7 @@ MultiRenameDialog::MultiRenameDialog(QList<RenameItem> items, QString folder, QS
         b->setText(text);
         b->setToolTip(tip);
         b->setCheckable(true);
-        b->setFocusPolicy(Qt::NoFocus);
+        b->setFocusPolicy(Qt::TabFocus);
         b->setFont(monoFont());
         return b;
     };
@@ -365,12 +364,16 @@ MultiRenameDialog::MultiRenameDialog(QList<RenameItem> items, QString folder, QS
         {RenameOptions::Case::Keep, tr("as is")},     {RenameOptions::Case::Lower, tr("lowercase")},
         {RenameOptions::Case::Upper, tr("UPPERCASE")}, {RenameOptions::Case::Title, tr("Title Case")},
         {RenameOptions::Case::Sentence, tr("Sentence case")}};
-    for (const auto& [mode, label] : cases) {
+    for (int i = 0; i < cases.size(); ++i) {
+        const auto& [mode, label] = cases[i];
         auto* b = new QToolButton(this);
         b->setText(label);
         b->setCheckable(true);
-        b->setFocusPolicy(Qt::NoFocus);
+        b->setFocusPolicy(Qt::TabFocus);
+        b->setCursor(Qt::PointingHandCursor);
         b->setObjectName(QStringLiteral("segment"));
+        b->setProperty("edge", i == 0 ? QStringLiteral("first")
+                                      : i == cases.size() - 1 ? QStringLiteral("last") : QStringLiteral("middle"));
         m_case->addButton(b, int(mode));
         caseRow->addWidget(b);
     }
@@ -381,9 +384,14 @@ MultiRenameDialog::MultiRenameDialog(QList<RenameItem> items, QString folder, QS
     grid->setColumnStretch(1, 1);
     layout->addLayout(grid);
     setThemeStyle(this, QStringLiteral(
-        "QToolButton#segment { padding: 4px 12px; border: 1px solid @border; background: @base; }"
-        "QToolButton#segment:hover:!checked { background: @altBase; border-color: @accent; }"
+        "QToolButton#segment { padding: 4px 12px; border: 1px solid @control; background: @base; color: @text; }"
+        "QToolButton#segment:hover:!checked { background: @altBase; border-color: @dimText; }"
+        "QToolButton#segment:focus { border-color: @accent; }"
         "QToolButton#segment:checked { background: @accent; color: @accentText; border-color: @accent; }"
+        "QToolButton#segment[edge=\"first\"] { border-top-left-radius: 6px; border-bottom-left-radius: 6px; }"
+        "QToolButton#segment[edge=\"middle\"] { border-left: none; }"
+        "QToolButton#segment[edge=\"last\"] { border-top-right-radius: 6px; border-bottom-right-radius: 6px;"
+        "  border-left: none; }"
         "QToolButton#chip { padding: 2px 10px; border: 1px solid @border; border-radius: 10px; background: @altBase; }"
         "QToolButton#chip:hover { border-color: @accent; }"));
 
