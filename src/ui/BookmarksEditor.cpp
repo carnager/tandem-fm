@@ -251,7 +251,8 @@ void BookmarksEditor::updateKeyNote()
     else if (!shorter.isEmpty())
         note = tr("%1 is a key too: after it, %2 still jumps, but %1 needs Enter.").arg(shorter, key);
     else {
-        note = tr("Free: Ctrl+D, then %1, jumps here.").arg(key);
+        const QString bk = Keymap::instance().keyText(QStringLiteral("bookmarks-key-chains"));
+        note = bk.isEmpty() ? tr("Free: %1.").arg(key) : tr("Free: %1, then %2, jumps here.").arg(bk, key);
         problem = false;
     }
     setThemeStyle(m_keyNote, problem && !key.isEmpty() ? QStringLiteral("color: @error;") : QStringLiteral("color: @dimText;"));

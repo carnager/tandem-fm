@@ -333,6 +333,7 @@ PromptDialog::PromptDialog(const PromptRequest& req, QWidget* parent) : QDialog(
         addPathRow(grid, 0, tr("Path"), req.srcPath, QString());
         if (!req.detail.isEmpty()) {
             auto* d = new QLabel(req.detail, this);
+            d->setWordWrap(true);
             setThemeStyle(d, QStringLiteral("color: @error;"));
             grid->addWidget(d, 1, 1);
         }

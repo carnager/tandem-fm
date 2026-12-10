@@ -257,14 +257,6 @@
         <translation>%1 kann nicht erstellt werden: %2</translation>
     </message>
     <message>
-        <source>No terminal found for $EDITOR. Set tools/terminal or tools/nameEditor.</source>
-        <translation>Kein Terminal für $EDITOR gefunden. tools/terminal oder tools/nameEditor setzen.</translation>
-    </message>
-    <message>
-        <source>No editor configured. Set $EDITOR, or tools/nameEditor to a command that waits.</source>
-        <translation>Kein Editor konfiguriert. $EDITOR setzen oder tools/nameEditor auf einen Befehl, der wartet.</translation>
-    </message>
-    <message>
         <source>Image</source>
         <translation>Bild</translation>
     </message>
@@ -888,6 +880,14 @@
     <message>
         <source>Tandem (built-in)</source>
         <translation>Tandem (eingebaut)</translation>
+    </message>
+    <message>
+        <source>No terminal found for $EDITOR. Choose one in Settings › Tools.</source>
+        <translation>Kein Terminal für $EDITOR gefunden. Wähle eins unter Einstellungen › Werkzeuge.</translation>
+    </message>
+    <message>
+        <source>No editor configured. Set $EDITOR, or set a command in Settings › Tools.</source>
+        <translation>Kein Editor eingestellt. Setze $EDITOR oder trage einen Befehl unter Einstellungen › Werkzeuge ein.</translation>
     </message>
 </context>
 <context>
@@ -1613,8 +1613,12 @@
         <translation>%1 ist auch eine Taste: %2 springt weiterhin, aber %1 braucht danach Enter.</translation>
     </message>
     <message>
-        <source>Free: Ctrl+D, then %1, jumps here.</source>
-        <translation>Frei: Strg+D, dann %1, springt hierher.</translation>
+        <source>Free: %1.</source>
+        <translation>Frei: %1.</translation>
+    </message>
+    <message>
+        <source>Free: %1, then %2, jumps here.</source>
+        <translation>Frei: %1, dann %2, springt hierher.</translation>
     </message>
     <message>
         <source>Free:</source>
@@ -2053,6 +2057,14 @@ Enter: im Hintergrund   ·   Strg+Enter: im Terminal   ·   ↑↓: Verlauf</tra
         <translation>In den Papierkorb</translation>
     </message>
     <message>
+        <source>Move every copy to the trash?</source>
+        <translation>Alle Kopien in den Papierkorb verschieben?</translation>
+    </message>
+    <message>
+        <source>In at least one group, every copy is ticked and none will be kept. Move all ticked files to the trash anyway?</source>
+        <translation>In mindestens einer Gruppe sind alle Kopien angehakt, sodass keine erhalten bleibt. Trotzdem alle angehakten Dateien in den Papierkorb verschieben?</translation>
+    </message>
+    <message>
         <source>Same contents, found by size, then a quick look, then a full comparison.</source>
         <translation>Gleicher Inhalt, gefunden über die Größe, dann einen schnellen Blick, dann einen vollständigen Vergleich.</translation>
     </message>
@@ -2134,8 +2146,8 @@ Enter: im Hintergrund   ·   Strg+Enter: im Terminal   ·   ↑↓: Verlauf</tra
         <translation>Erneut bearbeiten</translation>
     </message>
     <message>
-        <source>The editor returned immediately. Set tools/nameEditor to a command that waits (e.g. “kate -b”).</source>
-        <translation>Der Editor wurde sofort beendet. tools/nameEditor auf einen Befehl setzen, der wartet (z. B. „kate -b“).</translation>
+        <source>The editor returned immediately. Set “Renaming in an editor” in Settings › Tools to a command that waits (e.g. “kate -b”).</source>
+        <translation>Der Editor hat sich sofort beendet. Stelle unter Einstellungen › Werkzeuge bei „Im Editor umbenennen“ einen Befehl ein, der wartet (z. B. „kate -b“).</translation>
     </message>
     <message>
         <source>No names changed</source>
@@ -6224,8 +6236,16 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Tastenkürzel finden: tippen, was du tun willst, oder eine Taste</translation>
     </message>
     <message>
-        <source>These are the default keys. Change them in Settings › Keys (Ctrl+,).</source>
-        <translation>Das sind die Standardtasten. Ändern unter Einstellungen › Tasten (Strg+,).</translation>
+        <source>These are the default keys. Change them in Settings › Keys.</source>
+        <translation>Das sind die Standardtasten. Ändern unter Einstellungen › Tasten.</translation>
+    </message>
+    <message>
+        <source>These are the default keys. Change them in Settings › Keys (%1).</source>
+        <translation>Das sind die Standardtasten. Ändern unter Einstellungen › Tasten (%1).</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Schließen</translation>
     </message>
     <message>
         <source>No shortcut matches “%1”</source>

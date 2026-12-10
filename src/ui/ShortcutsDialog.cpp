@@ -1,13 +1,16 @@
 #include "ui/ShortcutsDialog.h"
 
-#include "ui/Theme.h"
 #include "ui/DialogSize.h"
+#include "ui/Keymap.h"
+#include "ui/Theme.h"
 
 #include <QGridLayout>
 #include <QHBoxLayout>
+#include <QKeySequence>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPainter>
+#include <QPushButton>
 #include <QRegularExpression>
 #include <QResizeEvent>
 #include <QScrollArea>
@@ -150,12 +153,26 @@ public:
         static const QRegularExpression alternatives(QStringLiteral("\\s+(/|·|…)\\s+"));
         int last = 0;
         auto addKeys = [&](const QString& alt) {
-            if (alt.size() > 1 && alt.contains(QLatin1Char('+')) && !alt.endsWith(QLatin1Char('+'))) {
-                const QStringList parts = alt.split(QLatin1Char('+'));
+            // Localize standard modifier names (e.g. Ctrl -> Strg in German).
+            QString text = alt;
+            if (text.contains(QLatin1String("Ctrl+"))) {
+                const QString nativeCtrl = QKeySequence(Qt::CTRL | Qt::Key_A).toString(QKeySequence::NativeText);
+                const int plus = int(nativeCtrl.indexOf(QLatin1Char('+')));
+                if (plus > 0)
+                    text.replace(QLatin1String("Ctrl+"), nativeCtrl.left(plus + 1));
+            }
+            if (text.contains(QLatin1String("Shift+"))) {
+                const QString nativeShift = QKeySequence(Qt::SHIFT | Qt::Key_A).toString(QKeySequence::NativeText);
+                const int plus = int(nativeShift.indexOf(QLatin1Char('+')));
+                if (plus > 0)
+                    text.replace(QLatin1String("Shift+"), nativeShift.left(plus + 1));
+            }
+            if (text.size() > 1 && text.contains(QLatin1Char('+')) && !text.endsWith(QLatin1Char('+'))) {
+                const QStringList parts = text.split(QLatin1Char('+'));
                 for (int i = 0; i < parts.size(); ++i)
                     m_parts.append({parts[i], true});
             } else {
-                m_parts.append({alt, true});
+                m_parts.append({text, true});
             }
         };
         auto it = alternatives.globalMatch(keys);
@@ -228,9 +245,19 @@ ShortcutsDialog::ShortcutsDialog(QWidget* parent) : QDialog(parent)
     m_page = new QWidget(scroll);
     scroll->setWidget(m_page);
     layout->addWidget(scroll, 1);
-    auto* note = new QLabel(tr("These are the default keys. Change them in Settings › Keys (Ctrl+,)."), this);
+    auto* bottom = new QHBoxLayout;
+    const QString settingsKey = Keymap::instance().keyText(QStringLiteral("settings"));
+    auto* note = new QLabel(settingsKey.isEmpty()
+                                ? tr("These are the default keys. Change them in Settings › Keys.")
+                                : tr("These are the default keys. Change them in Settings › Keys (%1).").arg(settingsKey),
+                            this);
     setThemeStyle(note, QStringLiteral("color: @dimText;"));
-    layout->addWidget(note);
+    bottom->addWidget(note, 1);
+    auto* close = new QPushButton(tr("Close"), this);
+    close->setAutoDefault(false);
+    connect(close, &QPushButton::clicked, this, &QDialog::accept);
+    bottom->addWidget(close);
+    layout->addLayout(bottom);
     connect(m_filter, &QLineEdit::textChanged, this, &ShortcutsDialog::rebuild);
     rebuild();
 }
