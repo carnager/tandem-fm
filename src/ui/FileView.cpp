@@ -78,7 +78,8 @@ void FileDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QMo
             // Small arrow badge for symlinks.
             p->save();
             p->setRenderHint(QPainter::Antialiasing);
-            const QRect b(iconRect.right() - 6, iconRect.bottom() - 6, 8, 8);
+            const int bs = qMax(8, iconSize / 2);
+            const QRect b(iconRect.right() - bs + 2, iconRect.bottom() - bs + 2, bs, bs);
             p->setPen(Qt::NoPen);
             p->setBrush(t.base);
             p->drawEllipse(b);
@@ -93,7 +94,9 @@ void FileDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QMo
             fg = t.dimText;
         } else if (git) {
             QColor c = git == 'U' ? t.error : git == 'M' ? t.gitModified : git == 'A' ? t.gitAdded : t.gitUntracked;
-            const int s = opt.fontMetrics.height() - 2;
+            QFont bf = sized(FileView::zoomed(t.listFont), TextSize::Badge);
+            bf.setWeight(QFont::Bold);
+            const int s = qBound(12, QFontMetrics(bf).height() + 2, r.height() - 4);
             const QRect badge(r.right() - s, r.top() + (r.height() - s) / 2, s, s);
             p->save();
             p->setRenderHint(QPainter::Antialiasing);
@@ -102,8 +105,6 @@ void FileDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QMo
             p->setPen(Qt::NoPen);
             p->setBrush(bg);
             p->drawRoundedRect(badge, 3, 3);
-            QFont bf = sized(FileView::zoomed(t.listFont), TextSize::Badge);
-            bf.setWeight(QFont::Bold);
             p->setFont(bf);
             p->setPen(c);
             p->drawText(badge, Qt::AlignCenter, QString(QChar(git == 'A' ? '+' : git)));
@@ -408,8 +409,9 @@ bool FileView::toggleRenameSelection()
 
 void FileDelegate::updateEditorGeometry(QWidget* editor, const QStyleOptionViewItem& opt, const QModelIndex&) const
 {
+    const int iconSize = qRound(16 * FileView::listZoom() / 100.0 * interfaceScale());
     QRect r = opt.rect;
-    r.setLeft(r.left() + 26);
+    r.setLeft(r.left() + FileView::kRowInset + 10 + iconSize + 5);
     r.setRight(r.right() + m_view->columnWidth(FileModel::ColExt));
     editor->setGeometry(r.adjusted(0, 1, 0, -1));
 }
@@ -1051,9 +1053,9 @@ void FileView::updateDropText(const QMimeData* data, Qt::DropAction action, cons
     int row = -1;
     QString target = dropTargetFor(pos, &row);
     target = baseName(target);
-    const QList<QUrl> urls = data ? data->urls() : QList<QUrl>{};
-    const QString what = urls.size() == 1 ? urls.first().fileName()
-                                          : plural(tr("%n item(s)", nullptr, int(urls.size())), urls.size());
+    const QStringList locs = locationsOf(data);
+    const QString what = locs.size() == 1 ? baseName(locs.first())
+                                          : plural(tr("%n item(s)", nullptr, int(locs.size())), locs.size());
     QString text = action == Qt::MoveAction ? tr("Move %1 into %2") : action == Qt::LinkAction ? tr("Link %1 into %2")
                                                                                               : tr("Copy %1 into %2");
     text = text.arg(what, target);

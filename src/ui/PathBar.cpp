@@ -197,13 +197,15 @@ void PathBar::rebuild()
 
     // Fit from the end; what doesn't fit goes into a "…" menu at the front.
     const int available = qMax(60, width() - 4);
+    const int overflowReserve = fontMetrics().horizontalAdvance(QStringLiteral("…")) + 24;
     QList<QWidget*> kept;
     int used = 0;
     int first = int(segs.size());
     for (int i = int(segs.size()) - 1; i >= 0; --i) {
         QToolButton* b = makeButton(segs[i], i == segs.size() - 1);
         const int w = b->sizeHint().width() + (i > 0 ? 14 : 0);
-        if (used + w > available && i < segs.size() - 1) {
+        const int reserve = i > 0 ? overflowReserve : 0;
+        if (used + w + reserve > available && i < segs.size() - 1) {
             b->deleteLater();
             break;
         }

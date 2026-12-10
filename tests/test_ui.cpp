@@ -4578,6 +4578,27 @@ private slots:
         QCOMPARE(dragWith(Qt::NoModifier), QString("Copy"));
         QCOMPARE(dragWith(Qt::ShiftModifier), QString("Move"));
 
+        // Remote drag MIME payload (no local URLs) still reports the dragged name, not "0 items".
+        {
+            QMimeData remoteData;
+            remoteData.setData("application/x-tandem-locations", "sftp://nas/srv/report.pdf");
+            QDragEnterEvent enter(below, Qt::CopyAction | Qt::MoveAction, &remoteData, Qt::LeftButton, Qt::NoModifier);
+            QApplication::sendEvent(v->viewport(), &enter);
+            QDragMoveEvent move(below, Qt::CopyAction | Qt::MoveAction, &remoteData, Qt::LeftButton, Qt::NoModifier);
+            QApplication::sendEvent(v->viewport(), &move);
+            QVERIFY(v->dropText().contains("report.pdf"));
+            QDragLeaveEvent leave;
+            QApplication::sendEvent(v->viewport(), &leave);
+        }
+
+        // Inactive panel navigating must not overwrite the active panel's window title.
+        m_left->view()->setFocus();
+        QTRY_VERIFY(m_left->isActive());
+        QVERIFY(m_window->windowTitle().contains(L()));
+        m_right->navigate(R());
+        QTRY_COMPARE(rightModel()->path(), R());
+        QVERIFY(m_window->windowTitle().contains(L()));
+
         // Settings: the checkbox only counts while drops move.
         SettingsDialog dlg(m_window.get());
         dlg.show();

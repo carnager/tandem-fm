@@ -4322,10 +4322,6 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>%1 von %2 Dateien, %3 von %4 Ordnern markiert   ·   %5 von %6</translation>
     </message>
     <message>
-        <source>%1 files, %2 folders   ·   %3</source>
-        <translation>%1 Dateien, %2 Ordner   ·   %3</translation>
-    </message>
-    <message>
         <source>VISUAL</source>
         <translation>VISUELL</translation>
     </message>
@@ -4454,6 +4450,17 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>
             <numerusform>%n Ordner</numerusform>
             <numerusform>%n Ordner</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1, %2   ·   %3</source>
+        <translation>%1, %2   ·   %3</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n file(s)</source>
+        <translation>
+            <numerusform>%n Datei</numerusform>
+            <numerusform>%n Dateien</numerusform>
         </translation>
     </message>
     <message>
