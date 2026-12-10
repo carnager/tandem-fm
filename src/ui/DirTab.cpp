@@ -325,6 +325,7 @@ void DirTab::startListing(const QString& pathIn, const QString& focus, History h
                 sortEntries(result->entries, t->m_model->sortSpec());
             // Item counts of subfolders: only where reading them is cheap.
             t->m_model->setCountable(!result->remote && !result->inArchive && !networkFs, t->m_showHidden);
+            t->m_model->setThumbnailable(!result->remote && !result->inArchive);
             t->m_model->setOwners(result->inArchive ? FileModel::Owners::None
                                   : result->remote  ? FileModel::Owners::Numbers
                                                     : FileModel::Owners::Names);

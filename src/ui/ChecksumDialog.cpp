@@ -18,6 +18,7 @@
 #include <QPointer>
 #include <QPushButton>
 #include <QSettings>
+#include <QShortcut>
 #include <QThreadPool>
 #include <QToolButton>
 #include <QTreeWidget>
@@ -32,16 +33,20 @@ enum Col { File, Value };
 ChecksumDialog::ChecksumDialog(QStringList paths, QWidget* parent) : QDialog(parent), m_paths(std::move(paths))
 {
     m_verify = std::all_of(m_paths.begin(), m_paths.end(), [](const QString& p) {
-        return QFileInfo(p).isFile() && isChecksumFile(baseName(p));
+        return isChecksumFile(baseName(p)) && QFileInfo(p).isFile();
     });
     m_base = parentPath(m_paths.first());
     setWindowTitle(m_verify ? tr("Check checksums") : tr("Checksums"));
     resize(900, 560);
     rememberSize(this, QStringLiteral("checksums"));
     setThemeStyle(this, QStringLiteral(
-        "QToolButton#segment { padding: 5px 12px; border: 1px solid @control; background: @base; }"
-        "QToolButton#segment:hover:!checked { background: @altBase; border-color: @accent; }"
+        "QToolButton#segment { padding: 5px 12px; border: 1px solid @control; background: @base; color: @text; }"
+        "QToolButton#segment:hover:!checked { background: @altBase; border-color: @dimText; }"
         "QToolButton#segment:checked { background: @accent; color: @accentText; border-color: @accent; }"
+        "QToolButton#segment[edge=\"first\"] { border-top-left-radius: 6px; border-bottom-left-radius: 6px; }"
+        "QToolButton#segment[edge=\"middle\"] { border-left: none; }"
+        "QToolButton#segment[edge=\"last\"] { border-top-right-radius: 6px; border-bottom-right-radius: 6px;"
+        "  border-left: none; }"
         "QTreeWidget::item { padding: 3px 2px; }"));
     auto* layout = dialogLayout(this);
 
@@ -54,9 +59,12 @@ ChecksumDialog::ChecksumDialog(QStringList paths, QWidget* parent) : QDialog(par
         for (int i = 0; i < all.size(); ++i) {
             auto* b = new QToolButton(this);
             b->setObjectName(QStringLiteral("segment"));
+            b->setProperty("edge", i == 0 ? QStringLiteral("first")
+                                          : i == all.size() - 1 ? QStringLiteral("last") : QStringLiteral("middle"));
             b->setText(all[i].name);
             b->setCheckable(true);
             b->setChecked(all[i].name == saved);
+            b->setCursor(Qt::PointingHandCursor);
             m_algo->addButton(b, i);
             algos->addWidget(b);
         }
@@ -87,9 +95,9 @@ ChecksumDialog::ChecksumDialog(QStringList paths, QWidget* parent) : QDialog(par
     auto* close = new QPushButton(tr("Close"), this);  // as in every dialog: Close, then what it does
     close->setDefault(true);
     bottom->addWidget(close);
-    auto* copy = new QPushButton(m_verify ? tr("Copy report") : tr("Copy"), this);
-    copy->setToolTip(m_verify ? QString() : tr("As \"checksum  name\" lines, like sha256sum prints them"));
-    bottom->addWidget(copy);
+    m_copyButton = new QPushButton(m_verify ? tr("Copy report") : tr("Copy"), this);
+    m_copyButton->setToolTip(m_verify ? QString() : tr("As \"checksum  name\" lines, like sha256sum prints them"));
+    bottom->addWidget(m_copyButton);
     if (!m_verify) {
         auto* each = new QPushButton(tr("Save next to each file"), this);
         each->setToolTip(tr("name.sha256 beside every file"));
@@ -106,7 +114,7 @@ ChecksumDialog::ChecksumDialog(QStringList paths, QWidget* parent) : QDialog(par
             b->setAutoDefault(false);
     layout->addLayout(bottom);
     connect(close, &QPushButton::clicked, this, &QDialog::accept);
-    connect(copy, &QPushButton::clicked, this, [this] {
+    connect(m_copyButton, &QPushButton::clicked, this, [this] {
         QString text;
         for (int i = 0; i < m_list->topLevelItemCount(); ++i) {
             const QTreeWidgetItem* it = m_list->topLevelItem(i);
@@ -116,28 +124,18 @@ ChecksumDialog::ChecksumDialog(QStringList paths, QWidget* parent) : QDialog(par
         QApplication::clipboard()->setText(text);
         m_status->setText(tr("Copied"));
     });
-    connect(m_list, &QTreeWidget::itemDoubleClicked, this, [this](QTreeWidgetItem* it) {
-        if (!m_verify && !it->text(Value).isEmpty()) {
-            QApplication::clipboard()->setText(it->text(Value));
-            m_status->setText(tr("Copied the checksum of %1").arg(it->text(File)));
-        }
-    });
+    auto copyRow = [this](QTreeWidgetItem* it) {
+        if (!it || it->text(Value).isEmpty())
+            return;
+        QApplication::clipboard()->setText(m_verify ? it->text(File) + QStringLiteral(": ") + it->text(Value)
+                                                    : it->text(Value));
+        m_status->setText(tr("Copied the checksum of %1").arg(it->text(File)));
+    };
+    connect(m_list, &QTreeWidget::itemDoubleClicked, this, copyRow);
+    auto* copyOne = new QShortcut(QKeySequence::Copy, m_list);
+    copyOne->setContext(Qt::WidgetShortcut);
+    connect(copyOne, &QShortcut::activated, this, [this, copyRow] { copyRow(m_list->currentItem()); });
 
-    // Files: the selection, folders walked (names relative to here).
-    if (!m_verify) {
-        for (const QString& p : std::as_const(m_paths)) {
-            if (QFileInfo(p).isDir()) {
-                QDirIterator it(p, QDir::Files | QDir::Hidden | QDir::NoSymLinks, QDirIterator::Subdirectories);
-                QStringList inside;
-                while (it.hasNext())
-                    inside << it.next();
-                inside.sort();
-                m_files << inside;
-            } else {
-                m_files << p;
-            }
-        }
-    }
     start();
 }
 
@@ -159,20 +157,56 @@ void ChecksumDialog::start()
 void ChecksumDialog::computeAll()
 {
     const ChecksumAlgo algo = checksumAlgos().value(m_algo->checkedId());
-    for (const QString& f : std::as_const(m_files))
-        new QTreeWidgetItem(m_list, {QDir(m_base).relativeFilePath(f), QString()});
     m_list->setFont(QFont());
+    m_copyButton->setEnabled(false);
     for (QPushButton* b : std::as_const(m_saveButtons))
         b->setEnabled(false);
     m_busy = true;
     m_status->setText(tr("Computing…"));
     QPointer<ChecksumDialog> self(this);
-    const QStringList files = m_files;
+    const QStringList rawPaths = m_paths;
+    const QStringList cachedFiles = m_filesCollected ? m_files : QStringList();
+    const bool alreadyCollected = m_filesCollected;
+    const QString base = m_base;
     auto cancel = m_cancel;
-    int64_t total = 0;
-    for (const QString& f : files)
-        total += QFileInfo(f).size();
-    ioPool()->start([self, files, algo, cancel, total] {
+    // Walk directories, measure sizes and hash files entirely on a worker.
+    ioPool()->start([self, rawPaths, cachedFiles, alreadyCollected, base, algo, cancel] {
+        QStringList files = cachedFiles;
+        if (!alreadyCollected) {
+            for (const QString& p : rawPaths) {
+                if (cancel->load())
+                    return;
+                if (QFileInfo(p).isDir()) {
+                    QDirIterator it(p, QDir::Files | QDir::Hidden | QDir::NoSymLinks, QDirIterator::Subdirectories);
+                    QStringList inside;
+                    while (it.hasNext() && !cancel->load())
+                        inside << it.next();
+                    inside.sort();
+                    files << inside;
+                } else {
+                    files << p;
+                }
+            }
+        }
+        if (cancel->load())
+            return;
+        int64_t total = 0;
+        QList<int64_t> sizes;
+        sizes.reserve(files.size());
+        for (const QString& f : std::as_const(files)) {
+            const int64_t sz = QFileInfo(f).size();
+            sizes << sz;
+            total += sz;
+        }
+        postToUi([self, cancel, files, base] {
+            if (!self || cancel->load())
+                return;
+            self->m_files = files;
+            self->m_filesCollected = true;
+            for (const QString& f : files)
+                new QTreeWidgetItem(self->m_list, {QDir(base).relativeFilePath(f), QString()});
+        });
+
         int64_t before = 0;
         for (int i = 0; i < files.size() && !cancel->load(); ++i) {
             int64_t last = 0;
@@ -186,15 +220,16 @@ void ChecksumDialog::computeAll()
                         self->m_status->setText(tr("Computing %1 of %2 · %3%").arg(i + 1).arg(n).arg(pct));
                 });
             });
-            before += QFileInfo(files[i]).size();
+            before += sizes[i];
             postToUi([self, cancel, i, sum] {
                 if (!self || cancel->load())
                     return;
-                QTreeWidgetItem* it = self->m_list->topLevelItem(i);
-                it->setText(Value, sum.isEmpty() ? tr("can't be read") : sum);
-                it->setFont(Value, sum.isEmpty() ? QFont() : monoFont());
-                if (sum.isEmpty())
-                    it->setForeground(Value, theme().error);
+                if (QTreeWidgetItem* it = self->m_list->topLevelItem(i)) {
+                    it->setText(Value, sum.isEmpty() ? tr("can't be read") : sum);
+                    it->setFont(Value, sum.isEmpty() ? QFont() : monoFont());
+                    if (sum.isEmpty())
+                        it->setForeground(Value, theme().error);
+                }
             });
         }
         postToUi([self, cancel, algo] {
@@ -202,8 +237,9 @@ void ChecksumDialog::computeAll()
                 return;
             self->m_busy = false;
             self->m_status->setText(tr("%1 of %2 files · double click copies one").arg(algo.name).arg(self->m_files.size()));
+            self->m_copyButton->setEnabled(!self->m_files.isEmpty());
             for (QPushButton* b : std::as_const(self->m_saveButtons))
-                b->setEnabled(true);
+                b->setEnabled(!self->m_files.isEmpty());
         });
     });
 }
@@ -214,35 +250,55 @@ void ChecksumDialog::verifyAll()
         QString name, path, hash;
         QCryptographicHash::Algorithm algo;
     };
-    QList<Check> checks;
-    for (const QString& file : std::as_const(m_paths)) {
-        QString bsdName;
-        const QList<ChecksumLine> lines = readChecksumFile(file, &bsdName);
-        for (const ChecksumLine& l : lines) {
-            auto algo = algoForFile(baseName(file));
-            if (!bsdName.isEmpty())
-                for (const ChecksumAlgo& a : checksumAlgos())
-                    if (QString(a.name).remove(QLatin1Char('-')).compare(QString(bsdName).remove(QLatin1Char('-')),
-                                                                         Qt::CaseInsensitive) == 0)
-                        algo = a;
-            if (!algo || algo->hexLength != l.hash.size())
-                algo = algoForHexLength(int(l.hash.size()));
-            if (!algo)
-                continue;
-            const QString path = QDir(parentPath(file)).absoluteFilePath(l.name);
-            checks.append({l.name, path, l.hash, algo->algo});
-            new QTreeWidgetItem(m_list, {l.name, QString()});
-        }
-    }
-    if (checks.isEmpty()) {
-        m_status->setText(tr("No checksums found in these files"));
-        return;
-    }
+    m_copyButton->setEnabled(false);
     m_busy = true;
     m_status->setText(tr("Checking…"));
     QPointer<ChecksumDialog> self(this);
+    const QStringList paths = m_paths;
     auto cancel = m_cancel;
-    ioPool()->start([self, checks, cancel] {
+    ioPool()->start([self, paths, cancel] {
+        QList<Check> checks;
+        for (const QString& file : paths) {
+            if (cancel->load())
+                return;
+            QString bsdName;
+            const QList<ChecksumLine> lines = readChecksumFile(file, &bsdName);
+            for (const ChecksumLine& l : lines) {
+                auto algo = algoForFile(baseName(file));
+                if (!bsdName.isEmpty())
+                    for (const ChecksumAlgo& a : checksumAlgos())
+                        if (QString(a.name).remove(QLatin1Char('-')).compare(QString(bsdName).remove(QLatin1Char('-')),
+                                                                             Qt::CaseInsensitive) == 0)
+                            algo = a;
+                if (!algo || algo->hexLength != l.hash.size())
+                    algo = algoForHexLength(int(l.hash.size()));
+                if (!algo)
+                    continue;
+                const QString path = QDir(parentPath(file)).absoluteFilePath(l.name);
+                checks.append({l.name, path, l.hash, algo->algo});
+            }
+        }
+        if (cancel->load())
+            return;
+        if (checks.isEmpty()) {
+            postToUi([self, cancel] {
+                if (!self || cancel->load())
+                    return;
+                self->m_busy = false;
+                self->m_status->setText(tr("No checksums found in these files"));
+            });
+            return;
+        }
+        QStringList names;
+        names.reserve(checks.size());
+        for (const Check& c : std::as_const(checks))
+            names << c.name;
+        postToUi([self, cancel, names] {
+            if (!self || cancel->load())
+                return;
+            for (const QString& name : names)
+                new QTreeWidgetItem(self->m_list, {name, QString()});
+        });
         for (int i = 0; i < checks.size() && !cancel->load(); ++i) {
             const Check& c = checks[i];
             const bool exists = QFileInfo::exists(c.path);
@@ -250,11 +306,12 @@ void ChecksumDialog::verifyAll()
             postToUi([self, cancel, i, exists, ok = sum == c.hash] {
                 if (!self || cancel->load())
                     return;
-                QTreeWidgetItem* it = self->m_list->topLevelItem(i);
-                const Theme& t = theme();
-                it->setText(Value, !exists ? tr("missing") : ok ? tr("✓ OK") : tr("✗ different"));
-                it->setForeground(Value, !exists ? t.dimText : ok ? t.success : t.error);
-                it->setData(Value, Qt::UserRole, !exists ? 2 : ok ? 0 : 1);
+                if (QTreeWidgetItem* it = self->m_list->topLevelItem(i)) {
+                    const Theme& t = theme();
+                    it->setText(Value, !exists ? tr("missing") : ok ? tr("✓ OK") : tr("✗ different"));
+                    it->setForeground(Value, !exists ? t.dimText : ok ? t.success : t.error);
+                    it->setData(Value, Qt::UserRole, !exists ? 2 : ok ? 0 : 1);
+                }
                 self->m_status->setText(tr("Checking %1 of %2 …").arg(i + 1).arg(self->m_list->topLevelItemCount()));
             });
         }
@@ -262,6 +319,7 @@ void ChecksumDialog::verifyAll()
             if (!self || cancel->load())
                 return;
             self->m_busy = false;
+            self->m_copyButton->setEnabled(true);
             self->m_status->setText(self->summary());
             bool bad = false;
             for (int i = 0; i < self->m_list->topLevelItemCount(); ++i)

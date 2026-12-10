@@ -193,8 +193,9 @@ void ThumbGrid::paintEvent(QPaintEvent*)
     const int lastRow = (m_scroll->value() + height()) / rowH + 1;
     const int current = m_view->currentRow();
     const bool active = m_view->isActive();
-    // Thumbnails of real files only (not inside archives or on servers).
-    const bool local = !isRemoteLocation(m->path()) && QFileInfo(m->path()).isDir();
+    // Thumbnails of real files only (not inside archives or on servers);
+    // determined asynchronously when the folder loaded, never via stat in paint().
+    const bool local = m->isThumbnailable() && !isRemoteLocation(m->path());
     const QFontMetrics fm = fontMetrics();
     m_onScreen.clear();
 
