@@ -3468,8 +3468,31 @@ private slots:
         }
         QVERIFY(copy && move);
         QCOMPARE(move->shortcut(), QKeySequence(Qt::Key_F6));
+        // Theme dropdown items carry colour swatches, and segments mark outer edges.
+        auto* themeBox = dlg.findChild<QComboBox*>("theme");
+        QVERIFY(themeBox && themeBox->count() > 1 && !themeBox->itemIcon(1).isNull());
+        QToolButton* copies = nullptr;
+        QToolButton* moves = nullptr;
+        for (auto* b : dlg.findChildren<QToolButton*>()) {
+            if (b->text() == QObject::tr("Copies"))
+                copies = b;
+            else if (b->text() == QObject::tr("Moves"))
+                moves = b;
+        }
+        QVERIFY(copies && moves);
+        QCOMPARE(copies->property("edge").toString(), QString("first"));
+        QCOMPARE(moves->property("edge").toString(), QString("last"));
+
+        QPushButton* resetOne = nullptr;
+        for (auto* b : dlg.findChildren<QPushButton*>())
+            if (b->text() == QObject::tr("Default"))
+                resetOne = b;
+        QVERIFY(resetOne);
+
         dlg.keyList()->setCurrentItem(find("Copy…"));
+        QVERIFY(!resetOne->isEnabled());  // at default
         dlg.keyEdit()->setKeySequence(QKeySequence(Qt::Key_F6));  // Move's key, added to F5
+        QVERIFY(resetOne->isEnabled());   // modified
         QCOMPARE(copy->shortcuts(), QList<QKeySequence>({QKeySequence(Qt::Key_F5), QKeySequence(Qt::Key_F6)}));
         QVERIFY(move->shortcuts().isEmpty());  // gave it up
         QVERIFY(dlg.keyNote()->text().contains("Move"));
@@ -3515,6 +3538,7 @@ private slots:
         dlg.keyList()->setCurrentItem(find("Copy…"));
         dlg.modalKeyEdit()->setText("y, c  c");
         QTest::keyClick(dlg.modalKeyEdit(), Qt::Key_Return);
+        QVERIFY(dlg.isVisible());  // Enter saves modal keys without dismissing Settings
         QCOMPARE(Keymap::instance().modalKeys("copy"), std::optional<QStringList>(QStringList({"y", "c c"})));
         QVERIFY(chainsOf("copy-to-clipboard").isEmpty());
         QVERIFY(dlg.keyNote()->text().contains("y"));

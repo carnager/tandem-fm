@@ -30,7 +30,11 @@ public:
     QLabel* keyNote() const { return m_keyNote; }
     QLineEdit* modalKeyEdit() const { return m_modalEdit; }
 
+protected:
+    bool eventFilter(QObject* obj, QEvent* event) override;
+
 private:
+    void updateMetrics();
     QWidget* appearancePage();
     QWidget* themeChooser();
     QWidget* behaviourPage();
@@ -64,6 +68,7 @@ private:
     QWidget* m_pluginList = nullptr;
     QComboBox* m_startup = nullptr;
     QTreeWidget* m_workspaces = nullptr;
+    QLabel* m_workspaceEmpty = nullptr;
     QList<QPushButton*> m_workspaceEdits;  // need a workspace picked
     QLabel* m_workspaceNote = nullptr;
     bool m_fillingWorkspaces = false;
