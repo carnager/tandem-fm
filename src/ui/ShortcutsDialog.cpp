@@ -251,6 +251,7 @@ ShortcutsDialog::ShortcutsDialog(QWidget* parent) : QDialog(parent)
                                 ? tr("These are the default keys. Change them in Settings › Keys.")
                                 : tr("These are the default keys. Change them in Settings › Keys (%1).").arg(settingsKey),
                             this);
+    note->setWordWrap(true);
     setThemeStyle(note, QStringLiteral("color: @dimText;"));
     bottom->addWidget(note, 1);
     auto* close = new QPushButton(tr("Close"), this);
