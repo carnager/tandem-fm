@@ -3615,6 +3615,11 @@ private slots:
         }
         QVERIFY(sized(f, TextSize::Larger).pointSizeF() > 10);
         QVERIFY(sized(f, TextSize::Heading).pointSizeF() > sized(f, TextSize::Larger).pointSizeF());
+        // Pixel-sized fonts scale by pixelSize instead of corrupting pointSizeF.
+        QFont px;
+        px.setPixelSize(16);
+        QCOMPARE(sized(px, TextSize::Heading).pixelSize(), qRound(16 * 1.3));
+        QCOMPARE(sized(px, TextSize::Small).pixelSize(), qRound(16 * 0.88));
     }
 
     // Key caps look the same wherever they are: one painter draws them all.

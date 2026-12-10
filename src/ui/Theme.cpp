@@ -75,7 +75,11 @@ double interfaceScale()
 QFont sized(QFont font, TextSize size)
 {
     static constexpr double factor[] = {0.78, 0.88, 1.1, 1.3};
-    font.setPointSizeF(font.pointSizeF() * factor[int(size)]);
+    const double f = factor[int(size)];
+    if (font.pointSizeF() > 0)
+        font.setPointSizeF(font.pointSizeF() * f);
+    else if (font.pixelSize() > 0)
+        font.setPixelSize(qMax(1, qRound(font.pixelSize() * f)));
     return font;
 }
 
@@ -677,19 +681,22 @@ void applyTheme(QApplication& app)
         "  padding: 4px 8px; selection-background-color: @accent; selection-color: @accentText; }"
         "QLineEdit:hover, QComboBox:hover, QSpinBox:hover { border-color: @dimText; }"
         "QLineEdit:focus, QComboBox:focus, QComboBox:on, QSpinBox:focus { border-color: @accent; }"
-        "QLineEdit:disabled, QComboBox:disabled { color: @dimText; border-color: @border; }"
+        "QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled, QPlainTextEdit[frameShape=\"6\"]:disabled {"
+        "  color: @dimText; border-color: @border; }"
         "QComboBox { padding-right: 26px; }"
         "QComboBox::drop-down { border: none; width: 24px; subcontrol-origin: padding; subcontrol-position: center right; }"
-        "QComboBox::down-arrow { image: url(CHEVRON); width: 12px; height: 12px; }"
+        "QComboBox::down-arrow { image: url(\"CHEVRON\"); width: 12px; height: 12px; }"
         "QComboBox QAbstractItemView { background: @base; border: 1px solid @control; border-radius: 6px;"
         "  padding: 4px; selection-background-color: @accent; selection-color: @accentText; outline: none; }"
         "QPushButton { background: @header; color: @text; border: 1px solid @control; border-radius: 6px;"
         "  padding: 5px 16px; min-height: 18px; }"
         "QPushButton:hover { border-color: @dimText; }"
+        "QPushButton:focus { border-color: @accent; }"
         "QPushButton:pressed { background: @base; }"
         "QPushButton:default { background: @accent; color: @accentText; border-color: @accent; }"
-        "QPushButton:default:hover { border-color: @text; }"
+        "QPushButton:default:hover, QPushButton:default:focus { border-color: @text; }"
         "QPushButton:disabled { color: @dimText; border-color: @border; background: @header; }"
+        "QToolButton:focus { border-color: @accent; }"
         "QToolTip { background: @header; color: @text; border: 1px solid @control; border-radius: 4px; padding: 4px 6px; }"
         // Scroll bars: a thin rounded handle on nothing, no arrow buttons.
         "QScrollBar:vertical { background: transparent; width: 12px; margin: 2px 0 2px 0; border: none; }"
@@ -707,7 +714,7 @@ void applyTheme(QApplication& app)
         "QMenu::item:disabled { color: @dimText; }"
         "QMenu::icon { padding-left: 10px; }"
         "QMenu::separator { height: 1px; background: @border; margin: 4px 10px; }"
-        "QMenu::right-arrow { image: url(CHEVRONRIGHT); width: 12px; height: 12px; padding-right: 8px; }"))
+        "QMenu::right-arrow { image: url(\"CHEVRONRIGHT\"); width: 12px; height: 12px; padding-right: 8px; }"))
                           .replace(QStringLiteral("CHEVRONRIGHT"), chevronRight)
                           .replace(QStringLiteral("CHEVRON"), chevron));
 

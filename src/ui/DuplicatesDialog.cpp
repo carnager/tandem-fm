@@ -30,9 +30,13 @@ DuplicatesDialog::DuplicatesDialog(QString here, QString other, QWidget* parent)
     resize(1000, 660);
     rememberSize(this, QStringLiteral("duplicates"));
     setThemeStyle(this, QStringLiteral(
-        "QToolButton#segment { padding: 5px 12px; border: 1px solid @control; background: @base; }"
-        "QToolButton#segment:hover:!checked { background: @altBase; border-color: @accent; }"
+        "QToolButton#segment { padding: 5px 12px; border: 1px solid @control; background: @base; color: @text; }"
+        "QToolButton#segment:hover:!checked { background: @altBase; border-color: @dimText; }"
         "QToolButton#segment:checked { background: @accent; color: @accentText; border-color: @accent; }"
+        "QToolButton#segment[edge=\"first\"] { border-top-left-radius: 6px; border-bottom-left-radius: 6px; }"
+        "QToolButton#segment[edge=\"middle\"] { border-left: none; }"
+        "QToolButton#segment[edge=\"last\"] { border-top-right-radius: 6px; border-bottom-right-radius: 6px;"
+        "  border-left: none; }"
         "QTreeWidget::item { padding: 3px 2px; }"));
     auto* layout = dialogLayout(this);
 
@@ -54,8 +58,11 @@ DuplicatesDialog::DuplicatesDialog(QString here, QString other, QWidget* parent)
     for (int i = 0; i < sizes.size(); ++i) {
         auto* b = new QToolButton(this);
         b->setObjectName(QStringLiteral("segment"));
+        b->setProperty("edge", i == 0 ? QStringLiteral("first")
+                                      : i == sizes.size() - 1 ? QStringLiteral("last") : QStringLiteral("middle"));
         b->setText(sizes[i].second);
         b->setCheckable(true);
+        b->setCursor(Qt::PointingHandCursor);
         b->setProperty("minSize", sizes[i].first);
         m_min->addButton(b, i);
         what->addWidget(b);
@@ -82,24 +89,24 @@ DuplicatesDialog::DuplicatesDialog(QString here, QString other, QWidget* parent)
     m_summary = new QLabel(this);
     setThemeStyle(m_summary, QStringLiteral("color: @dimText;"));
     bottom->addWidget(m_summary, 1);
-    auto* newest = new QPushButton(tr("Keep the newest"), this);
-    newest->setToolTip(tr("Tick every copy but the newest in each group"));
-    auto* oldest = new QPushButton(tr("Keep the oldest"), this);
-    oldest->setToolTip(tr("Tick every copy but the oldest (the original, usually)"));
+    m_newest = new QPushButton(tr("Keep the newest"), this);
+    m_newest->setToolTip(tr("Tick every copy but the newest in each group"));
+    m_oldest = new QPushButton(tr("Keep the oldest"), this);
+    m_oldest->setToolTip(tr("Tick every copy but the oldest (the original, usually)"));
     auto* close = new QPushButton(tr("Close"), this);
     m_trash = new QPushButton(tr("Move to trash"), this);
-    for (QPushButton* b : {newest, oldest, close})
+    for (QPushButton* b : {m_newest, m_oldest, close})
         b->setAutoDefault(false);
-    bottom->addWidget(newest);
-    bottom->addWidget(oldest);
+    bottom->addWidget(m_newest);
+    bottom->addWidget(m_oldest);
     bottom->addSpacing(12);
     bottom->addWidget(close);
     bottom->addWidget(m_trash);
     layout->addLayout(bottom);
 
     connect(m_find, &QPushButton::clicked, this, &DuplicatesDialog::search);
-    connect(newest, &QPushButton::clicked, this, [this] { keep(true); });
-    connect(oldest, &QPushButton::clicked, this, [this] { keep(false); });
+    connect(m_newest, &QPushButton::clicked, this, [this] { keep(true); });
+    connect(m_oldest, &QPushButton::clicked, this, [this] { keep(false); });
     connect(close, &QPushButton::clicked, this, &QDialog::accept);
     connect(m_trash, &QPushButton::clicked, this, [this] {
         const QStringList paths = ticked();
@@ -119,6 +126,8 @@ DuplicatesDialog::DuplicatesDialog(QString here, QString other, QWidget* parent)
             emit showRequested(path);
     });
     m_summary->setText(tr("Same contents, found by size, then a quick look, then a full comparison."));
+    m_newest->setEnabled(false);
+    m_oldest->setEnabled(false);
     m_trash->setEnabled(false);
     m_find->setDefault(true);
 }
@@ -136,6 +145,9 @@ void DuplicatesDialog::search()
     m_cancel = std::make_shared<std::atomic<bool>>(false);
     m_searching = true;
     m_find->setEnabled(false);
+    m_newest->setEnabled(false);
+    m_oldest->setEnabled(false);
+    m_trash->setEnabled(false);
     m_tree->clear();
     QStringList roots{m_here};
     if (m_both->isVisible() && m_both->isChecked())
@@ -237,6 +249,8 @@ void DuplicatesDialog::updateSummary()
 {
     if (m_searching)
         return;
+    m_newest->setEnabled(!m_groups.isEmpty());
+    m_oldest->setEnabled(!m_groups.isEmpty());
     int64_t waste = 0, freed = 0;
     for (const DuplicateGroup& g : std::as_const(m_groups))
         waste += g.size * (g.files.size() - 1);

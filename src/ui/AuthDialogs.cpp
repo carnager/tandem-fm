@@ -101,6 +101,13 @@ QDialog* makeDialog(const AuthQuestion& q, QLineEdit** editOut, QLineEdit** user
     buttons->button(QDialogButtonBox::Ok)->setText(hostKey   ? QObject::tr("Trust and connect")
                                                    : archive ? QObject::tr("Open")
                                                              : QObject::tr("Log in"));
+    if (hostKey) {
+        // Never trust an unverified host key on a stray Enter.
+        buttons->button(QDialogButtonBox::Ok)->setDefault(false);
+        buttons->button(QDialogButtonBox::Ok)->setAutoDefault(false);
+        buttons->button(QDialogButtonBox::Cancel)->setDefault(true);
+        buttons->button(QDialogButtonBox::Cancel)->setFocus();
+    }
     layout->addWidget(buttons);
     QObject::connect(buttons, &QDialogButtonBox::accepted, dlg, &QDialog::accept);
     QObject::connect(buttons, &QDialogButtonBox::rejected, dlg, &QDialog::reject);

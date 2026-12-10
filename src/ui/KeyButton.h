@@ -51,7 +51,8 @@ public:
     QSize sizeHint() const override
     {
         const QFontMetrics fm(font());
-        return {capsWidth() + 8 + fm.horizontalAdvance(text()) + 24, fm.height() + 16};
+        const int cw = capsWidth();
+        return {cw + (cw > 0 ? 5 : 0) + fm.horizontalAdvance(text()) + 24, fm.height() + 16};
     }
 
 protected:
@@ -104,6 +105,7 @@ private:
     int capsWidth() const
     {
         QFont kf = sized(font(), TextSize::Badge);
+        kf.setWeight(QFont::DemiBold);
         const QFontMetrics kfm(kf);
         int w = 0;
         for (const QString& k : m_keys)

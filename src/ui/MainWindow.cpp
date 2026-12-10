@@ -937,6 +937,10 @@ void MainWindow::updateFKeys()
         m_searchKey->setText(keys);
         m_searchKey->setVisible(!keys.isEmpty());
     }
+    if (m_settingsButton) {
+        const QString keys = keyHint(QStringLiteral("settings"), false);
+        m_settingsButton->setToolTip(keys.isEmpty() ? tr("Settings") : QStringLiteral("%1 (%2)").arg(tr("Settings"), keys));
+    }
     for (const auto& [button, id] : ids) {
         auto* b = static_cast<KeyButton*>(m_fkeys.value(QLatin1String(button)));
         const QString keys = keyHint(QLatin1String(id));
@@ -968,13 +972,14 @@ void MainWindow::updateSelectionBars(const QString& target)
                     if (!action.forFolder && pluginApplies(action, ctx))
                         plugins << plugin.id + QLatin1Char('/') + action.id;
         const QString copyKey = keyHint(QStringLiteral("copy")), moveKey = keyHint(QStringLiteral("move"));
+        const QString trashKey = keyHint(QStringLiteral("move-to-trash"));
         const QString copyToKey = keyHint(QStringLiteral("copy-to-an-open-tab-bookmark-or-folder"));
         const QString moveToKey = keyHint(QStringLiteral("move-to-an-open-tab-bookmark-or-folder"));
         const QString state = QStringLiteral("%1|%2|%3|%4|%5|%6|%7")
                                   .arg(s.markedFiles).arg(s.markedDirs).arg(s.markedBytes)
                                   .arg(theme().serial)
                                   .arg(target, plugins.join(QLatin1Char(',')),
-                                       QStringList{copyKey, moveKey, copyToKey, moveToKey}.join(QLatin1Char(',')));
+                                       QStringList{copyKey, moveKey, trashKey, copyToKey, moveToKey}.join(QLatin1Char(',')));
         if (bar->property("state").toString() == state && bar->isVisible())
             continue;
         bar->setProperty("state", state);
@@ -1052,7 +1057,8 @@ void MainWindow::updateSelectionBars(const QString& target)
                 }
             }
         }
-        button(QStringLiteral("F8"), tr("Trash"), QString(), false, [this] { deleteSelected(false); });
+        button(trashKey, tr("Trash"), QString(), false, [this] { deleteSelected(false); })
+            ->setObjectName(QStringLiteral("selection-F8"));
         auto* unmark = new QToolButton(bar);
         unmark->setAccessibleName(tr("Unmark"));
         unmark->setToolTip(tr("Unmark all"));
@@ -1977,10 +1983,11 @@ QWidget* MainWindow::createTopBar(QWidget* parent)
     l->addStretch(1);
     auto* settings = new QToolButton(bar);
     settings->setIcon(IconCache::themed("configure", "preferences-system"));
-    settings->setToolTip(tr("Settings (Ctrl+,)"));
+    settings->setToolTip(tr("Settings"));
     settings->setAccessibleName(tr("Settings"));
     settings->setFocusPolicy(Qt::NoFocus);
     connect(settings, &QToolButton::clicked, this, [this] { openSettings(); });
+    m_settingsButton = settings;
     l->addWidget(settings);
     return bar;
 }
@@ -2014,7 +2021,8 @@ void MainWindow::commandPalette()
         QString title = a->text().remove(QLatin1Char('&'));
         QString hint = keyHint(a->property("commandId").toString());
         if (const int tab = int(title.indexOf(QLatin1Char('\t'))); tab >= 0) {
-            hint = title.mid(tab + 1);
+            if (hint.isEmpty())
+                hint = title.mid(tab + 1);
             title.truncate(tab);
         }
         if (a->isCheckable())
