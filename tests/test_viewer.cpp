@@ -11,6 +11,7 @@
 #include <QClipboard>
 #include <QLabel>
 #include <QPushButton>
+#include <QToolButton>
 #include <QDirIterator>
 #include <QPainter>
 #include <QPdfWriter>
@@ -384,6 +385,65 @@ private slots:
             return false;
         };
         QTRY_VERIFY(hasTotal());
+    }
+
+    void byteViewsCopySelectionAndSearchClose()
+    {
+        // Large text view: drag to select and Ctrl+C copies the selected bytes.
+        auto w = open({P("big.log")});
+        QVERIFY(w->usesLargeTextView());
+        TextScrollView* big = w->largeTextView();
+        QTRY_VERIFY(big->viewport()->width() > 200);
+        // Wait for the first block to load into BlockCache.
+        QTest::qWait(100);
+        const QPoint from(8, 6);
+        const QPoint to(120, 6);
+        QTest::mousePress(big->viewport(), Qt::LeftButton, Qt::NoModifier, from);
+        QTest::mouseMove(big->viewport(), to);
+        QTest::mouseRelease(big->viewport(), Qt::LeftButton, Qt::NoModifier, to);
+        QVERIFY(big->hasSelection());
+        QApplication::clipboard()->clear();
+        QTest::keyClick(big, Qt::Key_C, Qt::ControlModifier);
+        QVERIFY(QApplication::clipboard()->text().startsWith(QStringLiteral("line 0")));
+
+        // Search bar close button hides the bar.
+        QTest::keyClick(w.get(), Qt::Key_F7);
+        auto* closeBtn = w->findChild<QToolButton*>(QStringLiteral("searchClose"));
+        QVERIFY(closeBtn);
+        QTRY_VERIFY(closeBtn->isVisible());
+        closeBtn->click();
+        QVERIFY(!closeBtn->isVisible());
+
+        // Hex view: drag in hex column and Ctrl+C copies space-separated hex bytes.
+        auto hw = open({P("blob.bin")});
+        QCOMPARE(hw->mode(), ViewerWindow::Mode::Hex);
+        HexView* hex = hw->hexView();
+        QTest::qWait(100);
+        const int cw = qMax(1, QFontMetrics(monoFont()).horizontalAdvance(QLatin1Char('M')));
+        const int hexX = 8 + 10 * cw;
+        const QPoint hFrom(hexX, 6);
+        const QPoint hTo(hexX + 11 * cw, 6);
+        QTest::mousePress(hex->viewport(), Qt::LeftButton, Qt::NoModifier, hFrom);
+        QTest::mouseMove(hex->viewport(), hTo);
+        QTest::mouseRelease(hex->viewport(), Qt::LeftButton, Qt::NoModifier, hTo);
+        QVERIFY(hex->hasSelection());
+        QApplication::clipboard()->clear();
+        QTest::keyClick(hex, Qt::Key_C, Qt::ControlModifier);
+        QCOMPARE(QApplication::clipboard()->text(), QStringLiteral("7f 45 4c 46"));
+
+        // Markdown link clicks go through openExternally(), caught by the test launch guard.
+        writeFile(P("links.md"), "[Site](https://example.com)\n");
+        auto mw = open({P("links.md")});
+        QTRY_VERIFY(mw->documentView()->isVisible());
+        {
+            QMutexLocker lock(&launchedMutex());
+            launchedForTests().clear();
+        }
+        emit mw->documentView()->anchorClicked(QUrl(QStringLiteral("https://example.com")));
+        {
+            QMutexLocker lock(&launchedMutex());
+            QVERIFY(launchedForTests().contains(QStringLiteral("open-url https://example.com")));
+        }
     }
 
     void escapeCloses()

@@ -137,6 +137,7 @@ private:
     QPair<QString, qint64> m_folderTotal;
     QStringList m_files;
     int m_index = -1;
+    int m_textZoom = 0;
     QString m_path;
     qint64 m_size = 0;
     QString m_mimeComment;

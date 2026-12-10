@@ -12,6 +12,7 @@
 #include "core/Util.h"
 #include "ui/IconCache.h"
 #include "ui/Keymap.h"
+#include "ui/OpenUrl.h"
 #include "ui/Theme.h"
 #include "ui/viewer/BlockCache.h"
 #include "ui/viewer/FileInfo.h"
@@ -48,6 +49,7 @@
 #include <QTextBrowser>
 #include <QTreeWidget>
 #include <QToolButton>
+#include <QUrl>
 #include <QVBoxLayout>
 
 #ifdef TANDEM_HAVE_KSYNTAXHIGHLIGHTING
@@ -295,7 +297,13 @@ ViewerWindow::ViewerWindow(const QStringList& files, int index, QWidget* parent,
     ml->addWidget(m_info);
     m_doc = new DocBrowser(m_stack);
     m_doc->setFrameShape(QFrame::NoFrame);
-    m_doc->setOpenExternalLinks(true);
+    m_doc->setOpenLinks(false);
+    connect(m_doc, &QTextBrowser::anchorClicked, this, [this](const QUrl& url) {
+        if (url.scheme().isEmpty() && !url.fragment().isEmpty())
+            m_doc->scrollToAnchor(url.fragment());
+        else
+            openExternally(url);
+    });
     m_doc->document()->setDocumentMargin(16);
     m_list = new QTreeWidget(m_stack);
     m_list->setColumnCount(2);
@@ -328,8 +336,10 @@ ViewerWindow::ViewerWindow(const QStringList& files, int index, QWidget* parent,
     m_noteIcon->setAlignment(Qt::AlignCenter);
     {
         // A big, dimmed icon for the empty state.
-        QPixmap pm = IconCache::themed("view-preview", "document-preview").pixmap(64, 64);
+        const qreal dpr = devicePixelRatioF();
+        QPixmap pm = IconCache::themed("view-preview", "document-preview").pixmap(QSize(64, 64), dpr);
         QPixmap faded(pm.size());
+        faded.setDevicePixelRatio(pm.devicePixelRatio());
         faded.fill(Qt::transparent);
         QPainter fp(&faded);
         fp.setOpacity(0.35);
@@ -397,16 +407,31 @@ ViewerWindow::ViewerWindow(const QStringList& files, int index, QWidget* parent,
     m_searchBar->setAttribute(Qt::WA_StyledBackground);
     setThemeStyle(m_searchBar, QStringLiteral(
         "#searchBar { background: @header; border-top: 1px solid @border; }"
-        "QLineEdit { background: @base; color: @text; border: 1px solid @border; border-radius: 6px; padding: 3px 8px; }"
+        "QLineEdit { background: @base; color: @text; border: 1px solid @control; border-radius: 6px; padding: 3px 8px; }"
         "QLineEdit:focus { border-color: @accent; }"
+        "QToolButton#searchClose { border: 1px solid transparent; border-radius: 5px; padding: 2px 6px; color: @dimText; }"
+        "QToolButton#searchClose:hover { color: @text; background: @altBase; }"
+        "QToolButton#searchClose:focus { border-color: @accent; }"
         "QLabel { color: @dimText; }"));
     auto* sl = new QHBoxLayout(m_searchBar);
     sl->setContentsMargins(10, 5, 10, 5);
     m_searchEdit = new QLineEdit(m_searchBar);
     m_searchEdit->setPlaceholderText(tr("Find (Enter / F3: next, Shift+F3: previous, Esc: close)"));
     m_searchInfo = new QLabel(m_searchBar);
+    auto* searchClose = new QToolButton(m_searchBar);
+    searchClose->setObjectName(QStringLiteral("searchClose"));
+    searchClose->setText(QStringLiteral("✕"));
+    searchClose->setToolTip(tr("Close (Esc)"));
+    searchClose->setAccessibleName(tr("Close"));
+    searchClose->setFocusPolicy(Qt::TabFocus);
+    searchClose->setCursor(Qt::PointingHandCursor);
+    connect(searchClose, &QToolButton::clicked, this, [this] {
+        m_searchBar->hide();
+        m_stack->currentWidget()->setFocus();
+    });
     sl->addWidget(m_searchEdit, 1);
     sl->addWidget(m_searchInfo);
+    sl->addWidget(searchClose);
     m_searchBar->hide();
     connect(m_searchEdit, &QLineEdit::returnPressed, this, [this] { find(false); });
     connect(m_searchEdit, &QLineEdit::textEdited, this, [this] { m_matchStart = -1; });
@@ -418,6 +443,8 @@ ViewerWindow::ViewerWindow(const QStringList& files, int index, QWidget* parent,
     if (embedded) {
         m_status->setContentsMargins(16, 6, 16, 8);
         m_status->setWordWrap(true);
+    } else {
+        m_status->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     }
     auto* statusRow = new QWidget(this);
     m_statusRow = statusRow;
@@ -437,15 +464,20 @@ ViewerWindow::ViewerWindow(const QStringList& files, int index, QWidget* parent,
     }
     sr->addWidget(m_wrapButton, 0, Qt::AlignVCenter);
     layout->addWidget(statusRow);
-#ifdef TANDEM_HAVE_KSYNTAXHIGHLIGHTING
     connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, this, [this] {
-        if (!m_highlighter)
-            return;
-        m_highlighter->setTheme(repository().defaultTheme(theme().dark ? KSyntaxHighlighting::Repository::DarkTheme
-                                                                        : KSyntaxHighlighting::Repository::LightTheme));
-        m_highlighter->rehighlight();
-    });
+        QFont f = monoFont();
+        const qreal base = f.pointSizeF() > 0 ? f.pointSizeF() : 10;
+        f.setPointSizeF(qBound<qreal>(5, base + m_textZoom, 48));
+        m_text->setFont(f);
+        m_text->setTabStopDistance(QFontMetricsF(f).horizontalAdvance(QLatin1Char(' ')) * 8);
+#ifdef TANDEM_HAVE_KSYNTAXHIGHLIGHTING
+        if (m_highlighter) {
+            m_highlighter->setTheme(repository().defaultTheme(theme().dark ? KSyntaxHighlighting::Repository::DarkTheme
+                                                                            : KSyntaxHighlighting::Repository::LightTheme));
+            m_highlighter->rehighlight();
+        }
 #endif
+    });
     if (embedded) {
         m_image->setBackground(t.window);  // pictures float on the background
         connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, this,
@@ -1400,10 +1432,12 @@ void ViewerWindow::zoom(int steps)
         if (usesLargeTextView()) {
             m_big->zoom(steps);
         } else {
-            QFont f = m_text->font();
-            const qreal base = monoFont().pointSizeF();
-            f.setPointSizeF(steps == 0 ? base : qBound<qreal>(5, f.pointSizeF() + steps, 48));
+            m_textZoom = steps == 0 ? 0 : qBound(-6, m_textZoom + steps, 20);
+            QFont f = monoFont();
+            const qreal base = f.pointSizeF() > 0 ? f.pointSizeF() : 10;
+            f.setPointSizeF(qBound<qreal>(5, base + m_textZoom, 48));
             m_text->setFont(f);
+            m_text->setTabStopDistance(QFontMetricsF(f).horizontalAdvance(QLatin1Char(' ')) * 8);
         }
         break;
     case Mode::Info:
