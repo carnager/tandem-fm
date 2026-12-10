@@ -394,6 +394,7 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     m_search->setPlaceholderText(tr("Search"));
     m_search->hide();
     m_search->installEventFilter(this);
+    m_view->installEventFilter(this);
     setThemeStyle(m_search, QStringLiteral(
         "QLineEdit { background: @header; color: @text; border: 1px solid @accent; border-radius: 12px;"
         "  padding: 3px 10px; }"));
@@ -2281,6 +2282,8 @@ bool Panel::eventFilter(QObject* obj, QEvent* e)
 {
     if (obj == m_header && e->type() == QEvent::Resize)
         placeTransferLine();
+    if (obj == m_view && e->type() == QEvent::Resize && m_search && m_search->isVisible())
+        positionSearch();
     if ((obj == m_filterEdit || obj == m_search) && (e->type() == QEvent::FocusIn || e->type() == QEvent::FocusOut))
         m_view->setTypingFor(e->type() == QEvent::FocusIn);
     if (e->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(e)->key() == Qt::Key_Escape &&

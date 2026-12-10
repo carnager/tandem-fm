@@ -56,8 +56,7 @@ QString expandCommand(const QString& command, const CommandContext& ctx)
 CommandBar::CommandBar(QWidget* window) : QFrame(window)
 {
     makeFloating(this, QStringLiteral("commandBar"), QStringLiteral(
-        "QLineEdit { background: @base; color: @text; border: 1px solid @border; border-radius: 8px; padding: 7px 10px;"
-        "  font-family: monospace; }"
+        "QLineEdit { background: @base; color: @text; border: 1px solid @border; border-radius: 8px; padding: 7px 10px; }"
         "QLineEdit:focus { border-color: @accent; }"
         "QLabel, QCheckBox { color: @dimText; }"));
 
@@ -70,6 +69,8 @@ CommandBar::CommandBar(QWidget* window) : QFrame(window)
     pf.setWeight(QFont::Bold);
     prompt->setFont(pf);
     m_edit = new QLineEdit(this);
+    m_edit->setFont(monoFont());
+    connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, m_edit, [this] { m_edit->setFont(monoFont()); });
     m_edit->installEventFilter(this);
     m_terminal = new QCheckBox(tr("in terminal"), this);
     m_terminal->setFocusPolicy(Qt::NoFocus);
@@ -82,6 +83,8 @@ CommandBar::CommandBar(QWidget* window) : QFrame(window)
     m_hint->setWordWrap(true);
     layout->addWidget(m_hint);
     hide();
+    if (window)
+        window->installEventFilter(this);
 }
 
 void CommandBar::open(const QString& hint)
@@ -113,11 +116,17 @@ void CommandBar::place()
     const int width = qMin(900, w->width() - 40);
     setFixedWidth(width);
     adjustSize();
-    move((w->width() - width) / 2, w->height() - height() - 64);
+    const int bottomGap = qRound(64 * interfaceScale());
+    move((w->width() - width) / 2, qMax(10, w->height() - height() - bottomGap));
 }
 
 bool CommandBar::eventFilter(QObject* obj, QEvent* e)
 {
+    if (obj == parentWidget()) {
+        if (e->type() == QEvent::Resize && isVisible())
+            place();
+        return false;
+    }
     if (obj != m_edit)
         return false;
     if (e->type() == QEvent::ShortcutOverride) {

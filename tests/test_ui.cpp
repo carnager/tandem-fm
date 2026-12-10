@@ -3002,6 +3002,18 @@ private slots:
         };
         QTRY_VERIFY(rowOf("old-report.pdf") && rowOf("gone.txt"));
         QCOMPARE(rowOf("old-report.pdf")->text(1), L("tw"));
+        // Filtering must keep focus in the filter field rather than stealing it to the list.
+        auto* filter = dlg.findChild<QLineEdit*>();
+        QVERIFY(filter);
+        dlg.activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(&dlg));
+        filter->setFocus();
+        QTest::keyClicks(filter, "old");
+        QVERIFY(filter->hasFocus());
+        QCOMPARE(dlg.list()->topLevelItemCount(), 1);
+        QTest::keyClick(filter, Qt::Key_Escape);
+        QVERIFY(filter->text().isEmpty());
+        QVERIFY(rowOf("old-report.pdf") && rowOf("gone.txt"));
         // Just deleted, said as the file lists say it.
         QCOMPARE(rowOf("gone.txt")->text(2), FileModel::relativeDate(QDateTime::currentSecsSinceEpoch(), QDateTime::currentDateTime()));
         dlg.list()->clearSelection();
@@ -4496,6 +4508,15 @@ private slots:
         const QRect fieldRect(field->mapToGlobal(QPoint(0, 0)), field->size());
         const QRect editRect(edit->mapToGlobal(QPoint(0, 0)), edit->size());
         QCOMPARE(editRect, fieldRect);
+        // Losing focus (clicking outside) must clear the anchor so a later centered open() centers cleanly.
+        m_left->view()->setFocus();
+        QTRY_VERIFY(!popup->isVisible());
+        PopupItem centered;
+        centered.title = "One";
+        popup->open("Centered", {centered});
+        QVERIFY(popup->isVisible());
+        QVERIFY(popup->x() != fieldRect.x() - 10 || popup->y() != fieldRect.y());
+        QCOMPARE(popup->x(), (m_window->width() - popup->width()) / 2);
         QTest::keyClick(edit, Qt::Key_Escape);
         QTRY_VERIFY(!popup->isVisible());
     }

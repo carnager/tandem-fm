@@ -2334,6 +2334,10 @@ Enter: im Hintergrund   ·   Strg+Enter: im Terminal   ·   ↑↓: Verlauf</tra
         <translation>Suche</translation>
     </message>
     <message>
+        <source>No matches</source>
+        <translation>Keine Treffer</translation>
+    </message>
+    <message>
         <source>Search by name or path</source>
         <translation>Nach Name oder Pfad suchen</translation>
     </message>
