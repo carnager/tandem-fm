@@ -19,8 +19,10 @@
 #include "ui/viewer/ImageView.h"
 #include "ui/viewer/MediaControls.h"
 
+#include <QClipboard>
 #include <QCloseEvent>
 #include <QCoreApplication>
+#include <QGuiApplication>
 #include <QKeyEvent>
 #include <QFontDatabase>
 #include <QCheckBox>
@@ -285,6 +287,7 @@ ViewerWindow::ViewerWindow(const QStringList& files, int index, QWidget* parent,
     m_info->setTextInteractionFlags(Qt::TextSelectableByMouse);
     setThemeStyle(m_info, QStringLiteral("color: @text; background: @header; border-top: 1px solid @border;"));
     m_media = new MediaControls(m_mediaPage);
+    m_media->setShortcutHints(!m_embedded);
     m_media->hide();
     connect(m_media, &MediaControls::frame, m_image, &ImageView::setFrame);
     ml->addWidget(m_image, 1);
@@ -1113,6 +1116,16 @@ void ViewerWindow::fillInfo(const FileInfo& info)
         connect(compute, &QPushButton::clicked, this, [path, cancel, button] {
             if (!button)
                 return;
+            const QString computed = button->property("sha256").toString();
+            if (!computed.isEmpty()) {
+                QGuiApplication::clipboard()->setText(computed);
+                button->setText(QObject::tr("%1  (copied)").arg(computed));
+                QTimer::singleShot(1500, button, [button, computed] {
+                    if (button)
+                        button->setText(computed);
+                });
+                return;
+            }
             button->setText(QObject::tr("computing…"));
             button->setEnabled(false);
             mediaPool()->start([path, cancel, button] {
@@ -1120,9 +1133,14 @@ void ViewerWindow::fillInfo(const FileInfo& info)
                 postToUi([button, hash] {
                     if (!button)
                         return;
+                    button->setProperty("sha256", hash);
                     button->setText(hash.isEmpty() ? QObject::tr("not readable") : hash);
-                    button->setEnabled(true);
-                    button->setStyleSheet(QStringLiteral("QPushButton { text-align: left; padding: 0; border: none; font-family: monospace; }"));
+                    button->setToolTip(hash.isEmpty() ? QString() : QObject::tr("Click to copy"));
+                    button->setEnabled(!hash.isEmpty());
+                    button->setFont(monoFont());
+                    setThemeStyle(button, QStringLiteral(
+                        "QPushButton { color: @text; background: transparent; text-align: left; padding: 0; border: none; }"
+                        "QPushButton:hover { color: @accent; }"));
                 });
             });
         });

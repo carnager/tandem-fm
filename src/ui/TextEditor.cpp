@@ -107,8 +107,22 @@ TextEditor::TextEditor(const QString& path, QWidget* parent) : QWidget(parent, Q
     bl->addWidget(m_find);
     m_status = new QLabel(bottom);
     m_status->setObjectName(QStringLiteral("status"));
+    m_status->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     bl->addWidget(m_status, 1);
     layout->addWidget(bottom);
+
+    connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, this, [this] {
+        const QFont f = monoFont();
+        m_edit->setFont(f);
+        m_edit->setTabStopDistance(QFontMetricsF(f).horizontalAdvance(QLatin1Char(' ')) * 4);
+#ifdef TANDEM_HAVE_KSYNTAXHIGHLIGHTING
+        if (m_highlighter) {
+            m_highlighter->setTheme(repository().defaultTheme(
+                theme().dark ? KSyntaxHighlighting::Repository::DarkTheme : KSyntaxHighlighting::Repository::LightTheme));
+            m_highlighter->rehighlight();
+        }
+#endif
+    });
 
     connect(m_edit->document(), &QTextDocument::modificationChanged, this, &TextEditor::updateTitle);
     connect(m_find, &QLineEdit::returnPressed, this, [this] {

@@ -643,7 +643,7 @@ void FileView::keyPressEvent(QKeyEvent* e)
         return;
     case Qt::Key_F10:
         if (mods == Qt::ShiftModifier) {
-            const QRect r = visualRect(currentIndex());
+            const QRect r = m_grid && m_grid->isVisible() ? m_grid->cellRect(currentRow()) : visualRect(currentIndex());
             emit contextMenuRequested(viewport()->mapToGlobal(QPoint(r.left() + 40, r.bottom())), currentRow());
             return;
         }
@@ -781,7 +781,10 @@ bool FileView::modalKey(QKeyEvent* e)
 
 void FileView::runModalAction(const QString& action)
 {
-    const int page = qMax(1, viewport()->height() / qMax(1, sizeHintForRow(0)));
+    const bool inGrid = m_grid && m_grid->isVisible();
+    const int step = inGrid ? m_grid->columns() : 1;
+    const int page = inGrid ? qMax(1, m_grid->visibleRows()) * step
+                            : qMax(1, viewport()->height() / qMax(1, sizeHintForRow(0)));
     static const QHash<QString, int> builtins = {
         {QStringLiteral("down"), 1},          {QStringLiteral("up"), 2},
         {QStringLiteral("parent"), 3},        {QStringLiteral("open"), 4},
@@ -794,14 +797,14 @@ void FileView::runModalAction(const QString& action)
         {QStringLiteral("bookmark-set"), 17},
     };
     switch (builtins.value(action)) {
-    case 1: moveCursorBy(1); return;
-    case 2: moveCursorBy(-1); return;
+    case 1: moveCursorBy(step); return;
+    case 2: moveCursorBy(-step); return;
     case 3: emit parentRequested(); return;
     case 4: emit openRequested(); return;
     case 5: setCurrentRow(0); return;
     case 6: setCurrentRow(model() ? model()->rowCount() - 1 : 0); return;
-    case 7: moveCursorBy(page / 2); return;
-    case 8: moveCursorBy(-page / 2); return;
+    case 7: moveCursorBy(qMax(step, page / 2)); return;
+    case 8: moveCursorBy(-qMax(step, page / 2)); return;
     case 9: setVisual(m_visual == 1 ? 0 : 1); return;
     case 10: setVisual(m_visual == -1 ? 0 : -1); return;
     case 11: emit quickSearchRequested(QString()); return;
@@ -953,11 +956,11 @@ QString FileView::dropTargetFor(const QPoint& pos, int* row) const
     const FileModel* m = fileModel();
     if (!m)
         return {};
-    const QModelIndex idx = indexAt(pos);
-    const FileEntry* e = idx.isValid() ? m->entry(idx.row()) : nullptr;
+    const int hit = m_grid && m_grid->isVisible() ? m_grid->rowAt(pos) : indexAt(pos).row();
+    const FileEntry* e = hit >= 0 ? m->entry(hit) : nullptr;
     if (e && e->isDir) {
-        *row = idx.row();
-        return m->filePath(idx.row());
+        *row = hit;
+        return m->filePath(hit);
     }
     *row = -1;
     return m->path();
@@ -1195,7 +1198,7 @@ void FileView::resizeEvent(QResizeEvent* e)
 void FileView::contextMenuEvent(QContextMenuEvent* e)
 {
     if (e->reason() == QContextMenuEvent::Keyboard) {
-        const QRect r = visualRect(currentIndex());
+        const QRect r = m_grid && m_grid->isVisible() ? m_grid->cellRect(currentRow()) : visualRect(currentIndex());
         emit contextMenuRequested(viewport()->mapToGlobal(QPoint(r.left() + 40, r.bottom())), currentRow());
         return;
     }

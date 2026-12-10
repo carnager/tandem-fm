@@ -170,10 +170,12 @@ MediaControls::MediaControls(QWidget* parent) : QWidget(parent)
         return b;
     };
     m_play = button(tr("Play / pause (Space)"));
+    m_play->setAccessibleName(tr("Play or pause"));
     m_bar = new SeekBar(this);
     m_bar->seeked = [this](double f) { seekTo(f); };
     m_time = new QLabel(this);
     m_mute = button(tr("Sound on / off (M)"));
+    m_mute->setAccessibleName(tr("Mute"));
     l->addWidget(m_play);
     l->addWidget(m_bar, 1);
     l->addWidget(m_time);
@@ -188,6 +190,12 @@ MediaControls::MediaControls(QWidget* parent) : QWidget(parent)
 MediaControls::~MediaControls()
 {
     clear();
+}
+
+void MediaControls::setShortcutHints(bool show)
+{
+    m_play->setToolTip(show ? tr("Play / pause (Space)") : tr("Play / pause"));
+    m_mute->setToolTip(show ? tr("Sound on / off (M)") : tr("Sound on / off"));
 }
 
 bool MediaControls::available()

@@ -26,6 +26,7 @@ public:
     static bool autoplay();   // "Play videos and music right away" (off by default)
 
     void setSource(const QString& path);  // stops what plays now
+    void setShortcutHints(bool show);
     void clear();
     QString source() const { return m_path; }
     bool hasPlayer() const { return m_player != nullptr; }

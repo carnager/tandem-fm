@@ -30,10 +30,13 @@ protected:
     void wheelEvent(QWheelEvent* e) override;
     void mousePressEvent(QMouseEvent* e) override;
     void mouseMoveEvent(QMouseEvent* e) override;
+    void mouseReleaseEvent(QMouseEvent* e) override;
     void scrollContentsBy(int, int) override { viewport()->update(); }
 
 private:
     void relayout();
+    void updateCursor();
+    bool canPan() const;
     QSize shownSize() const;
 
     QImage m_image;

@@ -13,6 +13,7 @@ MediaControls::~MediaControls() = default;
 bool MediaControls::available() { return false; }
 bool MediaControls::autoplay() { return false; }
 void MediaControls::setSource(const QString& path) { m_path = path; }
+void MediaControls::setShortcutHints(bool) {}
 void MediaControls::clear() { m_path.clear(); }
 bool MediaControls::isPlaying() const { return false; }
 void MediaControls::togglePlay() {}
