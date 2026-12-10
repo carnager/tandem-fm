@@ -4321,6 +4321,45 @@ private slots:
     }
 
 
+    // Servers and bookmarks: the divider beside the lists can be dragged to
+    // show more of them; the other tab follows, and the width is kept.
+    void locationsListWidth()
+    {
+        QSettings().remove("dialogs/serversListWidth");
+        auto listWidth = [](ServersDialog& dlg, const char* name) {
+            return dlg.findChild<QListWidget*>(name)->width();
+        };
+        {
+            ServersDialog dlg(m_window.get());
+            dlg.resize(1000, 640);
+            dlg.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&dlg));
+            QCOMPARE(listWidth(dlg, "servers"), 250);
+            auto* split = qobject_cast<QSplitter*>(dlg.findChild<QListWidget*>("servers")->parentWidget()->parentWidget());
+            QVERIFY(split);
+            QSplitterHandle* handle = split->handle(1);
+            const QPoint from = handle->rect().center();
+            const QPoint to = from + QPoint(100, 0);
+            auto mouse = [handle](QEvent::Type type, QPoint at, Qt::MouseButton button, Qt::MouseButtons held) {
+                QMouseEvent e(type, QPointF(at), QPointF(handle->mapToGlobal(at)), button, held, Qt::NoModifier);
+                QApplication::sendEvent(handle, &e);
+            };
+            mouse(QEvent::MouseButtonPress, from, Qt::LeftButton, Qt::LeftButton);
+            mouse(QEvent::MouseMove, to, Qt::NoButton, Qt::LeftButton);
+            mouse(QEvent::MouseButtonRelease, to, Qt::LeftButton, Qt::NoButton);
+            QCOMPARE(listWidth(dlg, "servers"), 350);
+            dlg.showBookmarks(true);
+            QTRY_COMPARE(listWidth(dlg, "bookmarkList"), 350);
+            dlg.reject();
+        }
+        ServersDialog again(m_window.get());
+        again.resize(1000, 640);
+        again.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&again));
+        QCOMPARE(listWidth(again, "servers"), 350);
+        QSettings().remove("dialogs/serversListWidth");
+    }
+
     // The Locations window's lists light up under the mouse (Qt only tells
     // a list about hovering when its viewport asks for it).
     void locationsHover()

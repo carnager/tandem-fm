@@ -1,9 +1,12 @@
 #include "ui/DialogSize.h"
 
 #include <QEvent>
+#include <QFrame>
+#include <QHBoxLayout>
 #include <QGuiApplication>
 #include <QScreen>
 #include <QSettings>
+#include <QSplitter>
 #include <QVBoxLayout>
 #include <QWidget>
 
@@ -28,6 +31,30 @@ private:
     QString m_key;
 };
 
+// The handle: the usual divider line in the middle of the gap, which is wide
+// enough to grab.
+class DividerHandle : public QSplitterHandle {
+public:
+    explicit DividerHandle(QSplitter* parent) : QSplitterHandle(Qt::Horizontal, parent)
+    {
+        auto* row = new QHBoxLayout(this);
+        row->setContentsMargins(0, 0, 0, 0);
+        auto* line = new QFrame(this);
+        line->setObjectName(QStringLiteral("divider"));
+        line->setFixedWidth(1);
+        row->addWidget(line, 0, Qt::AlignHCenter);
+        setCursor(Qt::SplitHCursor);
+    }
+};
+
+class DividerSplitter : public QSplitter {
+public:
+    explicit DividerSplitter(QWidget* parent) : QSplitter(Qt::Horizontal, parent) {}
+
+protected:
+    QSplitterHandle* createHandle() override { return new DividerHandle(this); }
+};
+
 }  // namespace
 
 void rememberSize(QWidget* window, const QString& key)
@@ -50,6 +77,20 @@ QVBoxLayout* dialogLayout(QWidget* dialog)
     layout->setContentsMargins(18, 16, 18, 14);
     layout->setSpacing(10);
     return layout;
+}
+
+QSplitter* sidebarSplitter(QWidget* list, QWidget* page, int width, QWidget* parent)
+{
+    auto* split = new DividerSplitter(parent);
+    split->setHandleWidth(19);  // the 18-pixel gap and the line
+    split->setChildrenCollapsible(false);
+    split->addWidget(list);
+    split->addWidget(page);
+    split->setStretchFactor(1, 1);  // a larger window widens the page
+    list->setMinimumWidth(160);
+    page->setMinimumWidth(300);
+    split->setSizes({width, 10000});
+    return split;
 }
 
 }  // namespace tandem
