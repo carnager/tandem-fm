@@ -42,8 +42,10 @@ private:
     QButtonGroup* m_algo = nullptr;
     QTreeWidget* m_list;
     QLabel* m_status;
+    QPushButton* m_copyButton = nullptr;
     QList<QPushButton*> m_saveButtons;
     QString m_saved;
+    bool m_filesCollected = false;
     std::shared_ptr<std::atomic<bool>> m_cancel;
 };
 

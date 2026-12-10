@@ -2471,6 +2471,14 @@ private slots:
             make.saveOne();
             saved = make.saved();
         }
+        // Directory input is walked asynchronously on a worker thread.
+        {
+            ChecksumDialog dirSum({L("ck")}, m_window.get());
+            dirSum.show();
+            QVERIFY(!dirSum.isVerifying());
+            QTRY_VERIFY(!dirSum.isBusy());
+            QVERIFY(dirSum.list()->topLevelItemCount() >= 3);
+        }
         QCOMPARE(saved, L("ck/ck.sha256"));
         writeFile(L("ck/two.iso"), "changed!");
         QFile::remove(L("ck/three.iso"));

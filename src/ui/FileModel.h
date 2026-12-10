@@ -63,6 +63,8 @@ public:
     // Folders show how many items they hold, counted on a worker for the
     // rows that are painted; only where that is cheap (local folders).
     void setCountable(bool on, bool hidden);
+    void setThumbnailable(bool on) { m_thumbnailable = on; }
+    bool isThumbnailable() const { return m_thumbnailable; }
 #ifdef Q_OS_MACOS
     void setLocalIconPaths(bool on) { m_localIconPaths = on; }
 #endif
@@ -140,6 +142,7 @@ private:
     SortSpec m_sort;
     Stats m_stats;
     bool m_countable = false, m_countHidden = false;
+    bool m_thumbnailable = true;
     quint64 m_countGen = 0;
     mutable QHash<QString, int> m_counts;
     mutable QSet<QString> m_countQueue;
