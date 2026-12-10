@@ -7,6 +7,7 @@
 #include "ui/IconCache.h"
 #include "ui/Theme.h"
 #include "ui/DialogSize.h"
+#include "ui/Dialogs.h"
 
 #include <QButtonGroup>
 #include <QPainter>
@@ -323,11 +324,16 @@ SyncDialog::SyncDialog(const QString& left, const QString& right, Runner runner,
     resize(1040, 680);
     rememberSize(this, QStringLiteral("sync"));
     setThemeStyle(this, QStringLiteral(
-        "QToolButton#segment { padding: 5px 14px; border: 1px solid @border; background: @base; }"
+        "QToolButton#segment { padding: 5px 14px; border: 1px solid @control; background: @base; }"
+        "QToolButton#segment[edge=\"first\"] { border-top-left-radius: 6px; border-bottom-left-radius: 6px; }"
+        "QToolButton#segment[edge=\"middle\"] { border-left: none; }"
+        "QToolButton#segment[edge=\"last\"] { border-left: none; border-top-right-radius: 6px; border-bottom-right-radius: 6px; }"
+        "QToolButton#segment:hover { border-color: @accent; }"
         "QToolButton#segment:checked { background: @accent; color: @accentText; border-color: @accent; }"
+        "QToolButton#segment:focus { border-color: @accent; }"
         "QToolButton#show { color: @dimText; border: 1px solid transparent; border-radius: 12px; padding: 3px 12px; }"
         "QToolButton#show:checked { color: @text; background: @altBase; border-color: @border; }"
-        "QToolButton#show:hover { border-color: @accent; }"
+        "QToolButton#show:hover, QToolButton#show:focus { border-color: @accent; }"
         "QLabel#paths { font-weight: 600; }"
         "QLabel#status, QLabel#keys { color: @dimText; }"));
 
@@ -359,13 +365,18 @@ SyncDialog::SyncDialog(const QString& left, const QString& right, Runner runner,
          tr("The right side becomes a copy of the left: newer files there are overwritten, extra ones go to the trash")},
         {SyncMode::MirrorToLeft, tr("←  make left like right"),
          tr("The left side becomes a copy of the right: newer files there are overwritten, extra ones go to the trash")}};
-    for (const auto& [m, label, tip] : modes) {
+    for (int i = 0; i < modes.size(); ++i) {
+        const auto& [m, label, tip] = modes[i];
         auto* b = new QToolButton(this);
         b->setObjectName(QStringLiteral("segment"));
+        b->setProperty("edge", i == 0 ? QStringLiteral("first")
+                                      : i == modes.size() - 1 ? QStringLiteral("last")
+                                                               : QStringLiteral("middle"));
         b->setText(label);
         b->setToolTip(tip);
         b->setCheckable(true);
-        b->setFocusPolicy(Qt::NoFocus);
+        b->setFocusPolicy(Qt::TabFocus);
+        b->setCursor(Qt::PointingHandCursor);
         m_mode->addButton(b, int(m));
         segments->addWidget(b);
     }
@@ -376,8 +387,9 @@ SyncDialog::SyncDialog(const QString& left, const QString& right, Runner runner,
     auto* more = new QToolButton(this);
     more->setText(QStringLiteral("⋯"));
     more->setToolTip(tr("Options"));
+    more->setAccessibleName(tr("Options"));
     more->setPopupMode(QToolButton::InstantPopup);
-    more->setFocusPolicy(Qt::NoFocus);
+    more->setFocusPolicy(Qt::TabFocus);
     auto* menu = new QMenu(more);
     auto option = [&](const QString& text, const QString& key, bool def, const QString& tip = {}) {
         QAction* a = menu->addAction(text);
@@ -406,7 +418,8 @@ SyncDialog::SyncDialog(const QString& left, const QString& right, Runner runner,
         m_show[g]->setObjectName(QStringLiteral("show"));
         m_show[g]->setCheckable(true);
         m_show[g]->setChecked(m_model->isShown(g));
-        m_show[g]->setFocusPolicy(Qt::NoFocus);
+        m_show[g]->setFocusPolicy(Qt::TabFocus);
+        m_show[g]->setCursor(Qt::PointingHandCursor);
         m_show[g]->setToolTip(tr("Show or hide these lines"));
         filters->addWidget(m_show[g]);
         connect(m_show[g], &QToolButton::toggled, this, [this, g](bool on) {
@@ -776,11 +789,13 @@ void SyncDialog::synchronize()
     if (plan.copies.isEmpty() && plan.deletions.isEmpty())
         return;
     if (!plan.deletions.isEmpty()) {
-        const auto answer = QMessageBox::question(
-            this, tr("Synchronize"),
-            plural(tr("Move %n item(s) to the trash?", nullptr, int(plan.deletions.size())), plan.deletions.size()),
-            QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes);
-        if (answer != QMessageBox::Yes)
+        QMessageBox box(QMessageBox::Question, tr("Synchronize"),
+                        plural(tr("Move %n item(s) to the trash?", nullptr, int(plan.deletions.size())),
+                               plan.deletions.size()),
+                        QMessageBox::Yes | QMessageBox::No, this);
+        box.setDefaultButton(QMessageBox::No);
+        keepDefaultButton(box);
+        if (box.exec() != QMessageBox::Yes)
             return;
     }
     for (Job* j : m_runner(plan)) {

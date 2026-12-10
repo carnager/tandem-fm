@@ -152,14 +152,17 @@ PermissionsDialog::PermissionsDialog(QStringList paths, QList<PermInfo> infos, b
     setThemeStyle(this, QStringLiteral(
         "QCheckBox#perm { border: 1px solid @control; border-radius: 13px; padding: 4px 14px; color: @dimText; }"
         "QCheckBox#perm::indicator { width: 0; height: 0; }"
-        "QCheckBox#perm:hover { border-color: @accent; }"
+        "QCheckBox#perm:hover, QCheckBox#perm:focus { border-color: @accent; }"
         "QCheckBox#perm:checked { background: @accent; border-color: @accent; color: @accentText; }"
+        "QCheckBox#perm:checked:focus { border-color: @text; }"
         "QCheckBox#perm:indeterminate { border: 1px dashed @accent; color: @text; }"
         "QCheckBox#perm:disabled { border-color: @border; }"));
+    const int col0 = qRound(110 * interfaceScale());
+    const int col1 = qRound(180 * interfaceScale());
     auto* grid = new QGridLayout;
     grid->setHorizontalSpacing(10);
     grid->setVerticalSpacing(8);
-    grid->setColumnMinimumWidth(0, 110);
+    grid->setColumnMinimumWidth(0, col0);
     const QString runWord = allDirs ? tr("Open") : (anyDir ? tr("Run / open") : tr("Run"));
     const QStringList chipNames = {tr("Read"), tr("Write"), runWord};
     const QStringList tips = {
@@ -203,7 +206,7 @@ PermissionsDialog::PermissionsDialog(QStringList paths, QList<PermInfo> infos, b
         grid->addWidget(new QLabel(rowNames[r], this), r, 0);
         QWidget* account = r == 0 ? accountBox(true, sameOwner, root || (remote && !m_accounts.users.isEmpty()))
                                   : r == 1 ? accountBox(false, sameGroup, root || mine || remote) : new QWidget(this);
-        account->setFixedWidth(180);
+        account->setFixedWidth(col1);
         if (r == 0)
             m_owner = qobject_cast<QComboBox*>(account);
         if (r == 1)
@@ -228,7 +231,7 @@ PermissionsDialog::PermissionsDialog(QStringList paths, QList<PermInfo> infos, b
     // The three special bits, said plainly, under the toggles.
     auto* special = new QHBoxLayout;
     special->setSpacing(16);
-    special->setContentsMargins(110 + 180 + 20, 4, 0, 0);
+    special->setContentsMargins(col0 + col1 + 20, 4, 0, 0);
     m_bits[9] = new QCheckBox(tr("Runs as its owner"), this);
     m_bits[9]->setToolTip(tr("setuid: a program runs with its owner's rights, whoever starts it"));
     m_bits[10] = new QCheckBox(allDirs ? tr("New items get this group") : tr("Runs as its group"), this);
