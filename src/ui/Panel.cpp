@@ -1520,6 +1520,8 @@ void Panel::setActive(bool active)
     m_active = active;
     m_view->setActive(active);
     updateActiveStyle();
+    if (m_active && !path().isEmpty())
+        window()->setWindowTitle(QStringLiteral("Tandem — %1").arg(path()));
     update();
 }
 
@@ -1529,6 +1531,7 @@ void Panel::updateActiveStyle()
         "#panelHeader { background: transparent; }"
         "QLineEdit { background: transparent; color: @text; font-weight: 600; }"
         "QToolButton#crumb { color: @text; border: none; padding: 1px 4px; border-radius: 4px; }"
+        "QToolButton#crumb::menu-indicator { image: none; width: 0px; }"
         "QToolButton#crumb:hover { background: @border; }"
         "QLabel { color: @dimText; }"
         "QLabel#branch, QLabel#place { color: @text; background: @altBase; border-radius: 10px; padding: 2px 9px; }"
@@ -1540,6 +1543,7 @@ void Panel::updateActiveStyle()
         "#panelHeader { background: transparent; }"
         "QLineEdit { background: transparent; color: @dimText; font-weight: 600; }"
         "QToolButton#crumb { color: @dimText; border: none; padding: 1px 4px; border-radius: 4px; }"
+        "QToolButton#crumb::menu-indicator { image: none; width: 0px; }"
         "QToolButton#crumb:hover { background: @border; color: @text; }"
         "QLabel { color: @dimText; }"
         "QLabel#branch, QLabel#place { color: @dimText; background: @altBase; border-radius: 10px; padding: 2px 9px; }"
@@ -1593,7 +1597,8 @@ void Panel::updateHeader()
         static_cast<SpaceChip*>(m_freeLabel)->set(t->freeBytes(), t->totalBytes());
     else
         static_cast<SpaceChip*>(m_freeLabel)->set(0, 0);
-    window()->setWindowTitle(QStringLiteral("Tandem — %1").arg(path()));
+    if (m_active)
+        window()->setWindowTitle(QStringLiteral("Tandem — %1").arg(path()));
     updateStar();
 }
 
@@ -1653,7 +1658,10 @@ void Panel::updateStatus()
                        .arg(formatSize(s.markedBytes), formatSize(s.bytes));
             color = t.mark;
         } else {
-            text = tr("%1 files, %2 folders   ·   %3").arg(s.files).arg(s.dirs).arg(formatSize(s.bytes));
+            text = tr("%1, %2   ·   %3")
+                       .arg(plural(tr("%n file(s)", nullptr, s.files), s.files),
+                            plural(tr("%n folder(s)", nullptr, s.dirs), s.dirs),
+                            formatSize(s.bytes));
         }
     }
     if (const int v = m_view->visualMode())  // modal keys: say which mode the keys are in
