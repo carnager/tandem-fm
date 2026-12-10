@@ -2,17 +2,21 @@
 
 #include "core/Backend.h"
 #include "core/DirLister.h"
+#include "core/DirWatcher.h"
 #include "core/FolderHistory.h"
 #include "core/Fuzzy.h"
+#include "core/Mounts.h"
 #include "core/Shelves.h"
 #include "core/Util.h"
 #include "ui/DragData.h"
 #include "ui/FileModel.h"
 #include "ui/IconCache.h"
 #include "ui/Keymap.h"
+#include "ui/PathBar.h"
 #include "ui/Theme.h"
 #include "ui/viewer/ViewerWindow.h"
 
+#include <QAction>
 #include <QApplication>
 #include <QClipboard>
 #include <QDateTime>
@@ -24,6 +28,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListView>
+#include <QMenu>
 #include <QMimeData>
 #include <QMimeDatabase>
 #include <QMouseEvent>
@@ -33,6 +38,7 @@
 #include <QRegularExpression>
 #include <QSettings>
 #include <QTimer>
+#include <QToolButton>
 #include <QHBoxLayout>
 #include <QVBoxLayout>
 
@@ -72,6 +78,52 @@ QList<QKeySequence> commandKeys(const QString& id, const QString& fallback)
         if (const QKeySequence seq(k, QKeySequence::PortableText); seq.count() == 1)
             keys << seq;
     return keys;
+}
+
+QString firstKeyText(const QList<QKeySequence>& keys)
+{
+    return keys.isEmpty() ? QString() : keys.first().toString(QKeySequence::NativeText);
+}
+
+QString tipWithKey(const QString& label, const QList<QKeySequence>& keys)
+{
+    const QString k = firstKeyText(keys);
+    return k.isEmpty() ? label : QStringLiteral("%1 (%2)").arg(label, k);
+}
+
+// Mounts nobody browses to: system subvolumes, caches, temp space.
+bool isSystemMount(const MountPoint& m)
+{
+    if (m.isNetwork || m.isRemovable)
+        return false;
+    if (m.fsType == QLatin1String("tmpfs") || m.fsType == QLatin1String("efivarfs"))
+        return true;
+    for (const char* p : {"/var", "/tmp", "/usr", "/opt", "/srv", "/root", "/boot/efi", "/efi", "/nix", "/snap"})
+        if (m.path == QLatin1String(p) || m.path.startsWith(QLatin1String(p) + QLatin1Char('/')))
+            return true;
+    const QString home = QDir::homePath();
+    return home == m.path || home.startsWith(m.path + QLatin1Char('/'));
+}
+
+void setToolGlyph(QToolButton* b, const char* icon, const char* fallback, const QString& textFallback,
+                  const QColor& color, const QColor& disabledColor)
+{
+    const QIcon normal = IconCache::glyph(icon, fallback, color);
+    if (!normal.isNull()) {
+        QIcon combined;
+        const QIcon off = IconCache::glyph(icon, fallback, disabledColor);
+        for (int size : {16, 22, 24, 32}) {
+            if (const QPixmap pm = normal.pixmap(size); !pm.isNull())
+                combined.addPixmap(pm, QIcon::Normal);
+            if (const QPixmap pm = off.pixmap(size); !pm.isNull())
+                combined.addPixmap(pm, QIcon::Disabled);
+        }
+        b->setIcon(combined);
+        b->setText({});
+    } else {
+        b->setIcon({});
+        b->setText(textFallback);
+    }
 }
 
 // What other programs read from us, noticed. Compositors that don't report
@@ -136,6 +188,10 @@ public:
 protected:
     void mousePressEvent(QMouseEvent* e) override
     {
+        if (e->button() == Qt::BackButton || e->button() == Qt::ForwardButton) {
+            e->ignore();
+            return;
+        }
         const QModelIndex i = indexAt(e->position().toPoint());
         m_press = e->button() == Qt::LeftButton && i.isValid() ? std::optional(e->position().toPoint()) : std::nullopt;
         if (!m_press)
@@ -194,11 +250,55 @@ PickWindow::PickWindow(const PickRequest& request) : m_request(request)
         "#pickList QLineEdit { background: @base; color: @text; border: 1px solid @border; border-radius: 8px;"
         "  padding: 7px 10px; }"
         "#pickList QLineEdit:focus { border-color: @accent; }"
+        "#pickList #pickPathBar QLineEdit { padding: 2px 6px; border-radius: 6px; border-color: @accent; }"
+        "#pickList #pickMkdir QLineEdit { padding: 5px 8px; border-radius: 7px; }"
         "#pickList QListView { background: transparent; border: none; outline: none; }"
         "#pickList QLabel { color: @dimText; }"
-        "#pickList QLabel#pickPath { color: @accent; font-weight: 600; }"
-        "#pickList QPushButton { background: @accent; color: @accentText; border: none; border-radius: 8px;"
-        "  padding: 7px 18px; font-weight: 600; }"));
+        "#pickList QLabel#pickPlacesTitle { color: @text; font-weight: 600; padding: 1px 4px; }"
+        "#pickList QToolButton#crumb { color: @text; border: none; padding: 1px 4px; border-radius: 4px; }"
+        "#pickList QToolButton#crumb:hover { background: @border; }"
+        "#pickList QToolButton#crumb::menu-indicator { image: none; }"
+        "#pickList QToolButton#pickTool { color: @dimText; border: none; border-radius: 6px; padding: 3px 5px; }"
+        "#pickList QToolButton#pickTool:hover { color: @text; background: @border; }"
+        "#pickList QToolButton#pickTool:checked { color: @accent; background: @base; }"
+        "#pickList QToolButton#pickTool:disabled { color: @border; }"
+        "#pickList QToolButton#pickDrop { color: @dimText; background: transparent; border: none; border-radius: 6px;"
+        "  padding: 3px 7px; }"
+        "#pickList QToolButton#pickDrop:hover { color: @text; background: @border; }"
+        "#pickList QToolButton#pickDrop::menu-indicator { image: none; }"
+        "#pickList QToolButton#pickFilter { color: @text; background: @base; border: 1px solid @border;"
+        "  border-radius: 8px; padding: 6px 10px; }"
+        "#pickList QToolButton#pickFilter:hover { border-color: @accent; }"
+        "#pickList QToolButton#pickFilter::menu-indicator { image: none; }"
+        "#pickList QPushButton#pickAccept { background: @accent; color: @accentText; border: none; border-radius: 8px;"
+        "  padding: 7px 18px; font-weight: 600; }"
+        "#pickList QPushButton#pickCancel { background: @base; color: @text; border: 1px solid @border;"
+        "  border-radius: 8px; padding: 7px 14px; font-weight: 500; }"
+        "#pickList QPushButton#pickCancel:hover { border-color: @accent; }"
+        "#pickList QPushButton#pickSmallBtn { background: @accent; color: @accentText; border: none;"
+        "  border-radius: 7px; padding: 5px 12px; font-weight: 600; }"));
+
+    m_bookmarkKeys = commandKeys(QStringLiteral("bookmarks-key-chains"), QStringLiteral("Ctrl+D"));
+    m_jumpKeys = commandKeys(QStringLiteral("jump-to-folder-search"), QStringLiteral("Ctrl+J"));
+    m_hiddenKeys = commandKeys(QStringLiteral("show-hidden-files"), QStringLiteral("Ctrl+H"));
+    m_previewKeys = commandKeys(QStringLiteral("preview"), QStringLiteral("Ctrl+Q"));
+    m_detailsKeys = commandKeys(QStringLiteral("preview-details-instead-of-content"), QStringLiteral("Ctrl+I"));
+    m_mkdirKeys = commandKeys(QStringLiteral("new-folder"), QStringLiteral("F7"));
+    if (const QKeySequence altNew(Qt::CTRL | Qt::SHIFT | Qt::Key_N); !m_mkdirKeys.contains(altNew))
+        m_mkdirKeys << altNew;
+    m_backKeys = commandKeys(QStringLiteral("back"), QStringLiteral("Alt+Left"));
+    m_forwardKeys = commandKeys(QStringLiteral("forward"), QStringLiteral("Alt+Right"));
+    m_homeKeys = commandKeys(QStringLiteral("home"), QStringLiteral("Ctrl+`"));
+    m_rootKeys = commandKeys(QStringLiteral("root"), QStringLiteral("Ctrl+\\"));
+    m_pathKeys = commandKeys(QStringLiteral("go-to-path"), QStringLiteral("Ctrl+L"));
+    m_refreshKeys = commandKeys(QStringLiteral("refresh"), QStringLiteral("Ctrl+R"));
+    const std::pair<const char*, SortColumn> sorts[] = {
+        {"sort-by-name", SortColumn::Name}, {"sort-by-extension", SortColumn::Ext},
+        {"sort-by-date", SortColumn::Time}, {"sort-by-size", SortColumn::Size}};
+    for (int i = 0; i < 4; ++i)
+        for (const QKeySequence& k : commandKeys(QLatin1String(sorts[i].first), QStringLiteral("Ctrl+F%1").arg(i + 3)))
+            m_sortKeys.append({k, sorts[i].second});
+
     auto* outer = new QHBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
     outer->setSpacing(0);
@@ -208,21 +308,131 @@ PickWindow::PickWindow(const PickRequest& request) : m_request(request)
     outer->addWidget(side);
     auto* layout = new QVBoxLayout(side);
     layout->setContentsMargins(10, 10, 10, 8);
-    layout->setSpacing(8);
+    layout->setSpacing(6);
+
     m_edit = new QLineEdit(this);
     m_edit->installEventFilter(this);
     layout->addWidget(m_edit);
+
+    auto makeTool = [this](const QString& tip, bool checkable = false) {
+        auto* b = new QToolButton(m_pathRow);
+        b->setObjectName(QStringLiteral("pickTool"));
+        b->setAutoRaise(true);
+        b->setFocusPolicy(Qt::NoFocus);
+        b->setCursor(Qt::PointingHandCursor);
+        b->setCheckable(checkable);
+        b->setToolTip(tip);
+        return b;
+    };
+
     m_pathRow = new QWidget(this);
     auto* pathLayout = new QHBoxLayout(m_pathRow);
     pathLayout->setContentsMargins(0, 0, 0, 0);
-    m_path = new QLabel(m_pathRow);
-    m_path->setObjectName(QStringLiteral("pickPath"));
-    m_path->setTextFormat(Qt::PlainText);
-    pathLayout->addWidget(m_path, 1);
-    m_sortLabel = new QLabel(m_pathRow);
-    m_sortLabel->setTextFormat(Qt::PlainText);
-    pathLayout->addWidget(m_sortLabel);
+    pathLayout->setSpacing(2);
+
+    m_backBtn = makeTool(tipWithKey(tr("Back"), m_backKeys));
+    m_forwardBtn = makeTool(tipWithKey(tr("Forward"), m_forwardKeys));
+    m_upBtn = makeTool(tr("Parent folder (%1)").arg(QKeySequence(Qt::ALT | Qt::Key_Up).toString(QKeySequence::NativeText)));
+    m_placesBtn = makeTool(tr("Places"), true);
+    connect(m_backBtn, &QToolButton::clicked, this, [this] { goBack(); });
+    connect(m_forwardBtn, &QToolButton::clicked, this, [this] { goForward(); });
+    connect(m_upBtn, &QToolButton::clicked, this, [this] { goUp(); });
+    connect(m_placesBtn, &QToolButton::clicked, this, [this] {
+        showPlaces();
+        restoreInputFocus();
+    });
+    pathLayout->addWidget(m_backBtn);
+    pathLayout->addWidget(m_forwardBtn);
+    pathLayout->addWidget(m_upBtn);
+    pathLayout->addWidget(m_placesBtn);
+
+    m_pathBar = new PathBar(m_pathRow);
+    m_pathBar->setObjectName(QStringLiteral("pickPathBar"));
+    m_pathEdit = m_pathBar->findChild<QLineEdit*>();
+    if (m_pathEdit)
+        m_pathEdit->installEventFilter(this);
+    connect(m_pathBar, &PathBar::segmentClicked, this, [this](const QString& p) {
+        const QString cur = currentFolder();
+        if (cur.startsWith(p + QLatin1Char('/'))) {
+            const QString child = cur.mid(p == QLatin1String("/") ? 1 : p.size() + 1).section(QLatin1Char('/'), 0, 0);
+            m_keep = joinPath(p, child);
+        }
+        openFolder(p);
+        restoreInputFocus();
+    });
+    connect(m_pathBar, &PathBar::pathEntered, this, [this](const QString& text) {
+        const QString trimmed = text.trimmed();
+        if (!trimmed.isEmpty()) {
+            QString target;
+            if (trimmed.startsWith(QLatin1Char('/')) || trimmed == QLatin1String("~")
+                || trimmed.startsWith(QLatin1String("~/")))
+                target = expandUserPath(trimmed);
+            else if (!m_folder.isEmpty())
+                target = QDir::cleanPath(m_folder + QLatin1Char('/') + trimmed);
+            else
+                target = expandUserPath(trimmed);
+            openFolder(target);
+        }
+        restoreInputFocus();
+        updateNav();
+    });
+    pathLayout->addWidget(m_pathBar, 1);
+
+    m_placesTitle = new QLabel(tr("Places"), m_pathRow);
+    m_placesTitle->setObjectName(QStringLiteral("pickPlacesTitle"));
+    m_placesTitle->setTextFormat(Qt::PlainText);
+    m_placesTitle->setCursor(Qt::IBeamCursor);
+    m_placesTitle->setToolTip(tipWithKey(tr("Click to type a path"), m_pathKeys));
+    m_placesTitle->installEventFilter(this);
+    pathLayout->addWidget(m_placesTitle, 1);
+
+    m_mkdirBtn = makeTool(tipWithKey(tr("New folder"), m_mkdirKeys));
+    connect(m_mkdirBtn, &QToolButton::clicked, this, [this] { startNewFolder(); });
+    m_hiddenBtn = makeTool(tipWithKey(tr("Show hidden files"), m_hiddenKeys), true);
+    m_hiddenBtn->setText(QStringLiteral(".*"));
+    connect(m_hiddenBtn, &QToolButton::clicked, this, [this] { toggleHidden(); });
+
+    m_sortBtn = new QToolButton(m_pathRow);
+    m_sortBtn->setObjectName(QStringLiteral("pickDrop"));
+    m_sortBtn->setAutoRaise(true);
+    m_sortBtn->setFocusPolicy(Qt::NoFocus);
+    m_sortBtn->setCursor(Qt::PointingHandCursor);
+    m_sortBtn->setPopupMode(QToolButton::InstantPopup);
+    m_sortMenu = new QMenu(m_sortBtn);
+    m_sortBtn->setMenu(m_sortMenu);
+    pathLayout->addWidget(m_mkdirBtn);
+    pathLayout->addWidget(m_hiddenBtn);
+    pathLayout->addWidget(m_sortBtn);
     layout->addWidget(m_pathRow);
+
+    // Inline new-folder bar, shown on F7 / Ctrl+Shift+N or the toolbar button.
+    m_mkdirBar = new QWidget(this);
+    m_mkdirBar->setObjectName(QStringLiteral("pickMkdir"));
+    auto* mkdirLayout = new QHBoxLayout(m_mkdirBar);
+    mkdirLayout->setContentsMargins(0, 0, 0, 0);
+    mkdirLayout->setSpacing(6);
+    m_mkdirEdit = new QLineEdit(m_mkdirBar);
+    m_mkdirEdit->setPlaceholderText(tr("New folder name (use / for nested)"));
+    m_mkdirEdit->installEventFilter(this);
+    mkdirLayout->addWidget(m_mkdirEdit, 1);
+    m_mkdirCreateBtn = new QPushButton(tr("Create"), m_mkdirBar);
+    m_mkdirCreateBtn->setObjectName(QStringLiteral("pickSmallBtn"));
+    m_mkdirCreateBtn->setFocusPolicy(Qt::NoFocus);
+    m_mkdirCreateBtn->setCursor(Qt::PointingHandCursor);
+    connect(m_mkdirCreateBtn, &QPushButton::clicked, this, [this] { submitNewFolder(); });
+    mkdirLayout->addWidget(m_mkdirCreateBtn);
+    m_mkdirCancelBtn = new QToolButton(m_mkdirBar);
+    m_mkdirCancelBtn->setObjectName(QStringLiteral("pickTool"));
+    m_mkdirCancelBtn->setAutoRaise(true);
+    m_mkdirCancelBtn->setFocusPolicy(Qt::NoFocus);
+    m_mkdirCancelBtn->setCursor(Qt::PointingHandCursor);
+    m_mkdirCancelBtn->setText(QStringLiteral("×"));
+    m_mkdirCancelBtn->setToolTip(tr("Cancel (Esc)"));
+    connect(m_mkdirCancelBtn, &QToolButton::clicked, this, [this] { cancelNewFolder(); });
+    mkdirLayout->addWidget(m_mkdirCancelBtn);
+    m_mkdirBar->hide();
+    layout->addWidget(m_mkdirBar);
+
     m_message = new QLabel(this);
     m_message->setTextFormat(Qt::PlainText);
     m_message->setWordWrap(true);
@@ -242,7 +452,7 @@ PickWindow::PickWindow(const PickRequest& request) : m_request(request)
     m_footer = new QLabel(this);
     m_footer->setWordWrap(true);
     layout->addWidget(m_footer);
-    if (chooser()) {  // the name to save as, and the button
+    if (chooser()) {  // the name to save as, filter, cancel and accept
         auto* row = new QHBoxLayout;
         row->setSpacing(8);
         if (m_request.kind == Kind::Save) {
@@ -251,28 +461,39 @@ PickWindow::PickWindow(const PickRequest& request) : m_request(request)
             m_name->installEventFilter(this);
             connect(m_name, &QLineEdit::textChanged, this, [this] { m_confirm.clear(); });
             row->addWidget(m_name, 1);
-        } else {
-            row->addStretch(1);
         }
-        auto* button = new QPushButton(accept, this);
-        button->setFocusPolicy(Qt::NoFocus);
-        button->setCursor(Qt::PointingHandCursor);
-        connect(button, &QPushButton::clicked, this, [this] { this->accept(); });
-        row->addWidget(button);
+        if (!m_request.filters.isEmpty()) {
+            m_filterBtn = new QToolButton(this);
+            m_filterBtn->setObjectName(QStringLiteral("pickFilter"));
+            m_filterBtn->setFocusPolicy(Qt::NoFocus);
+            m_filterBtn->setMaximumWidth(qRound((m_name ? 150 : 240) * scale));
+            if (m_request.filters.size() > 1) {
+                m_filterBtn->setCursor(Qt::PointingHandCursor);
+                m_filterBtn->setPopupMode(QToolButton::InstantPopup);
+                m_filterBtn->setToolTip(
+                    tr("File type (%1)").arg(QKeySequence(Qt::CTRL | Qt::Key_T).toString(QKeySequence::NativeText)));
+                m_filterMenu = new QMenu(m_filterBtn);
+                m_filterBtn->setMenu(m_filterMenu);
+            }
+            row->addWidget(m_filterBtn);
+        }
+        if (m_request.kind != Kind::Save)
+            row->addStretch(1);
+        m_cancelBtn = new QPushButton(tr("Cancel"), this);
+        m_cancelBtn->setObjectName(QStringLiteral("pickCancel"));
+        m_cancelBtn->setFocusPolicy(Qt::NoFocus);
+        m_cancelBtn->setCursor(Qt::PointingHandCursor);
+        connect(m_cancelBtn, &QPushButton::clicked, this, [this] { close(); });
+        row->addWidget(m_cancelBtn);
+        m_acceptBtn = new QPushButton(accept, this);
+        m_acceptBtn->setObjectName(QStringLiteral("pickAccept"));
+        m_acceptBtn->setFocusPolicy(Qt::NoFocus);
+        m_acceptBtn->setCursor(Qt::PointingHandCursor);
+        connect(m_acceptBtn, &QPushButton::clicked, this, [this] { acceptButtonClicked(); });
+        row->addWidget(m_acceptBtn);
         layout->addLayout(row);
     }
     m_popup = new FuzzyPopup(this);
-    m_bookmarkKeys = commandKeys(QStringLiteral("bookmarks-key-chains"), QStringLiteral("Ctrl+D"));
-    m_jumpKeys = commandKeys(QStringLiteral("jump-to-folder-search"), QStringLiteral("Ctrl+J"));
-    m_hiddenKeys = commandKeys(QStringLiteral("show-hidden-files"), QStringLiteral("Ctrl+H"));
-    m_previewKeys = commandKeys(QStringLiteral("preview"), QStringLiteral("Ctrl+Q"));
-    m_detailsKeys = commandKeys(QStringLiteral("preview-details-instead-of-content"), QStringLiteral("Ctrl+I"));
-    const std::pair<const char*, SortColumn> sorts[] = {
-        {"sort-by-name", SortColumn::Name}, {"sort-by-extension", SortColumn::Ext},
-        {"sort-by-date", SortColumn::Time}, {"sort-by-size", SortColumn::Size}};
-    for (int i = 0; i < 4; ++i)
-        for (const QKeySequence& k : commandKeys(QLatin1String(sorts[i].first), QStringLiteral("Ctrl+F%1").arg(i + 3)))
-            m_sortKeys.append({k, sorts[i].second});
     // The picker's own sort, the newest first until another is chosen.
     QSettings settings;
     m_sort.column = SortColumn(settings.value(QStringLiteral("pick/sort"), int(SortColumn::Time)).toInt());
@@ -288,6 +509,24 @@ PickWindow::PickWindow(const PickRequest& request) : m_request(request)
     connect(m_list->selectionModel(), &QItemSelectionModel::currentChanged, m_previewTimer, qOverload<>(&QTimer::start));
     connect(m_model, &QAbstractItemModel::modelReset, m_previewTimer, qOverload<>(&QTimer::start));
 
+    m_watchTimer = new QTimer(this);
+    m_watchTimer->setSingleShot(true);
+    m_watchTimer->setInterval(150);
+    connect(m_watchTimer, &QTimer::timeout, this, [this] { reload(); });
+    auto* watcher = DirWatcher::instance();
+    connect(watcher, &DirWatcher::changed, this, [this](int wd, const QStringList&) {
+        if (wd == m_watch)
+            m_watchTimer->start();
+    });
+    connect(watcher, &DirWatcher::gone, this, [this](int wd) {
+        if (wd == m_watch)
+            goUp();
+    });
+    connect(watcher, &DirWatcher::overflow, this, [this] {
+        if (m_watch >= 0)
+            m_watchTimer->start();
+    });
+
     connect(m_edit, &QLineEdit::textChanged, this, [this] { textChanged(); });
     connect(m_list, &QListView::doubleClicked, this, [this](const QModelIndex& i) {
         const PopupItem* it = m_model->item(i.row());
@@ -302,17 +541,38 @@ PickWindow::PickWindow(const PickRequest& request) : m_request(request)
         if (m_folder.isEmpty() && m_typed.isEmpty())
             fillPlaces();
     });
+    connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, this, [this] { updateIcons(); });
+    updateIcons();
+    updateFilterButton();
     showMarks();
-    showPlaces();
     if (m_request.kind == Kind::Save && m_request.folder.isEmpty())
         m_request.folder = QDir::homePath();
     if (!m_request.folder.isEmpty())
-        openFolder(m_request.folder);
+        navigateTo(m_request.folder, Nav::None);
+    else
+        navigatePlaces(Nav::None);
     setPreview(settings.value(QStringLiteral("pick/preview"), false).toBool());
     if (m_name)
         takeName(m_request.name);
     else
         m_edit->setFocus();
+}
+
+PickWindow::~PickWindow()
+{
+    setWatch(-1);
+}
+
+void PickWindow::updateIcons()
+{
+    const QColor c = theme().text;
+    QColor off = theme().dimText;
+    off.setAlphaF(0.4);
+    setToolGlyph(m_backBtn, "go-previous", nullptr, QStringLiteral("←"), c, off);
+    setToolGlyph(m_forwardBtn, "go-next", nullptr, QStringLiteral("→"), c, off);
+    setToolGlyph(m_upBtn, "go-up", nullptr, QStringLiteral("↑"), c, off);
+    setToolGlyph(m_placesBtn, "user-bookmarks", "user-home", QStringLiteral("★"), c, off);
+    setToolGlyph(m_mkdirBtn, "folder-new", nullptr, QStringLiteral("+"), c, off);
 }
 
 // Saving: the name, its stem selected to type over.
@@ -359,6 +619,20 @@ void PickWindow::accept()
     }
 }
 
+void PickWindow::acceptButtonClicked()
+{
+    if (m_request.kind == PickRequest::Kind::Folder) {
+        if (!m_marked.isEmpty())
+            finish(m_marked);
+        else if (!m_folder.isEmpty())
+            finish({m_folder});
+        else if (const PopupItem* it = m_model->item(m_list->currentIndex().row()))
+            finish({it->key});
+        return;
+    }
+    accept();
+}
+
 // The name goes into the folder listed; a path in it goes there. Asks once
 // before replacing a file, inline; a folder's name opens it.
 void PickWindow::save()
@@ -402,11 +676,38 @@ void PickWindow::save()
     });
 }
 
+void PickWindow::setFilter(int index)
+{
+    if (m_request.filters.isEmpty())
+        return;
+    m_filter = std::clamp(index, 0, int(m_request.filters.size()) - 1);
+    updateFilterButton();
+    reload();
+}
+
 void PickWindow::nextFilter()
 {
-    m_filter = (m_filter + 1) % int(m_request.filters.size());
-    showSort();
-    reload();
+    if (m_request.filters.size() <= 1)
+        return;
+    setFilter((m_filter + 1) % int(m_request.filters.size()));
+}
+
+void PickWindow::updateFilterButton()
+{
+    if (!m_filterBtn || m_request.filters.isEmpty())
+        return;
+    const QString name = m_request.filters[m_filter].name;
+    const QString label = m_request.filters.size() > 1 ? name + QStringLiteral(" ▾") : name;
+    m_filterBtn->setText(m_filterBtn->fontMetrics().elidedText(label, Qt::ElideRight, m_filterBtn->maximumWidth() - 20));
+    if (!m_filterMenu)
+        return;
+    m_filterMenu->clear();
+    for (int i = 0; i < m_request.filters.size(); ++i) {
+        QAction* a = m_filterMenu->addAction(m_request.filters[i].name);
+        a->setCheckable(true);
+        a->setChecked(i == m_filter);
+        connect(a, &QAction::triggered, this, [this, i] { setFilter(i); });
+    }
 }
 
 // A preview beside the list, as in Tandem's preview column; remembered.
@@ -429,19 +730,22 @@ void PickWindow::setPreview(bool on)
     }
     QSettings().setValue(QStringLiteral("pick/preview"), on);
     showMarks();
-    m_edit->setFocus();
+    if (!m_name || !m_name->hasFocus())
+        m_edit->setFocus();
 }
 
 void PickWindow::updatePreview()
 {
     if (!m_preview)
         return;
+    QPointer<QWidget> focused = focusWidget();
     const PopupItem* it = m_model->item(m_list->currentIndex().row());
     if (!it)
         m_preview->showNote(tr("Nothing to preview"));
     else if (m_preview->currentPath() != it->key)
         m_preview->showFile(it->key);
-    m_edit->setFocus();  // typing goes on searching
+    if (!focusWidget() || m_preview->isAncestorOf(focusWidget()))
+        (focused ? focused.data() : m_edit)->setFocus();
 }
 
 QListView* PickWindow::list() const
@@ -449,21 +753,68 @@ QListView* PickWindow::list() const
     return m_list;
 }
 
-void PickWindow::showPlaces()
+void PickWindow::setWatch(int wd)
 {
+    if (m_watch == wd)
+        return;
+    DirWatcher::instance()->removeWatch(m_watch);
+    m_watch = wd;
+}
+
+void PickWindow::recordHistory(const QString& prev, const QString& next, Nav nav)
+{
+    if (prev == next || nav == Nav::None)
+        return;
+    switch (nav) {
+    case Nav::Push:
+        m_back.append(prev);
+        m_forward.clear();
+        if (m_back.size() > 100)
+            m_back.removeFirst();
+        break;
+    case Nav::Back:
+        if (!m_back.isEmpty())
+            m_back.removeLast();
+        m_forward.append(prev);
+        break;
+    case Nav::Forward:
+        if (!m_forward.isEmpty())
+            m_forward.removeLast();
+        m_back.append(prev);
+        break;
+    case Nav::None:
+        break;
+    }
+}
+
+void PickWindow::navigatePlaces(Nav nav)
+{
+    recordHistory(m_folder, QString(), nav);
     m_folder.clear();
     m_typed.clear();
-    m_edit->clear();
+    {
+        QSignalBlocker block(m_edit);
+        m_edit->clear();
+    }
     m_edit->setPlaceholderText(tr("Search shelves and folders, or type a path"));
+    if (m_mkdirBar->isVisible())
+        m_mkdirBar->hide();
     fillPlaces();
+}
+
+void PickWindow::showPlaces()
+{
+    navigatePlaces(Nav::Push);
 }
 
 void PickWindow::fillPlaces()
 {
     const quint64 gen = ++m_gen;
+    setWatch(-1);
     QList<PopupItem> items;
+    QSet<QString> seen;
     m_files.clear();
-    m_pathRow->hide();  // places aren't sorted
+    updateNav();
     QStringList shelved;
     const bool files = m_request.kind == PickRequest::Kind::Drag || m_request.kind == PickRequest::Kind::Open;
     for (int shelf : files ? Shelves::instance().used() : QList<int>())
@@ -496,22 +847,37 @@ void PickWindow::fillPlaces()
         it.section = f.pinned ? chosen : visited;
         it.bonus = f.pinned ? 10 : int(std::min(f.frecency, 10.0));
         items << it;
+        seen.insert(f.path);
+    }
+    const QString home = QDir::homePath();
+    if (!seen.contains(home)) {
+        PopupItem it;
+        it.title = tr("Home");
+        it.subtitle = home;
+        it.key = home;
+        it.icon = IconCache::themed("user-home", "folder");
+        it.section = tr("Places");
+        items << it;
+        seen.insert(home);
     }
     setItems(std::move(items), m_keep);
     m_keep.clear();
-    if (shelved.isEmpty())
-        return;
-    // Which of the shelved ones are folders, and which are gone.
+    // Which of the shelved ones are folders, which are gone, and mounted drives.
     QPointer<PickWindow> self(this);
     ioPool()->start([self, gen, shelved] {
         QHash<QString, std::optional<FileEntry>> found;
         for (const QString& path : shelved)
             for (const EntryUpdate& u : statNames(parentPath(path), {baseName(path)}, true))
                 found.insert(path, u.second);
-        postToUi([self, gen, found] {
+        QList<MountPoint> mounts;
+        for (const MountPoint& m : listMounts())
+            if (m.path != QLatin1String("/") && !isSystemMount(m))
+                mounts << m;
+        postToUi([self, gen, found, mounts] {
             if (!self || gen != self->m_gen)
                 return;
             QList<PopupItem> items;
+            QSet<QString> present;
             for (PopupItem it : std::as_const(self->m_items)) {
                 if (const auto f = found.constFind(it.key); f != found.cend()) {
                     if (!*f)
@@ -520,7 +886,23 @@ void PickWindow::fillPlaces()
                     if ((*f)->isDir)
                         self->m_files.remove(it.key);
                 }
+                present.insert(it.key);
                 items << it;
+            }
+            const QString drives = tr("Drives"), network = tr("Network");
+            for (const MountPoint& m : mounts) {
+                if (present.contains(m.path))
+                    continue;
+                const char* icon =
+                    m.isNetwork ? "network-server" : (m.isRemovable ? "drive-removable-media" : "drive-harddisk");
+                PopupItem it;
+                it.title = nameOf(m.path);
+                it.subtitle = m.path;
+                it.key = m.path;
+                it.icon = IconCache::themed(icon, "drive-harddisk");
+                it.section = m.isNetwork ? network : drives;
+                items << it;
+                present.insert(m.path);
             }
             const int row = self->m_list->currentIndex().row();
             const PopupItem* cur = self->m_model->item(row);
@@ -529,31 +911,89 @@ void PickWindow::fillPlaces()
     });
 }
 
-void PickWindow::openFolder(const QString& path)
+void PickWindow::navigateTo(const QString& path, Nav nav)
 {
+    recordHistory(m_folder, path, nav);
     m_folder = path;
     m_typed.clear();
-    m_edit->clear();
+    {
+        QSignalBlocker block(m_edit);
+        m_edit->clear();
+    }
     m_edit->setPlaceholderText(tr("Search in %1").arg(nameOf(path)));
+    if (m_mkdirBar->isVisible())
+        m_mkdirBar->hide();
     load(path, m_hidden);
+}
+
+void PickWindow::openFolder(const QString& path)
+{
+    navigateTo(path, Nav::Push);
+}
+
+void PickWindow::updateNav()
+{
+    const QString cur = currentFolder();
+    const bool inFolder = !cur.isEmpty();
+    m_backBtn->setEnabled(!m_back.isEmpty());
+    m_forwardBtn->setEnabled(!m_forward.isEmpty());
+    m_upBtn->setEnabled(!m_folder.isEmpty());
+    m_placesBtn->setChecked(!inFolder);
+    m_mkdirBtn->setEnabled(inFolder);
+    m_hiddenBtn->setChecked(m_hidden);
+    m_sortBtn->setVisible(inFolder);
+    const bool editingPath = m_pathBar->isEditing();
+    m_pathBar->setVisible(inFolder || editingPath);
+    m_placesTitle->setVisible(!inFolder && !editingPath);
+    if (inFolder && !editingPath)
+        m_pathBar->setPath(cur);
+    if (m_acceptBtn && m_request.kind == PickRequest::Kind::Folder)
+        m_acceptBtn->setToolTip(!m_folder.isEmpty() && m_marked.isEmpty() ? tr("Choose %1").arg(tildePath(m_folder))
+                                                                          : QString());
 }
 
 void PickWindow::showSort()
 {
-    QString text;
+    QString shortText, fullText;
+    const QString arrow = m_sort.descending ? QStringLiteral("↓") : QStringLiteral("↑");
     switch (m_sort.column) {
-    case SortColumn::Time: text = m_sort.descending ? tr("Newest first") : tr("Oldest first"); break;
-    case SortColumn::Size: text = m_sort.descending ? tr("Largest first") : tr("Smallest first"); break;
-    case SortColumn::Ext: text = m_sort.descending ? tr("By type, Z–A") : tr("By type, A–Z"); break;
-    default: text = m_sort.descending ? tr("By name, Z–A") : tr("By name, A–Z"); break;
+    case SortColumn::Time:
+        shortText = m_sort.descending ? tr("Newest") : tr("Oldest");
+        fullText = m_sort.descending ? tr("Newest first") : tr("Oldest first");
+        break;
+    case SortColumn::Size:
+        shortText = tr("Size") + QLatin1Char(' ') + arrow;
+        fullText = m_sort.descending ? tr("Largest first") : tr("Smallest first");
+        break;
+    case SortColumn::Ext:
+        shortText = tr("Type") + QLatin1Char(' ') + arrow;
+        fullText = m_sort.descending ? tr("By type, Z–A") : tr("By type, A–Z");
+        break;
+    default:
+        shortText = tr("Name") + QLatin1Char(' ') + arrow;
+        fullText = m_sort.descending ? tr("By name, Z–A") : tr("By name, A–Z");
+        break;
     }
-    if (m_hidden)
-        text += QStringLiteral("   ·   ") + tr("hidden files shown");
-    if (!m_request.filters.isEmpty())
-        text = m_request.filters[m_filter].name + QStringLiteral("   ·   ") + text;
-    m_sortLabel->setText(text);
-    const int room = width() - 40 - m_sortLabel->sizeHint().width();
-    m_path->setText(m_path->fontMetrics().elidedText(tildePath(m_folder), Qt::ElideMiddle, room));
+    m_sortBtn->setText(shortText + QStringLiteral(" ▾"));
+    m_sortBtn->setToolTip(fullText);
+
+    m_sortMenu->clear();
+    const std::pair<QString, SortColumn> cols[] = {
+        {tr("Name"), SortColumn::Name},
+        {tr("Type"), SortColumn::Ext},
+        {tr("Date"), SortColumn::Time},
+        {tr("Size"), SortColumn::Size},
+    };
+    for (const auto& [label, col] : cols) {
+        QAction* a = m_sortMenu->addAction(label);
+        a->setCheckable(true);
+        a->setChecked(m_sort.column == col);
+        connect(a, &QAction::triggered, this, [this, col] { sortBy(col); });
+    }
+    m_sortMenu->addSeparator();
+    QAction* rev = m_sortMenu->addAction(tr("Reverse order"));
+    connect(rev, &QAction::triggered, this, [this] { toggleSortOrder(); });
+    updateNav();
 }
 
 // Tandem's sort keys: another column, or the same one again turns it around.
@@ -578,6 +1018,16 @@ void PickWindow::sortBy(SortColumn column)
     reload();
 }
 
+void PickWindow::toggleSortOrder()
+{
+    if (m_folder.isEmpty() && m_typed.isEmpty())
+        return;
+    m_sort.descending = !m_sort.descending;
+    QSettings().setValue(QStringLiteral("pick/descending"), m_sort.descending);
+    showSort();
+    reload();
+}
+
 void PickWindow::toggleHidden()
 {
     m_hidden = !m_hidden;
@@ -588,14 +1038,16 @@ void PickWindow::toggleHidden()
 // The folder listed again, staying on the same row.
 void PickWindow::reload()
 {
-    if (m_folder.isEmpty() && m_typed.isEmpty())
+    if (m_folder.isEmpty() && m_typed.isEmpty()) {
+        fillPlaces();
         return;
+    }
     const PopupItem* cur = m_model->item(m_list->currentIndex().row());
     m_keep = cur ? cur->key : QString();
     if (!m_typed.isEmpty())
-        load(m_typed, m_typedHidden || m_hidden);
+        load(m_typed, m_typedHidden || m_hidden, false);
     else
-        load(m_folder, m_hidden);
+        load(m_folder, m_hidden, false);
 }
 
 bool PickWindow::typingPath() const
@@ -608,6 +1060,24 @@ QString PickWindow::typedName() const
 {
     const QString text = m_edit->text();
     return text == QLatin1String("~") ? QString() : text.mid(text.lastIndexOf(QLatin1Char('/')) + 1);
+}
+
+void PickWindow::completeTypedPath()
+{
+    const QString text = m_edit->text();
+    if (text == QLatin1String("~")) {
+        m_edit->setText(QStringLiteral("~/"));
+        return;
+    }
+    int row = m_list->currentIndex().row();
+    if (row < 0 && m_model->rowCount() == 1)
+        row = 0;
+    const PopupItem* it = m_model->item(row);
+    if (!it)
+        return;
+    const QString prefix = text.chopped(typedName().size());
+    const bool isDir = !m_files.contains(it->key);
+    m_edit->setText(prefix + it->title + (isDir ? QStringLiteral("/") : QString()));
 }
 
 void PickWindow::textChanged()
@@ -635,16 +1105,18 @@ void PickWindow::textChanged()
     refilter();
 }
 
-void PickWindow::load(const QString& path, bool hidden)
+void PickWindow::load(const QString& path, bool hidden, bool clearFirst)
 {
     const quint64 gen = ++m_gen;
-    m_files.clear();
-    setItems({});
-    m_message->hide();  // not "empty" before we know
+    if (clearFirst) {
+        m_files.clear();
+        setItems({});
+        m_message->hide();  // not "empty" before we know
+    }
     showSort();
-    m_pathRow->show();
     ListOptions opt;
     opt.showHidden = hidden;
+    opt.watch = true;
     opt.sort = m_sort;
     const bool folders = m_request.kind == PickRequest::Kind::Folder;
     const PickRequest::Filter filter = m_request.filters.value(m_filter);
@@ -676,9 +1148,24 @@ void PickWindow::load(const QString& path, bool hidden)
         };
         std::erase_if(result->entries, [&](const FileEntry& e) { return !wanted(e); });
         postToUi([self, gen, result] {
-            if (!self || gen != self->m_gen)
+            if (!self || gen != self->m_gen) {
+                DirWatcher::instance()->removeWatch(result->watch);
                 return;
+            }
+            if (result->error) {
+                DirWatcher::instance()->removeWatch(result->watch);
+                self->setWatch(-1);
+            } else {
+                self->setWatch(result->watch);
+            }
+            // A file to start in: its folder, on the file.
+            if (result->error == ENOTDIR && result->path == self->m_folder) {
+                self->m_keep = self->m_folder;
+                self->navigateTo(parentPath(self->m_folder), Nav::None);
+                return;
+            }
             QList<PopupItem> items;
+            self->m_files.clear();
             const QDateTime now = QDateTime::currentDateTime();
             for (const FileEntry& e : result->entries) {
                 PopupItem it;
@@ -694,12 +1181,6 @@ void PickWindow::load(const QString& path, bool hidden)
                     about << FileModel::relativeDate(e.mtime, now);
                 it.subtitle = about.join(QStringLiteral("   ·   "));
                 items << it;
-            }
-            // A file to start in: its folder, on the file.
-            if (result->error == ENOTDIR && result->path == self->m_folder) {
-                self->m_keep = self->m_folder;
-                self->openFolder(parentPath(self->m_folder));
-                return;
             }
             self->setItems(items, self->m_keep);
             self->m_keep.clear();
@@ -781,6 +1262,7 @@ void PickWindow::toggleMark(int row)
     if (!m_marked.removeOne(it->key))
         m_marked << it->key;
     showMarks();
+    updateNav();
 }
 
 void PickWindow::showMarks()
@@ -808,15 +1290,16 @@ void PickWindow::showMarks()
         keys += sep + tr("Space: mark");
     if (m_request.filters.size() > 1)
         keys += sep + tr("%1: file type").arg(QKeySequence(Qt::CTRL | Qt::Key_T).toString(QKeySequence::NativeText));
+    if (!m_mkdirKeys.isEmpty())
+        keys += sep + tr("%1: new folder").arg(firstKeyText(m_mkdirKeys));
     if (!m_bookmarkKeys.isEmpty())
-        keys += QStringLiteral("   ·   ") + tr("%1: bookmarks").arg(m_bookmarkKeys.first().toString(QKeySequence::NativeText));
+        keys += sep + tr("%1: bookmarks").arg(firstKeyText(m_bookmarkKeys));
     if (!m_jumpKeys.isEmpty())
-        keys += QStringLiteral("   ·   ") + tr("%1: visited folders").arg(m_jumpKeys.first().toString(QKeySequence::NativeText));
+        keys += sep + tr("%1: visited folders").arg(firstKeyText(m_jumpKeys));
     if (!m_previewKeys.isEmpty())
-        keys += QStringLiteral("   ·   ") + (m_preview ? tr("%1: hide preview") : tr("%1: preview"))
-                                              .arg(m_previewKeys.first().toString(QKeySequence::NativeText));
+        keys += sep + (m_preview ? tr("%1: hide preview") : tr("%1: preview")).arg(firstKeyText(m_previewKeys));
     if (!m_marked.isEmpty())
-        keys = tr("%n marked", nullptr, int(m_marked.size())) + QStringLiteral("   ·   ") + keys;
+        keys = tr("%n marked", nullptr, int(m_marked.size())) + sep + keys;
     // Lines break between the hints only.
     QStringList hints = keys.split(sep);
     for (QString& h : hints)
@@ -842,6 +1325,136 @@ void PickWindow::goUp()
         showPlaces();
     else
         openFolder(parent);
+}
+
+void PickWindow::goBack()
+{
+    if (m_back.isEmpty())
+        return;
+    const QString from = m_folder;
+    const QString target = m_back.last();
+    if (!target.isEmpty() && parentPath(from) == target)
+        m_keep = from;
+    if (target.isEmpty())
+        navigatePlaces(Nav::Back);
+    else
+        navigateTo(target, Nav::Back);
+}
+
+void PickWindow::goForward()
+{
+    if (m_forward.isEmpty())
+        return;
+    const QString target = m_forward.last();
+    if (target.isEmpty())
+        navigatePlaces(Nav::Forward);
+    else
+        navigateTo(target, Nav::Forward);
+}
+
+void PickWindow::restoreInputFocus()
+{
+    QWidget* target = m_returnFocus ? m_returnFocus.data() : (m_name ? m_name : m_edit);
+    if (!target || !target->isVisible())
+        target = m_edit;
+    target->setFocus();
+}
+
+void PickWindow::editPath()
+{
+    m_returnFocus = (m_name && m_name->hasFocus()) ? m_name : m_edit;
+    if (m_mkdirBar->isVisible())
+        m_mkdirBar->hide();
+    const QString cur = currentFolder();
+    m_pathBar->setPath(cur.isEmpty() ? QDir::homePath() : cur);
+    m_placesTitle->hide();
+    m_pathBar->show();
+    m_pathBar->startEditing();
+}
+
+void PickWindow::startNewFolder()
+{
+    if (currentFolder().isEmpty()) {
+        m_message->setText(tr("Open a folder to create a subfolder"));
+        m_message->show();
+        return;
+    }
+    m_returnFocus = (m_name && m_name->hasFocus()) ? m_name : m_edit;
+    m_mkdirEdit->clear();
+    m_message->hide();
+    m_mkdirBar->show();
+    m_mkdirEdit->setFocus();
+}
+
+void PickWindow::cancelNewFolder()
+{
+    if (!m_mkdirBar->isVisible())
+        return;
+    m_mkdirBar->hide();
+    m_mkdirEdit->clear();
+    m_message->hide();
+    restoreInputFocus();
+}
+
+void PickWindow::submitNewFolder()
+{
+    if (m_mkdirBusy)
+        return;
+    const QString base = currentFolder();
+    if (base.isEmpty())
+        return cancelNewFolder();
+    const QString name = m_mkdirEdit->text().trimmed();
+    if (name.isEmpty() || name == QLatin1String(".") || name == QLatin1String("..")) {
+        m_message->setText(tr("Type a folder name"));
+        m_message->show();
+        m_mkdirEdit->setFocus();
+        return;
+    }
+    QString target;
+    if (name.startsWith(QLatin1Char('/')) || name == QLatin1String("~") || name.startsWith(QLatin1String("~/")))
+        target = expandUserPath(name);
+    else
+        target = QDir::cleanPath(base + QLatin1Char('/') + name);
+    while (target.size() > 1 && target.endsWith(QLatin1Char('/')))
+        target.chop(1);
+    if (target.isEmpty() || target == base) {
+        m_message->setText(tr("Type a folder name"));
+        m_message->show();
+        m_mkdirEdit->setFocus();
+        return;
+    }
+    m_mkdirBusy = true;
+    m_mkdirEdit->setEnabled(false);
+    m_mkdirCreateBtn->setEnabled(false);
+    QPointer<PickWindow> self(this);
+    ioPool()->start([self, target] {
+        const int err = QFileInfo::exists(target) ? EEXIST : makeDirectoriesAt(target);
+        postToUi([self, target, err] {
+            if (!self)
+                return;
+            self->m_mkdirBusy = false;
+            self->m_mkdirEdit->setEnabled(true);
+            self->m_mkdirCreateBtn->setEnabled(true);
+            if (self->m_done)
+                return;
+            if (err == EEXIST) {
+                self->m_message->setText(tr("“%1” already exists").arg(baseName(target)));
+                self->m_message->show();
+                self->m_mkdirEdit->setFocus();
+                self->m_mkdirEdit->selectAll();
+            } else if (err) {
+                self->m_message->setText(tr("Cannot create folder: %1").arg(errnoString(err)));
+                self->m_message->show();
+                self->m_mkdirEdit->setFocus();
+            } else {
+                self->m_mkdirBar->hide();
+                self->m_mkdirEdit->clear();
+                self->m_message->hide();
+                self->openFolder(target);
+                self->restoreInputFocus();
+            }
+        });
+    });
 }
 
 // The list Tandem opens with the same key: a bookmark's keys jump at once.
@@ -953,6 +1566,19 @@ bool PickWindow::dragOut(QMimeData* mime, const QPixmap& pixmap)
     return action != Qt::IgnoreAction || (QGuiApplication::platformName() == QLatin1String("wayland") && *read);
 }
 
+void PickWindow::mousePressEvent(QMouseEvent* e)
+{
+    if (e->button() == Qt::BackButton) {
+        goBack();
+        return;
+    }
+    if (e->button() == Qt::ForwardButton) {
+        goForward();
+        return;
+    }
+    QWidget::mousePressEvent(e);
+}
+
 void PickWindow::closeEvent(QCloseEvent* e)
 {
     QWidget::closeEvent(e);
@@ -960,15 +1586,66 @@ void PickWindow::closeEvent(QCloseEvent* e)
         emit closed();
 }
 
+bool PickWindow::isCommonKey(const QKeyEvent* ke) const
+{
+    const QKeySequence pressed(QKeyCombination(ke->modifiers() & ~Qt::KeypadModifier, Qt::Key(ke->key())));
+    if (m_bookmarkKeys.contains(pressed) || m_jumpKeys.contains(pressed) || m_mkdirKeys.contains(pressed)
+        || m_backKeys.contains(pressed) || m_forwardKeys.contains(pressed)
+        || pressed == QKeySequence(Qt::ALT | Qt::Key_Up) || m_homeKeys.contains(pressed)
+        || m_rootKeys.contains(pressed) || m_pathKeys.contains(pressed) || m_refreshKeys.contains(pressed)
+        || m_previewKeys.contains(pressed) || m_detailsKeys.contains(pressed) || m_hiddenKeys.contains(pressed)
+        || ke->key() == Qt::Key_Escape)
+        return true;
+    if (m_preview && (ke->modifiers() & Qt::ShiftModifier)
+        && (ke->key() == Qt::Key_PageDown || ke->key() == Qt::Key_PageUp))
+        return true;
+    for (const auto& [key, _] : m_sortKeys)
+        if (key == pressed)
+            return true;
+    return m_request.filters.size() > 1 && pressed == QKeySequence(Qt::CTRL | Qt::Key_T);
+}
+
 bool PickWindow::commonKey(QKeyEvent* ke)
 {
-    const QKeySequence pressed(ke->keyCombination());
+    const QKeySequence pressed(QKeyCombination(ke->modifiers() & ~Qt::KeypadModifier, Qt::Key(ke->key())));
     if (m_bookmarkKeys.contains(pressed)) {
         openBookmarks();
         return true;
     }
     if (m_jumpKeys.contains(pressed)) {  // before Ctrl+J as "down"
         jumpToFolder();
+        return true;
+    }
+    if (m_mkdirKeys.contains(pressed)) {
+        startNewFolder();
+        return true;
+    }
+    if (m_backKeys.contains(pressed)) {
+        goBack();
+        return true;
+    }
+    if (m_forwardKeys.contains(pressed)) {
+        goForward();
+        return true;
+    }
+    if (pressed == QKeySequence(Qt::ALT | Qt::Key_Up)) {
+        goUp();
+        return true;
+    }
+    if (m_homeKeys.contains(pressed)) {
+        openFolder(QDir::homePath());
+        return true;
+    }
+    if (m_rootKeys.contains(pressed)) {
+        openFolder(QStringLiteral("/"));
+        return true;
+    }
+    if (m_pathKeys.contains(pressed)) {
+        editPath();
+        return true;
+    }
+    if (m_refreshKeys.contains(pressed)) {
+        reload();
         return true;
     }
     if (m_previewKeys.contains(pressed)) {
@@ -1008,12 +1685,70 @@ bool PickWindow::commonKey(QKeyEvent* ke)
 
 bool PickWindow::eventFilter(QObject* obj, QEvent* e)
 {
-    if ((obj != m_edit && obj != m_name) || e->type() != QEvent::KeyPress)
+    if (obj == m_placesTitle && e->type() == QEvent::MouseButtonPress
+        && static_cast<QMouseEvent*>(e)->button() == Qt::LeftButton) {
+        editPath();
+        return true;
+    }
+    if (obj == m_pathEdit) {
+        if (e->type() == QEvent::ShortcutOverride && static_cast<QKeyEvent*>(e)->key() == Qt::Key_Escape) {
+            e->accept();
+            return true;
+        }
+        if (e->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(e)->key() == Qt::Key_Escape) {
+            restoreInputFocus();
+            updateNav();
+            return true;
+        }
+        if (e->type() == QEvent::FocusOut)
+            QTimer::singleShot(0, this, [this] { updateNav(); });
+        return false;
+    }
+    if (obj == m_mkdirEdit) {
+        if (e->type() == QEvent::ShortcutOverride) {
+            const int k = static_cast<QKeyEvent*>(e)->key();
+            if (k == Qt::Key_Escape || k == Qt::Key_Return || k == Qt::Key_Enter) {
+                e->accept();
+                return true;
+            }
+            return false;
+        }
+        if (e->type() != QEvent::KeyPress)
+            return false;
+        auto* ke = static_cast<QKeyEvent*>(e);
+        if (ke->key() == Qt::Key_Return || ke->key() == Qt::Key_Enter) {
+            submitNewFolder();
+            return true;
+        }
+        if (ke->key() == Qt::Key_Escape) {
+            cancelNewFolder();
+            return true;
+        }
+        return false;
+    }
+    if (obj != m_edit && obj != m_name)
+        return QWidget::eventFilter(obj, e);
+    if (e->type() == QEvent::ShortcutOverride) {
+        auto* ke = static_cast<QKeyEvent*>(e);
+        if (isCommonKey(ke)) {
+            ke->accept();
+            return true;
+        }
+        return false;
+    }
+    if (e->type() != QEvent::KeyPress)
         return QWidget::eventFilter(obj, e);
     auto* ke = static_cast<QKeyEvent*>(e);
     if (commonKey(ke))
         return true;
-    if (obj == m_name) {  // saving: Enter saves, Tab goes to the search
+    const int row = m_list->currentIndex().row();
+    const int rows = m_model->rowCount();
+    auto move = [&](int delta) {
+        if (rows > 0)
+            m_list->setCurrentIndex(m_model->index(std::clamp(row + delta, 0, rows - 1)));
+    };
+    const bool plain = !(ke->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::ShiftModifier));
+    if (obj == m_name) {  // saving: Enter saves, Tab or arrows go to the list
         if (ke->key() == Qt::Key_Return || ke->key() == Qt::Key_Enter) {
             save();
             return true;
@@ -1022,15 +1757,21 @@ bool PickWindow::eventFilter(QObject* obj, QEvent* e)
             m_edit->setFocus();
             return true;
         }
+        if (plain && (ke->key() == Qt::Key_Down || ke->key() == Qt::Key_Up
+                      || ke->key() == Qt::Key_PageDown || ke->key() == Qt::Key_PageUp)) {
+            const int delta = ke->key() == Qt::Key_Down      ? 1
+                              : ke->key() == Qt::Key_Up      ? -1
+                              : ke->key() == Qt::Key_PageDown ? 8
+                                                              : -8;
+            if (row < 0 && rows > 0)
+                m_list->setCurrentIndex(m_model->index(0));
+            else
+                move(delta);
+            m_edit->setFocus();
+            return true;
+        }
         return false;
     }
-    const int row = m_list->currentIndex().row();
-    const int rows = m_model->rowCount();
-    auto move = [&](int delta) {
-        if (rows > 0)
-            m_list->setCurrentIndex(m_model->index(std::clamp(row + delta, 0, rows - 1)));
-    };
-    const bool plain = !(ke->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::ShiftModifier));
     const bool ctrl = ke->modifiers() & Qt::ControlModifier;
     if (!chooser() && ke->matches(QKeySequence::Copy) && !m_edit->hasSelectedText()) {
         copy();
@@ -1041,10 +1782,15 @@ bool PickWindow::eventFilter(QObject* obj, QEvent* e)
     switch (ke->key()) {
     case Qt::Key_Tab:
     case Qt::Key_Backtab:
-        if (!m_name)
-            return false;
-        m_name->setFocus();
-        return true;
+        if (m_name) {
+            m_name->setFocus();
+            return true;
+        }
+        if (ke->key() == Qt::Key_Tab && typingPath()) {
+            completeTypedPath();
+            return true;
+        }
+        return false;
     case Qt::Key_Down:
         move(1);
         return true;

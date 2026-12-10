@@ -4950,8 +4950,56 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Speichern</translation>
     </message>
     <message>
+        <source>Back</source>
+        <translation>Zurück</translation>
+    </message>
+    <message>
+        <source>Forward</source>
+        <translation>Vorwärts</translation>
+    </message>
+    <message>
+        <source>Parent folder (%1)</source>
+        <translation>Übergeordneter Ordner (%1)</translation>
+    </message>
+    <message>
+        <source>Places</source>
+        <translation>Orte</translation>
+    </message>
+    <message>
+        <source>Click to type a path</source>
+        <translation>Klicken, um einen Pfad einzugeben</translation>
+    </message>
+    <message>
+        <source>New folder</source>
+        <translation>Neuer Ordner</translation>
+    </message>
+    <message>
+        <source>Show hidden files</source>
+        <translation>Versteckte Dateien zeigen</translation>
+    </message>
+    <message>
+        <source>New folder name (use / for nested)</source>
+        <translation>Ordnername (/ für Unterordner)</translation>
+    </message>
+    <message>
+        <source>Create</source>
+        <translation>Anlegen</translation>
+    </message>
+    <message>
+        <source>Cancel (Esc)</source>
+        <translation>Abbrechen (Esc)</translation>
+    </message>
+    <message>
         <source>Name</source>
         <translation>Name</translation>
+    </message>
+    <message>
+        <source>File type (%1)</source>
+        <translation>Dateityp (%1)</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
     </message>
     <message>
         <source>Type a name to save as</source>
@@ -4990,8 +5038,32 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Besuchte Ordner</translation>
     </message>
     <message>
+        <source>Home</source>
+        <translation>Persönlicher Ordner</translation>
+    </message>
+    <message>
+        <source>Drives</source>
+        <translation>Laufwerke</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Netzwerk</translation>
+    </message>
+    <message>
         <source>Search in %1</source>
         <translation>In %1 suchen</translation>
+    </message>
+    <message>
+        <source>Choose %1</source>
+        <translation>%1 wählen</translation>
+    </message>
+    <message>
+        <source>Newest</source>
+        <translation>Neueste</translation>
+    </message>
+    <message>
+        <source>Oldest</source>
+        <translation>Älteste</translation>
     </message>
     <message>
         <source>Newest first</source>
@@ -5002,12 +5074,20 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Älteste zuerst</translation>
     </message>
     <message>
+        <source>Size</source>
+        <translation>Größe</translation>
+    </message>
+    <message>
         <source>Largest first</source>
         <translation>Größte zuerst</translation>
     </message>
     <message>
         <source>Smallest first</source>
         <translation>Kleinste zuerst</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Typ</translation>
     </message>
     <message>
         <source>By type, Z–A</source>
@@ -5026,8 +5106,12 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Nach Name, A–Z</translation>
     </message>
     <message>
-        <source>hidden files shown</source>
-        <translation>versteckte Dateien sichtbar</translation>
+        <source>Date</source>
+        <translation>Datum</translation>
+    </message>
+    <message>
+        <source>Reverse order</source>
+        <translation>Reihenfolge umkehren</translation>
     </message>
     <message>
         <source>Open a folder to sort it</source>
@@ -5066,6 +5150,10 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>%1: Dateityp</translation>
     </message>
     <message>
+        <source>%1: new folder</source>
+        <translation>%1: neuer Ordner</translation>
+    </message>
+    <message>
         <source>%1: bookmarks</source>
         <translation>%1: Lesezeichen</translation>
     </message>
@@ -5080,6 +5168,22 @@ F3 lädt es herunter und öffnet es</translation>
     <message>
         <source>%1: preview</source>
         <translation>%1: Vorschau</translation>
+    </message>
+    <message>
+        <source>Open a folder to create a subfolder</source>
+        <translation>Öffne einen Ordner, um einen Unterordner anzulegen</translation>
+    </message>
+    <message>
+        <source>Type a folder name</source>
+        <translation>Gib einen Ordnernamen ein</translation>
+    </message>
+    <message>
+        <source>“%1” already exists</source>
+        <translation>„%1“ gibt es schon</translation>
+    </message>
+    <message>
+        <source>Cannot create folder: %1</source>
+        <translation>Ordner konnte nicht angelegt werden: %1</translation>
     </message>
     <message>
         <source>Type a bookmark&apos;s key</source>

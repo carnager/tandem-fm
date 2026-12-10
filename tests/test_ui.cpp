@@ -5364,6 +5364,180 @@ private slots:
         QCOMPARE(cancelled.size(), 1);
     }
 
+    // Picker basics: inline new folder, history and path navigation, live watch,
+    // clickable filter/cancel/choose controls, and smooth save navigation.
+    void pickBasics()
+    {
+        auto cleanup = qScopeGuard([] { QSettings().setValue(QStringLiteral("pick/preview"), false); });
+        const QString dir = L("pick-basics");
+        QVERIFY(QDir().mkpath(dir + "/sub/inner"));
+        writeFile(dir + "/one.png", "1");
+        writeFile(dir + "/two.txt", "2");
+        const auto rows = [](PickWindow& w) { return w.list()->model()->rowCount(); };
+        const auto visibleLabels = [](PickWindow& w) {
+            QStringList out;
+            for (QLabel* l : w.findChildren<QLabel*>())
+                if (l->isVisible())
+                    out << l->text();
+            return out;
+        };
+
+        // Places includes Home; F7 on Places says to open a folder first.
+        PickWindow p;
+        p.show();
+        QVERIFY(p.folder().isEmpty());
+        QVERIFY(!p.canGoBack());
+        QTest::keyClick(p.edit(), Qt::Key_F7);
+        QVERIFY(!p.mkdirEdit()->isVisible());
+        QVERIFY(visibleLabels(p).contains(QStringLiteral("Open a folder to create a subfolder")));
+        bool hasHome = false;
+        auto* pm = static_cast<PopupModel*>(p.list()->model());
+        for (int r = 0; r < pm->rowCount(); ++r)
+            if (pm->item(r)->key == QDir::homePath())
+                hasHome = true;
+        QVERIFY(hasHome);
+
+        // Navigation: Back/Forward across folders and Places, Alt+Up, Home/Root,
+        // Ctrl+L path edit (Esc cancels without closing), breadcrumb clicks, Tab completion.
+        QSignalSpy pClosed(&p, &PickWindow::closed);
+        p.openFolder(dir);
+        QTRY_COMPARE(rows(p), 3);
+        QVERIFY(p.canGoBack());
+        QVERIFY(!p.canGoForward());
+        p.openFolder(dir + "/sub");
+        QTRY_COMPARE(p.folder(), dir + "/sub");
+        QTest::keyClick(p.edit(), Qt::Key_Left, Qt::AltModifier);
+        QCOMPARE(p.folder(), dir);
+        QVERIFY(p.canGoForward());
+        QTest::keyClick(p.edit(), Qt::Key_Right, Qt::AltModifier);
+        QCOMPARE(p.folder(), dir + "/sub");
+        QTest::keyClick(p.edit(), Qt::Key_Up, Qt::AltModifier);
+        QCOMPARE(p.folder(), dir);
+
+        // Ctrl+L edits the path; Esc leaves edit mode without closing the picker.
+        QTest::keyClick(p.edit(), Qt::Key_L, Qt::ControlModifier);
+        QVERIFY(p.pathBar()->isEditing());
+        auto* pathEdit = p.pathBar()->findChild<QLineEdit*>();
+        QVERIFY(pathEdit);
+        QTest::keyClick(pathEdit, Qt::Key_Escape);
+        QVERIFY(!p.pathBar()->isEditing());
+        QCOMPARE(pClosed.size(), 0);
+        QTest::keyClick(p.edit(), Qt::Key_L, Qt::ControlModifier);
+        pathEdit->setText(dir + "/sub/inner");
+        QTest::keyClick(pathEdit, Qt::Key_Return);
+        QCOMPARE(p.folder(), dir + "/sub/inner");
+
+        // Clicking a breadcrumb jumps to that ancestor folder.
+        QTRY_VERIFY(!p.pathBar()->findChildren<QToolButton*>(QStringLiteral("crumb")).isEmpty());
+        QToolButton* targetCrumb = nullptr;
+        for (QToolButton* b : p.pathBar()->findChildren<QToolButton*>(QStringLiteral("crumb")))
+            if (b->property("path").toString() == dir)
+                targetCrumb = b;
+        QVERIFY(targetCrumb);
+        targetCrumb->click();
+        QCOMPARE(p.folder(), dir);
+
+        // Home and Root shortcuts.
+        QTest::keyClick(p.edit(), Qt::Key_QuoteLeft, Qt::ControlModifier);
+        QCOMPARE(p.folder(), QDir::homePath());
+        QTest::keyClick(p.edit(), Qt::Key_Backslash, Qt::ControlModifier);
+        QCOMPARE(p.folder(), QStringLiteral("/"));
+        p.openFolder(dir);
+        QTRY_COMPARE(rows(p), 3);
+
+        // Tab completes a typed path in the search field.
+        p.edit()->setText(dir + "/su");
+        QTRY_COMPARE(rows(p), 1);
+        QTest::keyClick(p.edit(), Qt::Key_Tab);
+        QCOMPARE(p.edit()->text(), dir + "/sub/");
+        p.edit()->clear();
+        QTRY_COMPARE(rows(p), 3);
+
+        // Live DirWatcher: an externally added file shows up automatically.
+        writeFile(dir + "/watched.txt", "3");
+        QTRY_COMPARE(rows(p), 4);
+        QTest::keyClick(p.edit(), Qt::Key_R, Qt::ControlModifier);
+        QTRY_COMPARE(rows(p), 4);
+
+        // Inline new folder: F7 opens bar, Esc cancels without closing,
+        // Ctrl+Shift+N creates nested folders and opens them, duplicate reports error.
+        QTest::keyClick(p.edit(), Qt::Key_F7);
+        QVERIFY(p.mkdirEdit()->isVisible());
+        QTest::keyClick(p.mkdirEdit(), Qt::Key_Escape);
+        QVERIFY(!p.mkdirEdit()->isVisible());
+        QCOMPARE(pClosed.size(), 0);
+        QTest::keyClick(p.edit(), Qt::Key_N, Qt::ControlModifier | Qt::ShiftModifier);
+        QVERIFY(p.mkdirEdit()->isVisible());
+        p.mkdirEdit()->setText(QStringLiteral("sub"));  // already exists
+        QTest::keyClick(p.mkdirEdit(), Qt::Key_Return);
+        QTRY_VERIFY(visibleLabels(p).contains(QStringLiteral("“sub” already exists")));
+        QVERIFY(p.mkdirEdit()->isVisible());
+        p.mkdirEdit()->setText(QStringLiteral("fresh/nested"));
+        QTest::keyClick(p.mkdirEdit(), Qt::Key_Return);
+        QTRY_COMPARE(p.folder(), dir + "/fresh/nested");
+        QVERIFY(QFileInfo(dir + "/fresh/nested").isDir());
+        QVERIFY(!p.mkdirEdit()->isVisible());
+
+        // Folder mode: clicking Choose picks the currently open folder (not row 0).
+        PickRequest folder;
+        folder.kind = PickRequest::Kind::Folder;
+        folder.folder = dir;
+        PickWindow fld(folder);
+        fld.show();
+        QSignalSpy fldChosen(&fld, &PickWindow::chosen);
+        QTRY_VERIFY(rows(fld) >= 2);
+        fld.acceptButton()->click();
+        QCOMPARE(fldChosen.size(), 1);
+        QCOMPARE(fldChosen[0][0].toStringList(), QStringList{dir});
+
+        // Open mode: clickable filter menu switches filters; Cancel button closes.
+        PickRequest open;
+        open.kind = PickRequest::Kind::Open;
+        open.folder = dir;
+        open.filters = {{"Images", {"*.png"}, {}}, {"All files", {"*"}, {}}};
+        PickWindow op(open);
+        op.show();
+        QSignalSpy opClosed(&op, &PickWindow::closed);
+        QVERIFY(op.filterButton());
+        QVERIFY(op.filterButton()->menu());
+        QTRY_COMPARE(rows(op), 3);  // sub, fresh, one.png
+        op.filterButton()->menu()->actions().at(1)->trigger();
+        QCOMPARE(op.filter(), 1);
+        QTRY_COMPARE(rows(op), 5);  // sub, fresh, one.png, two.txt, watched.txt
+        op.cancelButton()->click();
+        QCOMPARE(opClosed.size(), 1);
+
+        // Save mode: Down from name field navigates the list; F7 creates a folder
+        // and returns focus to the name field so Enter saves inside it right away;
+        // preview does not steal focus from the name field.
+        PickRequest save;
+        save.kind = PickRequest::Kind::Save;
+        save.folder = dir;
+        save.name = QStringLiteral("report.txt");
+        PickWindow sv(save);
+        sv.show();
+        QSignalSpy saved(&sv, &PickWindow::chosen);
+        QTRY_VERIFY(rows(sv) >= 3);
+        sv.setPreview(true);
+        sv.nameEdit()->setFocus();
+        QTest::qWait(180);
+        QVERIFY(sv.nameEdit()->hasFocus());
+        QTest::keyClick(sv.nameEdit(), Qt::Key_Down);
+        QVERIFY(sv.edit()->hasFocus());
+        QTest::keyClick(sv.edit(), Qt::Key_Tab);
+        QVERIFY(sv.nameEdit()->hasFocus());
+        QTest::keyClick(sv.nameEdit(), Qt::Key_F7);
+        QVERIFY(sv.mkdirEdit()->isVisible());
+        sv.mkdirEdit()->setText(QStringLiteral("out"));
+        QTest::keyClick(sv.mkdirEdit(), Qt::Key_Return);
+        QTRY_COMPARE(sv.folder(), dir + "/out");
+        QVERIFY(sv.nameEdit()->hasFocus());
+        QCOMPARE(sv.nameEdit()->text(), QStringLiteral("report.txt"));
+        QTest::keyClick(sv.nameEdit(), Qt::Key_Return);
+        QTRY_COMPARE(saved.size(), 1);
+        QCOMPARE(saved[0][0].toStringList(), QStringList{dir + "/out/report.txt"});
+    }
+
     void shelves()
     {
         auto cleanup = qScopeGuard([this] {
