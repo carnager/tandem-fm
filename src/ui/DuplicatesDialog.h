@@ -44,6 +44,8 @@ private:
     QPushButton* m_find;
     QTreeWidget* m_tree;
     QLabel* m_summary;
+    QPushButton* m_newest = nullptr;
+    QPushButton* m_oldest = nullptr;
     QPushButton* m_trash;
     QList<DuplicateGroup> m_groups;
     bool m_searching = false;

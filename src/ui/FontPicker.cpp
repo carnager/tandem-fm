@@ -17,7 +17,7 @@
 namespace tandem {
 
 FontPicker::FontPicker(const QString& family, int size, bool fixedOnly, const QString& inherit, QWidget* parent)
-    : QFrame(parent, Qt::Popup), m_origFamily(family), m_origSize(size)
+    : QFrame(parent, Qt::Popup), m_origFamily(family), m_origSize(size), m_fixedOnly(fixedOnly)
 {
     makeFloating(this, QStringLiteral("fontPicker"), QStringLiteral(
         "QListWidget { background: @base; border: 1px solid @border; border-radius: 6px; padding: 4px; outline: none; }"
@@ -74,7 +74,7 @@ FontPicker::FontPicker(const QString& family, int size, bool fixedOnly, const QS
         b->setText(pt ? QString::number(pt) : tr("Default"));
         b->setCheckable(true);
         b->setChecked(pt == size);
-        b->setFocusPolicy(Qt::NoFocus);
+        b->setCursor(Qt::PointingHandCursor);
         b->setToolTip(pt ? tr("%1 pt").arg(pt) : tr("The size it is based on"));
         m_sizes->addButton(b, pt);
         sizes->addWidget(b);
@@ -84,7 +84,7 @@ FontPicker::FontPicker(const QString& family, int size, bool fixedOnly, const QS
         b->setText(QString::number(size));
         b->setCheckable(true);
         b->setChecked(true);
-        b->setFocusPolicy(Qt::NoFocus);
+        b->setCursor(Qt::PointingHandCursor);
         m_sizes->addButton(b, size);
         sizes->addWidget(b);
     }
@@ -93,6 +93,7 @@ FontPicker::FontPicker(const QString& family, int size, bool fixedOnly, const QS
 
     m_sample = new QLabel(tr("Holiday 2026.jpg   report_final (2).pdf   1.27 KiB   2026-11-03 21:50"), this);
     m_sample->setObjectName(QStringLiteral("sample"));
+    m_sample->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     v->addWidget(m_sample);
 
     connect(m_search, &QLineEdit::textChanged, this, &FontPicker::filter);
@@ -141,7 +142,7 @@ void FontPicker::tryOut()
 {
     const QString family = currentFamily();
     const int size = m_sizes->checkedId();
-    QFont f = family.isEmpty() ? QApplication::font() : QFont(family);
+    QFont f = family.isEmpty() ? (m_fixedOnly ? monoFont() : QApplication::font()) : QFont(family);
     if (size > 0)
         f.setPointSize(size);
     else

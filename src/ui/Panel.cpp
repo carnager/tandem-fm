@@ -1591,8 +1591,10 @@ void Panel::updateHeader()
     m_mountButton->setIcon(t->inArchive()  ? IconCache::glyph("package-x-generic", "application-x-archive", theme().text)
                            : t->isRemote() ? IconCache::glyph("network-server", "folder-remote", theme().text)
                                            : IconCache::glyph("drive-harddisk", "folder", theme().text));
-    m_mountButton->setToolTip(t->inArchive() ? tr("Inside archive %1").arg(t->archivePath())
-                                             : tr("Locations (Alt+F1 / Alt+F2)"));
+    if (t->inArchive())
+        m_mountButton->setToolTip(tr("Inside archive %1").arg(t->archivePath()));
+    else
+        updateKeyHints();
     if (t->freeBytes() >= 0 && t->totalBytes() > 0)  // GVfs/FUSE often report 0 of 0
         static_cast<SpaceChip*>(m_freeLabel)->set(t->freeBytes(), t->totalBytes());
     else

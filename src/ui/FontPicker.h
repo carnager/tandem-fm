@@ -40,6 +40,7 @@ private:
     QLabel* m_sample;
     QString m_origFamily;
     int m_origSize;
+    bool m_fixedOnly = false;
     bool m_reverted = false;
 };
 
