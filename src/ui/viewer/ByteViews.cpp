@@ -3,8 +3,11 @@
 #include "ui/Theme.h"
 #include "ui/viewer/BlockCache.h"
 
+#include <QApplication>
+#include <QClipboard>
 #include <QFontDatabase>
 #include <QKeyEvent>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QScrollBar>
 #include <QWheelEvent>
@@ -33,6 +36,12 @@ ByteViewBase::ByteViewBase(QWidget* parent) : QAbstractScrollArea(parent)
         if (!m_syncing)
             onScrollBarMoved(qint64(v) * m_scale);
     });
+    connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, this, [this] {
+        m_font = monoFont();
+        m_baseSize = m_font.pointSizeF() > 0 ? m_font.pointSizeF() : 10;
+        updateMetrics();
+        relayout();
+    });
 }
 
 void ByteViewBase::setCache(BlockCache* cache)
@@ -41,10 +50,36 @@ void ByteViewBase::setCache(BlockCache* cache)
         disconnect(m_cache, nullptr, this, nullptr);
     m_cache = cache;
     m_hlStart = -1;
+    clearSelection();
     if (m_cache)
         connect(m_cache, &BlockCache::loaded, this, [this] { onLoaded(); });
     cacheChanged();
     viewport()->update();
+}
+
+void ByteViewBase::clearSelection()
+{
+    m_selAnchor = -1;
+    m_selCursor = -1;
+    m_selecting = false;
+}
+
+void ByteViewBase::copySelection() const
+{
+    if (!hasSelection())
+        return;
+    const QString text = selectedText();
+    if (!text.isEmpty())
+        QApplication::clipboard()->setText(text);
+}
+
+void ByteViewBase::keyPressEvent(QKeyEvent* e)
+{
+    if (e->matches(QKeySequence::Copy)) {
+        copySelection();
+        return;
+    }
+    QAbstractScrollArea::keyPressEvent(e);
 }
 
 void ByteViewBase::zoom(int steps)
@@ -109,7 +144,100 @@ void ByteViewBase::wheelEvent(QWheelEvent* e)
 
 // ---------------------------------------------------------- TextScrollView
 
-TextScrollView::TextScrollView(QWidget* parent) : ByteViewBase(parent) {}
+TextScrollView::TextScrollView(QWidget* parent) : ByteViewBase(parent)
+{
+    viewport()->setCursor(Qt::IBeamCursor);
+}
+
+QString TextScrollView::selectedText() const
+{
+    if (!hasSelection() || !m_cache)
+        return {};
+    constexpr qint64 kMaxCopy = 1024 * 1024;
+    const qint64 len = qMin(selEnd() - selStart(), kMaxCopy);
+    return QString::fromUtf8(m_cache->read(selStart(), len));
+}
+
+qint64 TextScrollView::offsetAt(const QPoint& pos) const
+{
+    if (!m_cache)
+        return 0;
+    const int cols = qMax(1, (viewport()->width() - 2 * kMargin) / m_charW);
+    const int targetRow = qMax(0, pos.y() / m_lineH);
+    const int relCol = qMax(0, (pos.x() - kMargin + m_charW / 2) / m_charW);
+    bool complete = false;
+    const QList<Line> lines = linesFrom(m_top, rowsVisible() + 2, &complete);
+    if (lines.isEmpty())
+        return m_top;
+    int r = 0;
+    for (const Line& line : lines) {
+        const QByteArray raw = m_cache->read(line.start, line.end - line.start);
+        auto byteAtCol = [&](int targetCol) -> qint64 {
+            int col = 0;
+            int i = 0;
+            while (i < raw.size() && col < targetCol) {
+                const uchar b = uchar(raw[i]);
+                if (b == '\t') {
+                    col += kTab - (col % kTab);
+                    ++i;
+                } else if ((b & 0x80) == 0) {
+                    ++col;
+                    ++i;
+                } else {
+                    ++col;
+                    ++i;
+                    while (i < raw.size() && (uchar(raw[i]) & 0xC0) == 0x80)
+                        ++i;
+                }
+            }
+            return line.start + i;
+        };
+        if (m_wrap) {
+            const int expandedLen = int(expand(raw).size());
+            const int visualRows = qMax(1, (expandedLen + cols - 1) / cols);
+            if (targetRow < r + visualRows) {
+                const int slice = targetRow - r;
+                return byteAtCol(slice * cols + qMin(relCol, cols));
+            }
+            r += visualRows;
+        } else {
+            if (targetRow == r)
+                return byteAtCol(m_hcol + relCol);
+            ++r;
+        }
+    }
+    return lines.last().end;
+}
+
+void TextScrollView::mousePressEvent(QMouseEvent* e)
+{
+    if (e->button() == Qt::LeftButton) {
+        const qint64 off = offsetAt(e->pos());
+        if ((e->modifiers() & Qt::ShiftModifier) && m_selAnchor >= 0)
+            m_selCursor = off;
+        else
+            m_selAnchor = m_selCursor = off;
+        m_selecting = true;
+        viewport()->update();
+    }
+    ByteViewBase::mousePressEvent(e);
+}
+
+void TextScrollView::mouseMoveEvent(QMouseEvent* e)
+{
+    if (m_selecting) {
+        m_selCursor = offsetAt(e->pos());
+        viewport()->update();
+    }
+    ByteViewBase::mouseMoveEvent(e);
+}
+
+void TextScrollView::mouseReleaseEvent(QMouseEvent* e)
+{
+    if (e->button() == Qt::LeftButton)
+        m_selecting = false;
+    ByteViewBase::mouseReleaseEvent(e);
+}
 
 void TextScrollView::cacheChanged()
 {
@@ -348,10 +476,22 @@ void TextScrollView::paintEvent(QPaintEvent*)
 
     int y = 0;
     qint64 lastShown = m_top;
+    QColor selBg = t.accent;
+    selBg.setAlpha(90);
+    const bool hasSel = hasSelection();
+    const qint64 s0 = selStart();
+    const qint64 s1 = selEnd();
     for (const Line& line : lines) {
         if (y >= viewport()->height())
             break;
         const QString s = expand(m_cache->read(line.start, line.end - line.start));
+        int selFrom = -1, selTo = -1;
+        if (hasSel && s0 < line.next && s1 > line.start) {
+            const qint64 a = qMax(s0, line.start);
+            const qint64 b = qMin(s1, line.end);
+            selFrom = int(expand(m_cache->read(line.start, a - line.start)).size());
+            selTo = selFrom + int(expand(m_cache->read(a, qMax<qint64>(0, b - a)), selFrom).size());
+        }
         int hlFrom = -1, hlTo = -1;
         if (m_hlStart >= 0 && m_hlStart < line.end + 1 && m_hlStart + m_hlLen > line.start) {
             const qint64 a = qMax(m_hlStart, line.start);
@@ -360,6 +500,12 @@ void TextScrollView::paintEvent(QPaintEvent*)
             hlTo = hlFrom + int(expand(m_cache->read(a, b - a), hlFrom).size());
         }
         auto drawRow = [&](const QString& text, int firstCol) {
+            if (selFrom >= 0) {
+                const int a = qMax(selFrom, firstCol) - firstCol;
+                const int b = qMin(selTo, firstCol + int(text.size())) - firstCol;
+                if (b > a)
+                    p.fillRect(QRect(kMargin + a * m_charW, y, (b - a) * m_charW, m_lineH), selBg);
+            }
             if (hlFrom >= 0) {
                 const int a = qMax(hlFrom, firstCol) - firstCol;
                 const int b = qMin(hlTo, firstCol + int(text.size())) - firstCol;
@@ -433,7 +579,100 @@ void TextScrollView::keyPressEvent(QKeyEvent* e)
 
 // ---------------------------------------------------------------- HexView
 
-HexView::HexView(QWidget* parent) : ByteViewBase(parent) {}
+HexView::HexView(QWidget* parent) : ByteViewBase(parent)
+{
+    viewport()->setCursor(Qt::IBeamCursor);
+}
+
+int HexView::addressDigits() const
+{
+    int digits = 8;
+    if (m_cache)
+        while (digits < 16 && (m_cache->size() >> (digits * 4)) > 0)
+            ++digits;
+    return digits;
+}
+
+qint64 HexView::offsetAt(const QPoint& pos, bool* inAscii) const
+{
+    if (!m_cache)
+        return 0;
+    const int digits = addressDigits();
+    const int hexX = kMargin + (digits + 2) * m_charW;
+    const int asciiX = hexX + (16 * 3 + 2) * m_charW;
+    const qint64 row = m_topRow + qMax(0, pos.y() / m_lineH);
+    int byteCol = 0;
+    if (pos.x() >= asciiX) {
+        if (inAscii)
+            *inAscii = true;
+        byteCol = qBound(0, (pos.x() - asciiX + m_charW / 2) / m_charW, 16);
+    } else {
+        if (inAscii)
+            *inAscii = false;
+        for (int i = 0; i < 16; ++i) {
+            const int hx = hexX + (i * 3 + (i >= 8 ? 1 : 0)) * m_charW;
+            if (pos.x() < hx + m_charW)
+                break;
+            byteCol = i + 1;
+        }
+    }
+    return qBound<qint64>(0, row * 16 + byteCol, m_cache->size());
+}
+
+void HexView::mousePressEvent(QMouseEvent* e)
+{
+    if (e->button() == Qt::LeftButton) {
+        bool ascii = false;
+        const qint64 off = offsetAt(e->pos(), &ascii);
+        if ((e->modifiers() & Qt::ShiftModifier) && m_selAnchor >= 0) {
+            m_selCursor = off;
+        } else {
+            m_selAnchor = m_selCursor = off;
+            m_selAscii = ascii;
+        }
+        m_selecting = true;
+        viewport()->update();
+    }
+    ByteViewBase::mousePressEvent(e);
+}
+
+void HexView::mouseMoveEvent(QMouseEvent* e)
+{
+    if (m_selecting) {
+        m_selCursor = offsetAt(e->pos());
+        viewport()->update();
+    }
+    ByteViewBase::mouseMoveEvent(e);
+}
+
+void HexView::mouseReleaseEvent(QMouseEvent* e)
+{
+    if (e->button() == Qt::LeftButton)
+        m_selecting = false;
+    ByteViewBase::mouseReleaseEvent(e);
+}
+
+QString HexView::selectedText() const
+{
+    if (!hasSelection() || !m_cache)
+        return {};
+    if (m_selAscii) {
+        constexpr qint64 kMaxCopy = 1024 * 1024;
+        const qint64 len = qMin(selEnd() - selStart(), kMaxCopy);
+        return QString::fromUtf8(m_cache->read(selStart(), len));
+    }
+    constexpr qint64 kMaxHex = 64 * 1024;
+    const qint64 len = qMin(selEnd() - selStart(), kMaxHex);
+    const QByteArray data = m_cache->read(selStart(), len);
+    QString out;
+    out.reserve(int(data.size()) * 3);
+    for (int i = 0; i < data.size(); ++i) {
+        if (i)
+            out.append(QLatin1Char(' '));
+        out.append(QStringLiteral("%1").arg(uchar(data[i]), 2, 16, QLatin1Char('0')));
+    }
+    return out;
+}
 
 qint64 HexView::rowCount() const
 {
@@ -480,12 +719,15 @@ void HexView::paintEvent(QPaintEvent*)
     if (!m_cache)
         return;
     p.setFont(m_font);
-    int digits = 8;
-    while (digits < 16 && (m_cache->size() >> (digits * 4)) > 0)
-        ++digits;
+    const int digits = addressDigits();
     const int hexX = kMargin + (digits + 2) * m_charW;
     const int asciiX = hexX + (16 * 3 + 2) * m_charW;
     const int rows = rowsVisible() + 1;
+    QColor selBg = t.accent;
+    selBg.setAlpha(90);
+    const bool hasSel = hasSelection();
+    const qint64 s0 = selStart();
+    const qint64 s1 = selEnd();
 
     bool complete = false;
     const qint64 start = m_topRow * 16;
@@ -507,6 +749,10 @@ void HexView::paintEvent(QPaintEvent*)
             const auto byte = uchar(data[r * 16 + i]);
             const int hx = hexX + (i * 3 + (i >= 8 ? 1 : 0)) * m_charW;
             const int ax = asciiX + i * m_charW;
+            if (hasSel && abs >= s0 && abs < s1) {
+                p.fillRect(QRect(hx, y, 2 * m_charW, m_lineH), selBg);
+                p.fillRect(QRect(ax, y, m_charW, m_lineH), selBg);
+            }
             if (m_hlStart >= 0 && abs >= m_hlStart && abs < m_hlStart + m_hlLen) {
                 p.fillRect(QRect(hx, y, 2 * m_charW, m_lineH), t.mark);
                 p.fillRect(QRect(ax, y, m_charW, m_lineH), t.mark);

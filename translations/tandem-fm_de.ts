@@ -6190,6 +6190,10 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Schließen (Esc)</translation>
     </message>
     <message>
+        <source>Close</source>
+        <translation>Schließen</translation>
+    </message>
+    <message>
         <source>Copy here</source>
         <translation>Hierher kopieren</translation>
     </message>
@@ -6693,6 +6697,14 @@ F3 lädt es herunter und öffnet es</translation>
     <message>
         <source>Find (Enter / F3: next, Shift+F3: previous, Esc: close)</source>
         <translation>Suchen (Enter / F3: weiter, Umschalt+F3: zurück, Esc: schließen)</translation>
+    </message>
+    <message>
+        <source>Close (Esc)</source>
+        <translation>Schließen (Esc)</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Schließen</translation>
     </message>
     <message>
         <source>Same type only</source>

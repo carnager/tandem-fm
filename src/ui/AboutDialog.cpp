@@ -1,5 +1,6 @@
 #include "ui/AboutDialog.h"
 #include "ui/DialogSize.h"
+#include "ui/OpenUrl.h"
 
 #include "ui/Theme.h"
 
@@ -9,6 +10,7 @@
 #include <QLabel>
 #include <QPainter>
 #include <QPainterPath>
+#include <QUrl>
 #include <QVBoxLayout>
 
 namespace tandem {
@@ -62,7 +64,8 @@ AboutDialog::AboutDialog(QWidget* parent)
     auto* about = new QLabel(this);
     about->setWordWrap(true);
     about->setTextFormat(Qt::RichText);
-    about->setOpenExternalLinks(true);
+    about->setOpenExternalLinks(false);
+    connect(about, &QLabel::linkActivated, this, [](const QString& url) { openExternally(QUrl(url)); });
     about->setText(tr("Free software under the GNU General Public License, version 3 or later.")
                    + QStringLiteral("<br><br><a href=\"%1\">%2</a>").arg(site, QStringLiteral("github.com/carnager/tandem-fm")));
     auto* qt = new QLabel(tr("Built with Qt %1").arg(QString::fromLatin1(qVersion())), this);
