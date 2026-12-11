@@ -1352,11 +1352,59 @@ private slots:
 
     void quickSearch()
     {
+        auto restore = qScopeGuard([] {
+            Panel::setTypeToFilter(true);
+            QSettings().remove("input/typeToFilter");
+        });
+
+        // Default: typing in the list opens the Ctrl+F filter bar and hides non-matches.
+        QVERIFY(Panel::typeToFilter());
+        m_left->view()->setFocus();
         m_left->view()->setCurrentRow(0);
-        QTest::keyClicks(m_left->view(), "pho");
+        QTest::keyClicks(m_left->view(), "p");
+        auto* filterEdit = qobject_cast<QLineEdit*>(QApplication::focusWidget());
+        QVERIFY(filterEdit);
+        QTest::keyClicks(filterEdit, "ho");
+        QCOMPARE(filterEdit->text(), QString("pho"));
         QTRY_COMPARE(m_left->currentName(), QString("photo.jpg"));
-        QWidget* search = QApplication::focusWidget();
-        QVERIFY(qobject_cast<QLineEdit*>(search));
+        QVERIFY(leftModel()->rowOf("file1.txt") < 0);
+        // Enter returns focus to the filtered list; Esc there clears the filter.
+        QTest::keyClick(filterEdit, Qt::Key_Return);
+        QTRY_COMPARE(QApplication::focusWidget(), static_cast<QWidget*>(m_left->view()));
+        QVERIFY(leftModel()->rowOf("file1.txt") < 0);
+        QTest::keyClick(m_left->view(), Qt::Key_Escape);
+        QTRY_VERIFY(leftModel()->rowOf("file1.txt") >= 0);
+        QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(m_left->view()));
+
+        // Settings → Behaviour → Keyboard can switch typing back to jump-to-match.
+        SettingsDialog dlg(m_window.get());
+        dlg.show();
+        dlg.findChild<QListWidget*>()->setCurrentRow(1);
+        QToolButton* jumpBtn = nullptr;
+        QToolButton* filterBtn = nullptr;
+        for (auto* b : dlg.findChildren<QToolButton*>()) {
+            if (b->text() == QObject::tr("Jump to match"))
+                jumpBtn = b;
+            else if (b->text() == QObject::tr("Filter the list"))
+                filterBtn = b;
+        }
+        QVERIFY(jumpBtn && filterBtn);
+        QVERIFY(filterBtn->isChecked());
+        jumpBtn->click();
+        QVERIFY(!Panel::typeToFilter());
+        QCOMPARE(QSettings().value("input/typeToFilter").toBool(), false);
+        dlg.close();
+
+        m_window->activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
+        m_left->view()->setFocus();
+        m_left->view()->setCurrentRow(0);
+        QTest::keyClicks(m_left->view(), "p");
+        auto* search = qobject_cast<QLineEdit*>(QApplication::focusWidget());
+        QVERIFY(search);
+        QTest::keyClicks(search, "ho");
+        QTRY_COMPARE(m_left->currentName(), QString("photo.jpg"));
+        QVERIFY(leftModel()->rowOf("file1.txt") >= 0);  // jump mode does not hide entries
         QTest::keyClick(search, Qt::Key_Escape);
         QTRY_COMPARE(QApplication::focusWidget(), static_cast<QWidget*>(m_left->view()));
     }

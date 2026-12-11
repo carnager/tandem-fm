@@ -992,10 +992,6 @@
         <translation>Übergeordneter Ordner / in Ordner oder Archiv (abschaltbar)</translation>
     </message>
     <message>
-        <source>Quick search: type letters (↑ ↓ next match)</source>
-        <translation>Schnellsuche: Buchstaben tippen (↑ ↓ nächster Treffer)</translation>
-    </message>
-    <message>
         <source>Back</source>
         <translation>Zurück</translation>
     </message>
@@ -1358,6 +1354,10 @@
     <message>
         <source>Down / up</source>
         <translation>Runter / hoch</translation>
+    </message>
+    <message>
+        <source>Filter this folder, or jump to match (Settings → Behaviour)</source>
+        <translation>Diesen Ordner filtern oder zum Treffer springen (Einstellungen → Verhalten)</translation>
     </message>
     <message>
         <source>Search the text in files here and below; the results are a folder</source>
@@ -5881,10 +5881,6 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Modale Tasten (vim, yazi)</translation>
     </message>
     <message>
-        <source>Letters are commands, as in vim and yazi: j k h l to move, v for visual mode, y x p to copy, cut and paste, d to trash, r to rename, a to create, t q for tabs, / to search, : for the palette. F1 lists them all. Typing no longer starts the quick search.</source>
-        <translation>Buchstaben sind Befehle, wie in vim und yazi: j k h l zum Bewegen, v für den visuellen Modus, y x p zum Kopieren, Ausschneiden und Einfügen, d in den Papierkorb, r zum Umbenennen, a zum Anlegen, t q für Tabs, / zum Suchen, : für die Palette. F1 zeigt alle. Tippen startet nicht mehr die Schnellsuche.</translation>
-    </message>
-    <message>
         <source>Drag and drop</source>
         <translation>Ziehen und Ablegen</translation>
     </message>
@@ -6035,6 +6031,30 @@ F3 lädt es herunter und öffnet es</translation>
     <message>
         <source>Found automatically (else diff -u)</source>
         <translation>Automatisch gefunden (sonst diff -u)</translation>
+    </message>
+    <message>
+        <source>Typing in the list</source>
+        <translation>Tippen in der Liste</translation>
+    </message>
+    <message>
+        <source>Filter the list</source>
+        <translation>Liste filtern</translation>
+    </message>
+    <message>
+        <source>Jump to match</source>
+        <translation>Zum Treffer springen</translation>
+    </message>
+    <message>
+        <source>Filter hides non-matching items; jump moves the cursor to the match.</source>
+        <translation>Filtern blendet unpassende Einträge aus; Springen setzt den Cursor auf den Treffer.</translation>
+    </message>
+    <message>
+        <source>Filter hides non-matching items like %1; jump moves the cursor to the match.</source>
+        <translation>Filtern blendet unpassende Einträge wie mit %1 aus; Springen setzt den Cursor auf den Treffer.</translation>
+    </message>
+    <message>
+        <source>Letters are commands, as in vim and yazi: j k h l to move, v for visual mode, y x p to copy, cut and paste, d to trash, r to rename, a to create, t q for tabs, / to search, : for the palette. F1 lists them all. Typing no longer filters or searches.</source>
+        <translation>Buchstaben sind Befehle, wie in vim und yazi: j k h l zum Bewegen, v für den visuellen Modus, y x p zum Kopieren, Ausschneiden und Einfügen, d in den Papierkorb, r zum Umbenennen, a zum Anlegen, t q für Tabs, / zum Suchen, : für die Palette. F1 zeigt alle. Tippen filtert und sucht nicht mehr.</translation>
     </message>
     <message>
         <source>Installed</source>
