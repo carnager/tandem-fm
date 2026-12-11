@@ -4587,6 +4587,10 @@ F3 lädt es herunter und öffnet es</translation>
 <context>
     <name>tandem::PathBar</name>
     <message>
+        <source>Tab: complete   ·   ↑↓: pick   ·   Enter: open</source>
+        <translation>Tab: vervollständigen   ·   ↑↓: wählen   ·   Enter: öffnen</translation>
+    </message>
+    <message>
         <source>Middle-click: open in a new tab   ·   click beside: type a path</source>
         <translation>Mittelklick: in neuem Tab öffnen   ·   daneben klicken: Pfad eingeben</translation>
     </message>
