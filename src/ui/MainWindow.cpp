@@ -161,9 +161,8 @@ MainWindow::MainWindow(const QStringList& startPaths)
 
     auto* central = new QWidget(this);
     auto* layout = new QVBoxLayout(central);
-    layout->setContentsMargins(10, 4, 10, 4);
+    layout->setContentsMargins(10, 6, 10, 4);
     layout->setSpacing(6);
-    layout->addWidget(createTopBar(central));
 
     m_splitter = new QSplitter(Qt::Horizontal, central);
     m_splitter->setChildrenCollapsible(false);
@@ -934,15 +933,6 @@ void MainWindow::updateFKeys()
         {"F2", "rename"}, {"F3", "view"}, {"F4", "edit"}, {"F5", "copy"}, {"F6", "move"},
         {"F7", "new-folder"}, {"F8", "move-to-trash"}, {"all", "command-palette"},
     };
-    if (m_searchKey) {
-        const QString keys = keyHint(QStringLiteral("command-palette"), false);
-        m_searchKey->setText(keys);
-        m_searchKey->setVisible(!keys.isEmpty());
-    }
-    if (m_settingsButton) {
-        const QString keys = keyHint(QStringLiteral("settings"), false);
-        m_settingsButton->setToolTip(keys.isEmpty() ? tr("Settings") : QStringLiteral("%1 (%2)").arg(tr("Settings"), keys));
-    }
     for (const auto& [button, id] : ids) {
         auto* b = static_cast<KeyButton*>(m_fkeys.value(QLatin1String(button)));
         const QString keys = keyHint(QLatin1String(id));
@@ -1704,12 +1694,9 @@ void MainWindow::putInto(const QStringList& paths, const QString& dir, bool move
     m_jobs->add(new CopyJob(move ? CopyJob::Mode::Move : CopyJob::Mode::Copy, paths, dir));
 }
 
-// The same menus twice is one too many: the button goes while the bar shows.
 void MainWindow::showMenuBar(bool on)
 {
     menuBar()->setVisible(on);
-    if (m_menuButton)
-        m_menuButton->setVisible(!on);
 }
 
 void MainWindow::swapPanels()
@@ -1931,76 +1918,6 @@ void MainWindow::updatePreviewFor(ViewerWindow* preview, Panel* p)
 
 // ------------------------------------------------- command palette & jump
 
-// The slim bar on top: the menus behind one button, the search field for
-// commands, folders and files, Settings.
-QWidget* MainWindow::createTopBar(QWidget* parent)
-{
-    auto* bar = new QWidget(parent);
-    bar->setObjectName(QStringLiteral("topBar"));
-    setThemeStyle(bar, QStringLiteral(
-        "QToolButton { border: none; border-radius: 8px; padding: 6px; }"
-        "QToolButton:hover { background: @header; }"
-        "QToolButton::menu-indicator { image: none; width: 0; }"
-        "QPushButton#searchField { background: @base; color: @dimText; border: 1px solid @border; border-radius: 9px;"
-        "  padding: 6px 12px; text-align: left; min-height: 0; }"
-        "QPushButton#searchField:hover { border-color: @control; }"
-        "QLabel#searchKey { color: @dimText; border: 1px solid @border; border-radius: 5px; padding: 1px 6px; }"));
-    auto* l = new QHBoxLayout(bar);
-    l->setContentsMargins(0, 0, 0, 0);
-    l->setSpacing(8);
-    auto* menuButton = new QToolButton(bar);
-    menuButton->setIcon(IconCache::themed("open-menu", "application-menu"));
-    menuButton->setToolTip(tr("Menu"));
-    menuButton->setAccessibleName(tr("Menu"));
-    menuButton->setPopupMode(QToolButton::InstantPopup);
-    menuButton->setFocusPolicy(Qt::NoFocus);
-    auto* menu = new QMenu(menuButton);
-    connect(menu, &QMenu::aboutToShow, this, [this, menu] {  // the menu bar's menus, as they are now
-        menu->clear();
-        for (QAction* a : menuBar()->actions())
-            menu->addAction(a);
-    });
-    menuButton->setMenu(menu);
-    l->addWidget(menuButton);
-    m_menuButton = menuButton;
-    l->addStretch(1);
-    m_searchField = new QPushButton(IconCache::themed("edit-find", "system-search"),
-                                    tr("Run a command"), bar);
-    m_searchField->setObjectName(QStringLiteral("searchField"));
-    m_searchField->setFocusPolicy(Qt::NoFocus);
-    m_searchField->setCursor(Qt::IBeamCursor);
-    auto sizeSearchField = [this] {
-        const double s = interfaceScale();
-        m_searchField->setMinimumWidth(qRound(260 * s));
-        m_searchField->setMaximumWidth(qRound(560 * s));
-    };
-    sizeSearchField();
-    connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, m_searchField, sizeSearchField);
-    m_searchField->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    connect(m_searchField, &QPushButton::clicked, this, &MainWindow::commandPalette);
-    // Its key on the right, like the key caps in the lists (set by updateFKeys).
-    auto* sl = new QHBoxLayout(m_searchField);
-    sl->setContentsMargins(0, 0, 8, 0);
-    sl->addStretch(1);
-    m_searchKey = new QLabel(m_searchField);
-    m_searchKey->setObjectName(QStringLiteral("searchKey"));
-    m_searchKey->setAttribute(Qt::WA_TransparentForMouseEvents);
-    sl->addWidget(m_searchKey, 0, Qt::AlignVCenter);
-    l->addWidget(m_searchField, 3);
-    l->addStretch(1);
-    auto* settings = new QToolButton(bar);
-    settings->setIcon(IconCache::themed("configure", "preferences-system"));
-    settings->setToolTip(tr("Settings"));
-    settings->setAccessibleName(tr("Settings"));
-    settings->setFocusPolicy(Qt::NoFocus);
-    connect(settings, &QToolButton::clicked, this, [this] { openSettings(); });
-    m_settingsButton = settings;
-    l->addWidget(settings);
-    return bar;
-}
-
-// One search for everything: commands, the folders you go to, the files
-// in the shown folder. As a drop-down under the field when it's there.
 // Commands run from the palette, most recent first (state.toml).
 static constexpr int kRecentCommands = 20;
 static constexpr int kRecentShown = 5;  // on top of the empty palette
@@ -2074,10 +1991,7 @@ void MainWindow::commandPalette()
     const QString footer = jumpKey.isEmpty() || marksKey.isEmpty()
                                ? tr("Enter: run")
                                : tr("Enter: run   ·   %1: visited folders   ·   %2: bookmarks").arg(jumpKey, marksKey);
-    if (m_searchField && m_searchField->isVisible())
-        m_popup->openOver(m_searchField, placeholder, items, footer);
-    else
-        m_popup->open(placeholder, items, footer);
+    m_popup->open(placeholder, items, footer);
 }
 
 // The jump key (Ctrl+J) goes on to the folders, keeping what was typed;
@@ -3983,8 +3897,7 @@ void MainWindow::loadSettings(const QStringList& startPaths)
         if (s.value(0) > 0 && s.value(1) > 0)
             m_panelRatio = double(s[0]) / (s[0] + s[1]);
     });
-    // The menus live behind the top bar's button; the classic bar is optional.
-    showMenuBar(s.value(QStringLiteral("window/menuBar2"), false).toBool());
+    showMenuBar(s.value(QStringLiteral("window/menuBar3"), true).toBool());
     const QString iconTheme = s.value(QStringLiteral("view/iconTheme")).toString();
     if (!iconTheme.isEmpty())
         IconCache::setTheme(iconTheme);
@@ -4115,7 +4028,8 @@ void MainWindow::saveSettings()
         s.setValue(QStringLiteral("view/previewWidth"), m_splitter->sizes().value(2));
     s.setValue(QStringLiteral("window/panelSizes"),
                QVariantList{m_splitter->sizes().value(0), m_splitter->sizes().value(1)});
-    s.setValue(QStringLiteral("window/menuBar2"), menuBar()->isVisible());
+    s.setValue(QStringLiteral("window/menuBar3"), menuBar()->isVisible());
+    s.remove(QStringLiteral("window/menuBar2"));
     s.setValue(QStringLiteral("window/active"), m_active == m_right ? "right" : "left");
     s.setValue(QStringLiteral("view/showHidden"), m_hiddenAction->isChecked());
     s.remove(QStringLiteral("view/thumbnailFolders"));  // older versions: thumbnails per folder

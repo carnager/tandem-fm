@@ -3281,10 +3281,6 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Abrufen nicht möglich: %1</translation>
     </message>
     <message>
-        <source>Menu</source>
-        <translation>Menü</translation>
-    </message>
-    <message>
         <source>  (on)</source>
         <translation>  (an)</translation>
     </message>

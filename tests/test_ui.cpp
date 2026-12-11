@@ -4354,30 +4354,25 @@ private slots:
         popup->hide();
     }
 
-    // The menu button and the menu bar hold the same menus: never both.
-    void menuButtonOrBar()
+    // The menu bar is shown by default (no top bar or hamburger menu) and can still be toggled.
+    void menuBarOnly()
     {
-        QToolButton* button = nullptr;
-        for (auto* b : m_window->findChildren<QToolButton*>())
-            if (b->accessibleName() == QObject::tr("Menu"))
-                button = b;
-        QVERIFY(button);
-        const bool before = m_window->menuBar()->isVisible();
+        QVERIFY(!m_window->findChild<QWidget*>("topBar"));
+        QVERIFY(!m_window->findChild<QPushButton*>("searchField"));
+        QVERIFY(m_window->menuBar()->isVisibleTo(m_window.get()));
         auto restore = qScopeGuard([&] {
-            if (m_window->menuBar()->isVisible() != before)
+            if (!m_window->menuBar()->isVisibleTo(m_window.get()))
                 QTest::keyClick(m_window.get(), Qt::Key_M, Qt::ControlModifier | Qt::ShiftModifier);
         });
         m_window->activateWindow();
         QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
-        for (int i = 0; i < 2; ++i) {
-            QTest::keyClick(m_window.get(), Qt::Key_M, Qt::ControlModifier | Qt::ShiftModifier);
-            QCOMPARE(button->isVisibleTo(m_window.get()), !m_window->menuBar()->isVisibleTo(m_window.get()));
-        }
-        // The icon sits left of the menus; the top bar has no name.
+        QTest::keyClick(m_window.get(), Qt::Key_M, Qt::ControlModifier | Qt::ShiftModifier);
+        QVERIFY(!m_window->menuBar()->isVisibleTo(m_window.get()));
+        QTest::keyClick(m_window.get(), Qt::Key_M, Qt::ControlModifier | Qt::ShiftModifier);
+        QVERIFY(m_window->menuBar()->isVisibleTo(m_window.get()));
+        // The icon sits left of the menus.
         auto* logo = qobject_cast<QLabel*>(m_window->menuBar()->cornerWidget(Qt::TopLeftCorner));
         QVERIFY(logo && !logo->pixmap().isNull());
-        for (auto* label : m_window->findChild<QWidget*>("topBar")->findChildren<QLabel*>())
-            QVERIFY(label->text() != "Tandem");
     }
 
     // F4 opens the editor chosen for the kind of file: pictures in the
@@ -4491,15 +4486,14 @@ private slots:
         latin->close();
     }
 
-    // The search field opens into the palette: its field exactly where the
-    // search field is. The search field shows the palette's key.
-    void paletteOverSearchField()
+    // The bottom-right All commands button opens the palette centered, and
+    // focus loss clears any earlier popup anchor so later open() centers cleanly.
+    void paletteCentered()
     {
-        auto* field = m_window->findChild<QPushButton*>("searchField");
-        QVERIFY(field && field->isVisible());
-        auto* key = field->findChild<QLabel*>("searchKey");
-        QTRY_COMPARE(key->text(), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_P).toString(QKeySequence::NativeText));
-        field->click();
+        auto* all = static_cast<KeyButton*>(m_window->findChild<QAbstractButton*>("fkey-Ctrl+Shift+P"));
+        QVERIFY(all && all->isVisible());
+        QTRY_COMPARE(all->keys(), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_P).toString(QKeySequence::NativeText));
+        all->click();
         auto visiblePopup = [&] {
             for (auto* f : m_window->findChildren<FuzzyPopup*>())
                 if (f->isVisible())
@@ -4510,17 +4504,16 @@ private slots:
         QTRY_VERIFY((popup = visiblePopup()));
         auto close = qScopeGuard([&] { if (popup->isVisible()) QTest::keyClick(popup->findChild<QLineEdit*>(), Qt::Key_Escape); });
         auto* edit = popup->findChild<QLineEdit*>();
-        const QRect fieldRect(field->mapToGlobal(QPoint(0, 0)), field->size());
-        const QRect editRect(edit->mapToGlobal(QPoint(0, 0)), edit->size());
-        QCOMPARE(editRect, fieldRect);
-        // Losing focus (clicking outside) must clear the anchor so a later centered open() centers cleanly.
+        QCOMPARE(popup->x(), (m_window->width() - popup->width()) / 2);
+        // Anchoring to a widget and then losing focus must clear the anchor so a later open() centers cleanly.
+        PopupItem item;
+        item.title = "One";
+        popup->openOver(all, "Over", {item});
+        QVERIFY(popup->isVisible());
         m_left->view()->setFocus();
         QTRY_VERIFY(!popup->isVisible());
-        PopupItem centered;
-        centered.title = "One";
-        popup->open("Centered", {centered});
+        popup->open("Centered", {item});
         QVERIFY(popup->isVisible());
-        QVERIFY(popup->x() != fieldRect.x() - 10 || popup->y() != fieldRect.y());
         QCOMPARE(popup->x(), (m_window->width() - popup->width()) / 2);
         QTest::keyClick(edit, Qt::Key_Escape);
         QTRY_VERIFY(!popup->isVisible());
