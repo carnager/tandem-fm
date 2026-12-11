@@ -30,7 +30,7 @@ class Panel : public QFrame {
     Q_OBJECT
 public:
     static constexpr int kCardInset = 3;      // room for the active panel's glow
-    static constexpr double kCardRadius = 12;
+    static constexpr double kCardRadius = 3;
     explicit Panel(QWidget* parent = nullptr);
 
     QWidget* starButton() const;  // the key popup opens under it
@@ -172,6 +172,7 @@ private:
     void updateHeader();
     void updateStar();  // ☆ or ★ and the key, for this folder
     void updateStatus();
+    void updateMountIcon();
     void updateActiveStyle();
     void applyDefaultColumns();
     void applyColumnLayout();  // m_columnLayout, over the defaults

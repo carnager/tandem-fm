@@ -807,7 +807,7 @@ QWidget* MainWindow::createFKeyBar()
     auto* bar = new QWidget(this);
     auto* l = new QHBoxLayout(bar);
     l->setContentsMargins(0, 0, 0, 0);
-    l->setSpacing(2);
+    l->setSpacing(6);
     const std::pair<const char*, const char*> keys[] = {
         {"F2", QT_TR_NOOP("Rename")}, {"F3", QT_TR_NOOP("View")}, {"F4", QT_TR_NOOP("Edit")},
         {"F5", QT_TR_NOOP("Copy")},   {"F6", QT_TR_NOOP("Move")}, {"F7", QT_TR_NOOP("New folder")},

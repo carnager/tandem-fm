@@ -2285,6 +2285,10 @@ Enter: im Hintergrund   ·   Strg+Enter: im Terminal   ·   ↑↓: Verlauf</tra
 <context>
     <name>tandem::FileView</name>
     <message>
+        <source>dir</source>
+        <translation>Ordner</translation>
+    </message>
+    <message>
         <source>Click: sort   ·   right-click: choose the columns</source>
         <translation>Klick: sortieren   ·   Rechtsklick: Spalten wählen</translation>
     </message>

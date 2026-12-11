@@ -1002,9 +1002,37 @@ private slots:
         QTRY_COMPARE(leftModel()->data(leftModel()->index(row, FileModel::ColSize), Qt::DisplayRole).toString(),
                      QString("2 items"));  // hidden files aren't counted while they're hidden
 
-        // The extension lives in the name; the columns can come back from the header menu.
-        QVERIFY(m_left->view()->isColumnHidden(FileModel::ColExt));
+        // The type leads each row; attributes can come back from the header menu.
+        QVERIFY(!m_left->view()->isColumnHidden(FileModel::ColExt));
+        QCOMPARE(m_left->view()->header()->visualIndex(FileModel::ColExt), 0);
         QVERIFY(m_left->view()->isColumnHidden(FileModel::ColAttr));
+        // Also when a saved layout had it after the name.
+        m_left->setColumnLayout({"name", "ext", "size", "modified"});
+        QCOMPARE(m_left->view()->header()->visualIndex(FileModel::ColExt), 0);
+        QCOMPARE(m_left->view()->header()->visualIndex(FileModel::ColName), 1);
+        m_left->setColumnLayout({});
+    }
+
+    // The list the keys go to shows its cursor as a solid bar; the other
+    // panel's cursor never is one.
+    void solidCursorOnlyWhereKeysGo()
+    {
+        FileView* l = m_left->view();
+        FileView* r = m_right->view();
+        const bool wasLeft = l->isActive(), wasRight = r->isActive();
+        auto restore = qScopeGuard([&] {
+            l->setTypingFor(false);
+            r->setTypingFor(false);
+            l->setActive(wasLeft);
+            r->setActive(wasRight);
+        });
+        l->setActive(true);
+        r->setActive(false);
+        l->setTypingFor(true);
+        r->setTypingFor(true);
+        QVERIFY(l->solidCursor(l->currentRow()));
+        QVERIFY(!l->solidCursor(l->currentRow() + 1));
+        QVERIFY(!r->solidCursor(r->currentRow()));
     }
 
     // Owner, group, octal mode, created, accessed and link target: hidden
@@ -1040,13 +1068,15 @@ private slots:
         // The layout is kept by name: order, widths, what's hidden.
         m_left->setColumnLayout({"name", "owner 77", "size 120", "-modified", "nonsense 5"});
         QHeaderView* h = m_left->view()->header();
-        QCOMPARE(h->logicalIndex(1), int(FileModel::ColOwner));
-        QCOMPARE(h->logicalIndex(2), int(FileModel::ColSize));
+        QCOMPARE(h->logicalIndex(0), int(FileModel::ColExt));  // the type always leads
+        QCOMPARE(h->logicalIndex(1), int(FileModel::ColName));
+        QCOMPARE(h->logicalIndex(2), int(FileModel::ColOwner));
+        QCOMPARE(h->logicalIndex(3), int(FileModel::ColSize));
         QVERIFY(!h->isSectionHidden(FileModel::ColOwner));
         QVERIFY(h->isSectionHidden(FileModel::ColTime));
         QVERIFY(h->sectionSize(FileModel::ColSize) < 120);  // fits the sizes shown, whatever was saved
         const QStringList layout = m_left->columnLayout();
-        QCOMPARE(layout.mid(0, 5), QStringList({"name", "owner 77", "size", "-modified", "-ext"}));
+        QCOMPARE(layout.mid(0, 5), QStringList({"ext", "name", "owner 77", "size", "-modified"}));
         QVERIFY(layout.contains("-link"));  // not named: where it was, hidden
         QCOMPARE(layout.size(), int(FileModel::ColCount));
 
