@@ -117,6 +117,7 @@ signals:
 
 protected:
     bool event(QEvent* e) override;
+    void updateGeometries() override;
     void keyPressEvent(QKeyEvent* e) override;
     bool modalKey(QKeyEvent* e);
     void runModalAction(const QString& action);
@@ -140,6 +141,7 @@ protected:
 
 private:
     void updateHeaderStyle();
+    QWidget* m_headerCap = nullptr;  // above the scroll bar, beside the column header
     friend class ThumbGrid;
     void moveCursorBy(int delta);
     // Shift with a page or Home/End key: marks (or, from a marked file,

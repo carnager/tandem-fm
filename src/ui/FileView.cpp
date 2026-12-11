@@ -475,6 +475,11 @@ FileView::FileView(QWidget* parent) : QTreeView(parent)
     h->setContextMenuPolicy(Qt::CustomContextMenu);
     h->setToolTip(tr("Click: sort   ·   right-click: choose the columns"));
     connect(h, &QHeaderView::customContextMenuRequested, this, &FileView::showHeaderMenu);
+    // The scroll bar runs up beside the column header; a piece in the
+    // header's colour above it carries the header to the edge.
+    m_headerCap = new QWidget(this);
+    m_headerCap->setAttribute(Qt::WA_StyledBackground);
+    addScrollBarWidget(m_headerCap, Qt::AlignTop);
     updateHeaderStyle();
     connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, this, &FileView::updateHeaderStyle);  // the arrow's colour
     // Column names as small capitals, a little spaced: labels, not content.
@@ -515,11 +520,20 @@ void FileView::updateHeaderStyle()
         "QHeaderView::section:first { border-left: none; padding-left: 10px; }"
         "QHeaderView::section:last { padding-right: 10px; }"
         "QHeaderView::section:hover { color: @text; }"));
+    setThemeStyle(m_headerCap, m_active ? QStringLiteral("QWidget { background: @text; }")
+                                        : QStringLiteral("QWidget { background: @header; border-bottom: 1px solid @border; }"));
     QPalette pal = header()->palette();  // the sort arrow takes its colour from here
     const QColor arrow = m_active ? theme().base : theme().dimText;
     for (auto role : {QPalette::ButtonText, QPalette::WindowText, QPalette::Text})
         pal.setColor(role, arrow);
     header()->setPalette(pal);
+}
+
+void FileView::updateGeometries()
+{
+    QTreeView::updateGeometries();
+    if (m_headerCap)
+        m_headerCap->setFixedHeight(header()->isHidden() ? 0 : header()->height());
 }
 
 bool FileView::solidCursor(int row) const
