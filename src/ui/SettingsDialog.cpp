@@ -974,6 +974,20 @@ QWidget* SettingsDialog::behaviourPage()
     };
 
     page.section(tr("Keyboard"));
+    const QString filterKey = m_window->keyHint(QStringLiteral("filter-as-you-type"), false);
+    page.add(tr("Typing in the list"),
+             segments(this,
+                      {{QStringLiteral("filter"), tr("Filter the list")},
+                       {QStringLiteral("search"), tr("Jump to match")}},
+                      Panel::typeToFilter() ? QStringLiteral("filter") : QStringLiteral("search"),
+                      [](const QString& code) {
+                          const bool filter = code == QLatin1String("filter");
+                          QSettings().setValue(QStringLiteral("input/typeToFilter"), filter);
+                          Panel::setTypeToFilter(filter);
+                      }),
+             filterKey.isEmpty()
+                 ? tr("Filter hides non-matching items; jump moves the cursor to the match.")
+                 : tr("Filter hides non-matching items like %1; jump moves the cursor to the match.").arg(filterKey));
     page.add(QString(), toggle(tr("Arrow keys walk folders"), m_window->m_actions.value(QStringLiteral("arrowFolders"))),
              tr("→ enters the folder or archive under the cursor, ← goes up, like lynx or mc. → never opens a "
                 "file."),
@@ -981,7 +995,7 @@ QWidget* SettingsDialog::behaviourPage()
     page.add(QString(), toggle(tr("Modal keys (vim, yazi)"), m_window->m_actions.value(QStringLiteral("vim"))),
              tr("Letters are commands, as in vim and yazi: j k h l to move, v for visual mode, y x p to copy, cut "
                 "and paste, d to trash, r to rename, a to create, t q for tabs, / to search, : for the palette. "
-                "F1 lists them all. Typing no longer starts the quick search."),
+                "F1 lists them all. Typing no longer filters or searches."),
              true);
 
     page.section(tr("Drag and drop"));

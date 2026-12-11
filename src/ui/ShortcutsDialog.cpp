@@ -33,7 +33,7 @@ const Entry kEntries[] = {
     {QT_TRANSLATE_NOOP("Shortcuts", "Moving around"), "Shift+Enter", QT_TRANSLATE_NOOP("Shortcuts", "Open with: pick the application")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Moving around"), "Backspace", QT_TRANSLATE_NOOP("Shortcuts", "Parent folder")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Moving around"), "← / →", QT_TRANSLATE_NOOP("Shortcuts", "Parent folder / into folder or archive (can be turned off)")},
-    {QT_TRANSLATE_NOOP("Shortcuts", "Moving around"), "a…z", QT_TRANSLATE_NOOP("Shortcuts", "Quick search: type letters (↑ ↓ next match)")},
+    {QT_TRANSLATE_NOOP("Shortcuts", "Moving around"), "a…z", QT_TRANSLATE_NOOP("Shortcuts", "Filter this folder, or jump to match (Settings → Behaviour)")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Moving around"), "Alt+←", QT_TRANSLATE_NOOP("Shortcuts", "Back")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Moving around"), "Alt+→", QT_TRANSLATE_NOOP("Shortcuts", "Forward")},
     {QT_TRANSLATE_NOOP("Shortcuts", "Moving around"), "Ctrl+PgUp", QT_TRANSLATE_NOOP("Shortcuts", "Parent folder")},

@@ -118,6 +118,8 @@ public:
 
     void setVimKeys(bool on);
     void setArrowFolders(bool on);
+    static void setTypeToFilter(bool on);
+    static bool typeToFilter();
     void zoomBy(int step);  // +1 bigger, -1 smaller, 0 back to normal
     void syncZoom();        // the slider shows the zoom of what is shown
     QFrame* selectionBar() const { return m_selectionBar; }

@@ -95,6 +95,8 @@ protected:
 
 namespace {
 
+bool g_typeToFilter = true;
+
 // "2.4 TiB free" after a little bar of how full the drive is.
 class SpaceChip : public QWidget {
 public:
@@ -1451,8 +1453,29 @@ void Panel::setArrowFolders(bool on)
     m_view->setArrowFolders(on);
 }
 
+void Panel::setTypeToFilter(bool on)
+{
+    g_typeToFilter = on;
+}
+
+bool Panel::typeToFilter()
+{
+    return g_typeToFilter;
+}
+
 void Panel::startQuickSearch(const QString& text)
 {
+    // Typing in the list filters by default; modal "/" passes empty text and
+    // always opens quick search so n / N keep working.
+    if (!text.isEmpty() && g_typeToFilter) {
+        if (DirTab* t = tab())
+            showFilterBarFor(t);
+        m_filterBar->show();
+        m_filterEdit->setText(text);
+        m_filterEdit->setFocus();
+        m_filterEdit->end(false);
+        return;
+    }
     m_search->setText(text);
     positionSearch();
     m_search->show();

@@ -3923,6 +3923,7 @@ void MainWindow::loadSettings(const QStringList& startPaths)
     m_actions.value(QStringLiteral("arrowFolders"))->setChecked(arrowFolders);
     m_left->setArrowFolders(arrowFolders);
     m_right->setArrowFolders(arrowFolders);
+    Panel::setTypeToFilter(s.value(QStringLiteral("input/typeToFilter"), true).toBool());
     m_actions.value(QStringLiteral("notifications"))->setChecked(s.value(QStringLiteral("view/notifications"), true).toBool());
     const bool hidden = s.value(QStringLiteral("view/showHidden"), false).toBool();
     m_hiddenAction->setChecked(hidden);
