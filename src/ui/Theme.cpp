@@ -123,6 +123,7 @@ QString Theme::css(const QString& tmpl) const
         {"@headerActive", headerActive}, {"@header", header}, {"@error", error},    {"@success", success},
         {"@mark", mark},       {"@control", control},       {"@cursorActive", cursorActive},
         {"@hover", hover()},
+        {"@activeRowText", activeRowText}, {"@activeRow", activeRow},
     };
     for (const auto& [name, color] : vars)
         s.replace(QLatin1String(name), rgba(color));
@@ -366,6 +367,7 @@ const Role kRoles[] = {
     {"accentText", &Theme::accentText},   {"mark", &Theme::mark},
     {"markBg", &Theme::markBg},           {"cursorActive", &Theme::cursorActive},
     {"cursorInactive", &Theme::cursorInactive}, {"dropTarget", &Theme::dropTarget},
+    {"activeRow", &Theme::activeRow},      {"activeRowText", &Theme::activeRowText},
     {"border", &Theme::border},           {"control", &Theme::control},
     {"header", &Theme::header},           {"headerActive", &Theme::headerActive},
     {"error", &Theme::error},             {"success", &Theme::success},
@@ -478,6 +480,8 @@ QByteArray themeJson(const Theme& t)
     QJsonObject colors;
     for (const Role& r : kRoles) {
         const QColor c = t.*r.color;
+        if (!c.isValid())
+            continue;
         QString v = c.name(QColor::HexRgb);
         if (c.alpha() != 255)
             v += QStringLiteral("%1").arg(c.alpha(), 2, 16, QLatin1Char('0'));

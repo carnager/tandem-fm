@@ -21,6 +21,7 @@ struct Theme {
     bool dark = true;
     QColor window, base, altBase, text, dimText, accent, accentText;
     QColor mark, markBg, cursorActive, cursorInactive, dropTarget;
+    QColor activeRow, activeRowText;  // Optional solid cursor and current breadcrumb.
     QColor border, header, headerActive, error, success;
     QColor gitModified, gitAdded, gitUntracked;
     QColor control;     // borders of inputs, buttons and checkboxes: visible, unlike @border
@@ -29,6 +30,8 @@ struct Theme {
     quint64 serial = 0;  // counts up with every applyTheme()
     QFont listFont;     // file list
     QFont numberFont;   // tabular digits for sizes and dates
+
+    bool hasActiveRowColors() const { return activeRow.isValid() && activeRowText.isValid(); }
 
     QString css(const QString& tmpl) const;  // replaces @window, @accent, ...
     // A row under the mouse (@hover): the selection's colour, half as strong.

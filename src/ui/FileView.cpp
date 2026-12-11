@@ -46,6 +46,7 @@ void FileDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QMo
         return;
     const Theme& t = theme();
     const int col = idx.column();
+    const bool solidCursor = opt.state.testFlag(QStyle::State_Selected) && t.hasActiveRowColors();
 
     QColor fg = t.text;
     if (e->marked)
@@ -106,7 +107,7 @@ void FileDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QMo
             p->setBrush(bg);
             p->drawRoundedRect(badge, 3, 3);
             p->setFont(bf);
-            p->setPen(c);
+            p->setPen(solidCursor ? t.activeRowText : c);
             p->drawText(badge, Qt::AlignCenter, QString(QChar(git == 'A' ? '+' : git)));
             p->restore();
             r.setRight(badge.left() - 4);
@@ -125,12 +126,15 @@ void FileDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QMo
     const bool secondary = col != FileModel::ColName && col != FileModel::ColExt;
     if (secondary && !e->marked)
         fg = t.dimText;
+    if (solidCursor)
+        fg = t.activeRowText;
     p->setPen(fg);
 
     QString text = idx.data(Qt::DisplayRole).toString();
     const QFontMetrics fm(f);
-    const auto faded = [](QColor c) {
-        c.setAlphaF(c.alphaF() * 0.62);
+    const auto faded = [solidCursor](QColor c) {
+        if (!solidCursor)
+            c.setAlphaF(c.alphaF() * 0.62);
         return c;
     };
     // Without an Ext column the name ends in its extension, a little fainter.
@@ -913,11 +917,13 @@ void FileView::drawRow(QPainter* p, const QStyleOptionViewItem& opt, const QMode
         p->setBrush(t.dropTarget);
         p->drawRoundedRect(r, kRowRadius, kRowRadius);
     }
-    if (idx.row() == currentIndex().row()) {
-        // The panel's edge already says where the keys go: the row is only tinted.
-        if (m_active && (hasFocus() || m_typingFor)) {
+    const bool current = idx.row() == currentIndex().row();
+    const bool focused = current && m_active && (hasFocus() || m_typingFor);
+    const bool solidCursor = focused && t.hasActiveRowColors();
+    if (current) {
+        if (focused) {
             p->setPen(Qt::NoPen);
-            p->setBrush(withAlpha(t.accent, t.dark ? 0.22 : 0.16));
+            p->setBrush(solidCursor ? t.activeRow : withAlpha(t.accent, t.dark ? 0.22 : 0.16));
         } else if (m_active) {
             p->setPen(Qt::NoPen);
             p->setBrush(withAlpha(t.accent, 0.10));
@@ -933,6 +939,7 @@ void FileView::drawRow(QPainter* p, const QStyleOptionViewItem& opt, const QMode
     // its own focus and hover bars (full width, under the rounded cursor).
     QStyleOptionViewItem o = opt;
     o.state &= ~(QStyle::State_Selected | QStyle::State_HasFocus | QStyle::State_MouseOver);
+    o.state.setFlag(QStyle::State_Selected, solidCursor);
     o.showDecorationSelected = false;
     const QHeaderView* h = header();
     for (int section = 0; section < h->count(); ++section) {
