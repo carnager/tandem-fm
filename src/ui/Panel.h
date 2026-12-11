@@ -85,7 +85,11 @@ public:
 
     void sortBy(SortColumn column);
     SortSpec sortSpec() const;
+    SortSpec defaultSortSpec() const { return m_sort; }
     void setSortSpec(const SortSpec& spec);
+    void setDefaultSortSpec(const SortSpec& spec);
+    void resetFolderView();
+    void applyFolderViews();
     void setShowHidden(bool on);
     bool showHidden() const { return m_showHidden; }
     void markGroup(int mode);
@@ -171,6 +175,8 @@ private:
     void updateActiveStyle();
     void applyDefaultColumns();
     void applyColumnLayout();  // m_columnLayout, over the defaults
+    void syncSortIndicator();
+    void onFolderViewChanged(const QString& path);
     void startQuickSearch(const QString& text);
     void quickSearchFind(int direction, bool includeCurrent);
     void endQuickSearch();

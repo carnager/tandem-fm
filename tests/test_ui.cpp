@@ -4,6 +4,7 @@
 #include "core/Archive.h"
 #include "core/DirWatcher.h"
 #include "core/FolderHistory.h"
+#include "core/FolderViews.h"
 #include "ui/DirTab.h"
 #include "ui/KeyButton.h"
 #include "core/Permissions.h"
@@ -228,6 +229,7 @@ private slots:
         registerBuiltinBackends();
         installAuthDialogs();
         FolderHistory::instance().setStoragePath(m_tmp.filePath("folders.tsv"));
+        FolderViews::instance().setStoragePath(m_tmp.filePath("folder-views.json"));
         QSettings().clear();  // test mode keeps settings in ~/.qttest across runs: start clean
         QFile::remove(Keymap::instance().path());  // and key bindings
 
@@ -2647,17 +2649,30 @@ private slots:
         QTest::keyClick(m_left->view(), Qt::Key_Down);
         QCOMPARE(m_left->view()->currentRow(), qMin(1 + grid->columns(), leftModel()->count() - 1));
 
-        // The grid belongs to the tab: it stays while moving around, and a
-        // new tab opened from here starts as a grid too.
+        // Per-folder mode (default): thumbnails stay on photos, while an
+        // unconfigured subfolder uses the default list view; coming back restores it.
         QVERIFY(!m_left->view()->verticalScrollBar()->isVisible());  // only the grid's own scrollbar
         moveCursorTo(m_left, "inner");
         QTest::keyClick(m_left->view(), Qt::Key_Return);
         QTRY_COMPARE(leftModel()->path(), L("photos/inner"));
-        QVERIFY(m_left->view()->thumbnails());
+        QVERIFY(!m_left->view()->thumbnails());
         QTest::keyClick(m_left->view(), Qt::Key_Backspace);
         QTRY_COMPARE(leftModel()->path(), L("photos"));
         QVERIFY(m_left->view()->thumbnails());
         QCOMPARE(m_left->tabGrids(), QList<bool>{true});  // saved with the tabs
+
+        // With per-folder views off, the grid belongs to the tab and stays while moving around.
+        {
+            auto restorePerFolder = qScopeGuard([] { FolderViews::setEnabled(true); });
+            FolderViews::setEnabled(false);
+            moveCursorTo(m_left, "inner");
+            QTest::keyClick(m_left->view(), Qt::Key_Return);
+            QTRY_COMPARE(leftModel()->path(), L("photos/inner"));
+            QVERIFY(m_left->view()->thumbnails());
+            QTest::keyClick(m_left->view(), Qt::Key_Backspace);
+            QTRY_COMPARE(leftModel()->path(), L("photos"));
+            QVERIFY(m_left->view()->thumbnails());
+        }
 
         // Zoom: the slider and Ctrl+= / Ctrl+0 change the grid of both panels.
         const int before = grid->cellSize();
@@ -2668,6 +2683,103 @@ private slots:
 
         QTest::keyClick(m_left->view(), Qt::Key_F1, Qt::ControlModifier | Qt::ShiftModifier);  // off again
         QVERIFY(!m_left->view()->thumbnails());
+        FolderViews::instance().reset(L("photos"));
+        m_left->navigate(L());
+        QTRY_COMPARE(leftModel()->path(), L());
+    }
+
+    void perFolderSettings()
+    {
+        auto restore = qScopeGuard([this] {
+            FolderViews::setEnabled(true);
+            QSettings().remove("view/perFolder");
+            FolderViews::instance().resetAll();
+            m_left->setDefaultSortSpec({SortColumn::Name, false, true});
+            m_left->navigate(L());
+        });
+
+        QVERIFY(QDir().mkpath(L("pfs-a/sub")));
+        QVERIFY(QDir().mkpath(L("pfs-b")));
+        writeFile(L("pfs-a/small.txt"), "1");
+        writeFile(L("pfs-a/big.txt"), QByteArray(1000, 'b'));
+        writeFile(L("pfs-b/alpha.txt"), "a");
+        writeFile(L("pfs-b/zeta.txt"), QByteArray(500, 'z'));
+
+        m_left->setDefaultSortSpec({SortColumn::Name, false, true});
+        m_left->navigate(L("pfs-a"));
+        QTRY_COMPARE(leftModel()->path(), L("pfs-a"));
+        m_left->view()->setFocus();
+
+        // Sort by size descending, turn foldersFirst off, and switch to thumbnails in pfs-a.
+        QTest::keyClick(m_left->view(), Qt::Key_F6, Qt::ControlModifier);
+        QCOMPARE(m_left->sortSpec().column, SortColumn::Size);
+        QVERIFY(m_left->sortSpec().descending);
+        QAction* foldersFirst = nullptr;
+        QAction* resetView = nullptr;
+        for (auto* a : m_window->findChildren<QAction*>()) {
+            const QString id = a->property("commandId").toString();
+            if (id == "folders-first")
+                foldersFirst = a;
+            else if (id == "reset-folder-view")
+                resetView = a;
+        }
+        QVERIFY(foldersFirst && resetView);
+        foldersFirst->trigger();
+        QVERIFY(!m_left->sortSpec().foldersFirst);
+        m_left->toggleThumbnails();
+        QVERIFY(m_left->view()->thumbnails());
+        QVERIFY(FolderViews::instance().has(L("pfs-a")));
+
+        // Unconfigured folder (and subfolder of pfs-a) uses panel default sort and list view.
+        m_left->navigate(L("pfs-a/sub"));
+        QTRY_COMPARE(leftModel()->path(), L("pfs-a/sub"));
+        QCOMPARE(m_left->sortSpec(), SortSpec({SortColumn::Name, false, true}));
+        QVERIFY(!m_left->view()->thumbnails());
+        QVERIFY(foldersFirst->isChecked());
+
+        m_left->navigate(L("pfs-b"));
+        QTRY_COMPARE(leftModel()->path(), L("pfs-b"));
+        QCOMPARE(m_left->sortSpec(), SortSpec({SortColumn::Name, false, true}));
+        QVERIFY(!m_left->view()->thumbnails());
+
+        // Returning to pfs-a restores its saved sort, foldersFirst, and thumbnail mode.
+        m_left->navigate(L("pfs-a"));
+        QTRY_COMPARE(leftModel()->path(), L("pfs-a"));
+        QCOMPARE(m_left->sortSpec(), SortSpec({SortColumn::Size, true, false}));
+        QVERIFY(m_left->view()->thumbnails());
+        QVERIFY(!foldersFirst->isChecked());
+        QCOMPARE(m_left->view()->header()->sortIndicatorSection(), int(SortColumn::Size));
+        QCOMPARE(m_left->view()->header()->sortIndicatorOrder(), Qt::DescendingOrder);
+
+        // Panel default sort stayed untouched when pfs-a was changed.
+        QCOMPARE(m_left->defaultSortSpec(), SortSpec({SortColumn::Name, false, true}));
+
+        // Settings → Appearance & view toggle turns per-folder mode off and back on live.
+        {
+            SettingsDialog dlg(m_window.get());
+            dlg.show();
+            dlg.findChild<QListWidget*>()->setCurrentRow(0);
+            QCheckBox* box = nullptr;
+            for (auto* c : dlg.findChildren<QCheckBox*>())
+                if (c->text() == QObject::tr("Remember sort and view per folder"))
+                    box = c;
+            QVERIFY(box && box->isChecked());
+            box->setChecked(false);
+            QVERIFY(!FolderViews::enabled());
+            QCOMPARE(QSettings().value("view/perFolder").toBool(), false);
+            QCOMPARE(m_left->sortSpec(), SortSpec({SortColumn::Name, false, true}));
+            box->setChecked(true);
+            QVERIFY(FolderViews::enabled());
+            QCOMPARE(m_left->sortSpec(), SortSpec({SortColumn::Size, true, false}));
+            QVERIFY(m_left->view()->thumbnails());
+        }
+
+        // Reset folder view command restores pfs-a to the default view and forgets it.
+        resetView->trigger();
+        QVERIFY(!FolderViews::instance().has(L("pfs-a")));
+        QCOMPARE(m_left->sortSpec(), SortSpec({SortColumn::Name, false, true}));
+        QVERIFY(!m_left->view()->thumbnails());
+        QVERIFY(foldersFirst->isChecked());
         m_left->navigate(L());
         QTRY_COMPARE(leftModel()->path(), L());
     }

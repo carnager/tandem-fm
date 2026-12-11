@@ -40,6 +40,7 @@ add_library(tandem_core STATIC
   src/core/IoScheduler.h src/core/IoScheduler.cpp
   src/core/Fuzzy.h src/core/Fuzzy.cpp
   src/core/FolderHistory.h src/core/FolderHistory.cpp
+  src/core/FolderViews.h src/core/FolderViews.cpp
   src/core/Undo.h src/core/Undo.cpp
   src/core/GitStatus.h src/core/GitStatus.cpp
   src/core/Search.h src/core/Search.cpp
