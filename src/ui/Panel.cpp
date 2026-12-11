@@ -469,6 +469,7 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     connect(m_view, &FileView::intoRequested, this, &Panel::stepInto);
     connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, this, &Panel::updateStatus);
     connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, this, &Panel::updateHeader);  // the icon's colour
+    connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, this, &Panel::updateActiveStyle);
     connect(m_view, &FileView::switchPanelRequested, this, &Panel::switchRequested);
     // Esc in the list closes one thing at a time, innermost first.
     connect(m_view, &FileView::escapePressed, this, [this] {
@@ -1527,7 +1528,7 @@ void Panel::setActive(bool active)
 
 void Panel::updateActiveStyle()
 {
-    setThemeStyle(m_header, m_active ? QStringLiteral(
+    QString style = m_active ? QStringLiteral(
         "#panelHeader { background: transparent; }"
         "QLineEdit { background: transparent; color: @text; font-weight: 600; }"
         "QToolButton#crumb { color: @text; border: none; padding: 1px 4px; border-radius: 4px; }"
@@ -1550,7 +1551,11 @@ void Panel::updateActiveStyle()
         "QToolButton#searchChip { color: @text; background: @border; border: none; border-radius: 9px; padding: 1px 8px; }"
         "QToolButton#star { color: @dimText; border: none; padding: 1px 6px; border-radius: 4px; }"
         "QToolButton#star:hover { background: @border; color: @text; }"
-        "QToolButton#star[on=\"true\"] { color: @accent; }"));
+        "QToolButton#star[on=\"true\"] { color: @accent; }");
+    if (m_active && theme().hasActiveRowColors())
+        style += QStringLiteral(
+            "QToolButton#crumb[currentLocation=\"true\"] { background: @activeRow; color: @activeRowText; }");
+    setThemeStyle(m_header, style);
 }
 
 // A card; the active one has an accent edge and a soft glow around it.

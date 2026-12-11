@@ -710,6 +710,7 @@ void PathBar::rebuild()
         b->setToolTip(s.path + QLatin1Char('\n') + tr("Middle-click: open in a new tab   ·   click beside: type a path"));
         b->setProperty("path", s.path);
         if (last) {
+            b->setProperty("currentLocation", true);
             QFont f = b->font();
             f.setWeight(QFont::DemiBold);
             b->setFont(f);

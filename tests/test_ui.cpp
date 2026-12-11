@@ -509,6 +509,55 @@ private slots:
         QVERIFY(label.styleSheet().contains("rgba(0,255,0"));
     }
 
+    void themeActiveRowColors()
+    {
+        QVERIFY(QDir().mkpath(themesFolder()));
+        const QString file = themesFolder() + "/active-row.json";
+        writeFile(file, "{\"colors\": {\"base\": \"#223645\", \"activeRow\": \"#5bd0d6\","
+                        " \"activeRowText\": \"#14222f\"}}");
+        const QVariant previous = QSettings().value("view/theme");
+        auto restore = qScopeGuard([&] {
+            m_left->view()->setTypingFor(false);
+            QFile::remove(file);
+            if (previous.isValid())
+                QSettings().setValue("view/theme", previous);
+            else
+                QSettings().remove("view/theme");
+            applyTheme(*qApp);
+        });
+        QSettings().setValue("view/theme", "active-row");
+        applyTheme(*qApp);
+        QVERIFY(theme().hasActiveRowColors());
+        QCOMPARE(theme().activeRowText, QColor("#14222f"));
+        QVERIFY(themeJson(theme()).contains("\"activeRowText\": \"#14222f\""));
+
+        FileView* view = m_left->view();
+        view->setFocus();
+        QTRY_VERIFY(m_left->isActive());
+        view->setTypingFor(true);
+        moveCursorTo(m_left, "file1.txt");
+        auto cursorBackground = [&] {
+            const QRect rect = view->visualRect(view->currentIndex());
+            const QImage shot = view->viewport()->grab().toImage();
+            return shot.pixelColor(qRound((view->viewport()->width() / 2) * shot.devicePixelRatio()),
+                                   qRound((rect.bottom() - 3) * shot.devicePixelRatio()));
+        };
+        QTRY_COMPARE(cursorBackground(), QColor("#5bd0d6"));
+
+        QWidget* header = m_left->findChild<QWidget*>("panelHeader");
+        QVERIFY(header);
+        QVERIFY(header->styleSheet().contains("currentLocation"));
+        const auto crumbs = m_left->findChild<PathBar*>()->findChildren<QToolButton*>("crumb");
+        QVERIFY(std::any_of(crumbs.begin(), crumbs.end(), [](const QToolButton* b) {
+            return b->isVisible() && b->property("currentLocation").toBool();
+        }));
+
+        QSettings().setValue("view/theme", "tandem-dark");
+        applyTheme(*qApp);
+        QVERIFY(!theme().hasActiveRowColors());
+        QVERIFY(!header->styleSheet().contains("currentLocation"));
+    }
+
     // macOS hands a folder (Finder's Open With, Default Folder X) or a file
     // to the running app: a new tab on it; a file gets the cursor.
     void openFromSystem()

@@ -13,6 +13,10 @@ saved. Only the colours you want to change are needed:
 }
 ```
 
+Set both `activeRow` and `activeRowText` under `colors` to give the focused
+file row and the active pane's current location a solid background and
+matching text color. Set `altBase` to `base` for a file list without stripes.
+
 "Copy to edit" in Settings writes the current theme with every colour as a
 starting point. A file named like a shipped theme (`nord.json`) replaces it.
 
