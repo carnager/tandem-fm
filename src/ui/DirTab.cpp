@@ -7,6 +7,7 @@
 #include "core/DirWatcher.h"
 #include "core/FileOps.h"
 #include "core/FolderHistory.h"
+#include "core/FolderViews.h"
 #include "core/GitStatus.h"
 #include "core/Util.h"
 #include "ui/FileModel.h"
@@ -246,7 +247,13 @@ void DirTab::startListing(const QString& pathIn, const QString& focus, History h
     ListOptions opt;
     opt.showHidden = m_showHidden;
     opt.watch = true;
-    opt.sort = m_model->sortSpec();
+    const bool changingFolder = path != this->path();
+    if (FolderViews::enabled() && changingFolder) {
+        const FolderView fv = FolderViews::instance().get(path);
+        opt.sort = fv.sort.value_or(m_defaultSort);
+    } else {
+        opt.sort = m_model->sortSpec();
+    }
 
     QPointer<DirTab> self(this);
     auto cancel = m_cancel;
@@ -321,6 +328,11 @@ void DirTab::startListing(const QString& pathIn, const QString& focus, History h
             t->m_pendingNames.clear();
             if (old != result->path && !t->m_model->filter().isEmpty())
                 t->m_model->setFilter({});  // a new folder starts unfiltered
+            if (old != result->path && FolderViews::enabled()) {
+                const FolderView fv = FolderViews::instance().get(result->path);
+                t->m_model->setSortSpecOnly(fv.sort.value_or(t->m_defaultSort));
+                t->gridView = fv.gridView.value_or(false);
+            }
             if (result->sortedBy != t->m_model->sortSpec())  // sort changed while loading
                 sortEntries(result->entries, t->m_model->sortSpec());
             // Item counts of subfolders: only where reading them is cheap.

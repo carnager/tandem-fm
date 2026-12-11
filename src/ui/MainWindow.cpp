@@ -10,6 +10,7 @@
 #include "core/ServerFiles.h"
 #include "core/DesktopApps.h"
 #include "core/FolderHistory.h"
+#include "core/FolderViews.h"
 #include "core/DirLister.h"
 #include "core/Shelves.h"
 #include "core/MultiRename.h"
@@ -269,6 +270,7 @@ MainWindow::MainWindow(const QStringList& startPaths)
     });
 
     createMenus();
+    FolderViews::instance().loadAsync();
     loadSettings(startPaths);
     DesktopApps::instance().loadAsync();
     FolderHistory::instance().loadAsync();
@@ -538,6 +540,7 @@ void MainWindow::createMenus()
     m_hiddenAction->setCheckable(true);
     addCommand(view, QT_TR_NOOP("Thumbnails"), {K(Qt::CTRL | Qt::SHIFT | Qt::Key_F1)},
                [this] { active()->toggleThumbnails(); });
+    addCommand(view, QT_TR_NOOP("Reset folder view"), {}, [this] { active()->resetFolderView(); });
     addCommand(view, QT_TR_NOOP("Zoom in"), {K(Qt::CTRL | Qt::Key_Equal), K(Qt::CTRL | Qt::Key_Plus)},
                [this] { active()->zoomBy(1); });
     addCommand(view, QT_TR_NOOP("Zoom out"), {K(Qt::CTRL | Qt::Key_Minus)}, [this] { active()->zoomBy(-1); });
@@ -625,6 +628,15 @@ void MainWindow::createMenus()
     });
     git->setCheckable(true);
     m_actions[QStringLiteral("git")] = git;
+    QAction* perFolder = addCommand(prefs, QT_TR_NOOP("Remember sort and view per folder"), {}, [this] {
+        const bool on = m_actions.value(QStringLiteral("perFolder"))->isChecked();
+        QSettings().setValue(QStringLiteral("view/perFolder"), on);
+        FolderViews::setEnabled(on);
+        m_left->applyFolderViews();
+        m_right->applyFolderViews();
+    });
+    perFolder->setCheckable(true);
+    m_actions[QStringLiteral("perFolder")] = perFolder;
     QAction* notes = addCommand(prefs, QT_TR_NOOP("Notify when long operations finish"), {}, [this] {
         QSettings().setValue(QStringLiteral("view/notifications"),
                              m_actions.value(QStringLiteral("notifications"))->isChecked());
@@ -3904,6 +3916,9 @@ void MainWindow::loadSettings(const QStringList& startPaths)
     const bool gitOn = s.value(QStringLiteral("view/gitStatus"), true).toBool();
     m_actions.value(QStringLiteral("git"))->setChecked(gitOn);
     DirTab::setGitEnabled(gitOn);
+    const bool perFolder = s.value(QStringLiteral("view/perFolder"), true).toBool();
+    m_actions.value(QStringLiteral("perFolder"))->setChecked(perFolder);
+    FolderViews::setEnabled(perFolder);
     const bool vimKeys = s.value(QStringLiteral("input/vimKeys"), false).toBool();
     m_actions.value(QStringLiteral("vim"))->setChecked(vimKeys);
     m_left->setVimKeys(vimKeys);
@@ -3945,7 +3960,7 @@ void MainWindow::loadSettings(const QStringList& startPaths)
         spec.column = SortColumn(s.value(QStringLiteral("sortColumn"), 0).toInt());
         spec.descending = s.value(QStringLiteral("sortDescending"), false).toBool();
         spec.foldersFirst = s.value(QStringLiteral("foldersFirst"), true).toBool();
-        p.panel->setSortSpec(spec);
+        p.panel->setDefaultSortSpec(spec);
         p.panel->setShowHidden(hidden);
         // Columns by name; older versions kept Qt's header state, read once.
         if (s.contains(QStringLiteral("columns")))
@@ -4051,9 +4066,9 @@ void MainWindow::saveSettings()
         for (bool pinned : panel->tabPins())
             pins.append(pinned);
         s.setValue(QStringLiteral("tabPins"), pins);
-        s.setValue(QStringLiteral("sortColumn"), int(panel->sortSpec().column));
-        s.setValue(QStringLiteral("sortDescending"), panel->sortSpec().descending);
-        s.setValue(QStringLiteral("foldersFirst"), panel->sortSpec().foldersFirst);
+        s.setValue(QStringLiteral("sortColumn"), int(panel->defaultSortSpec().column));
+        s.setValue(QStringLiteral("sortDescending"), panel->defaultSortSpec().descending);
+        s.setValue(QStringLiteral("foldersFirst"), panel->defaultSortSpec().foldersFirst);
         s.setValue(QStringLiteral("columns"), panel->columnLayout());
         s.remove(QStringLiteral("header"));  // older versions
         s.endGroup();
@@ -4074,6 +4089,8 @@ void MainWindow::closeEvent(QCloseEvent* e)
     saveSettings();
     if (FolderHistory::instance().isLoaded())
         FolderHistory::instance().saveNow();
+    if (FolderViews::instance().isLoaded())
+        FolderViews::instance().saveNow();
     m_jobs->cancelAll();
     // Give jobs a moment to stop. A job stuck in the kernel on a dead network
     // mount can't be interrupted; don't let it hold the app hostage.

@@ -87,6 +87,7 @@ public:
 
     SortSpec sortSpec() const { return m_sort; }
     void setSortSpec(const SortSpec& spec);  // re-sorts
+    void setSortSpecOnly(const SortSpec& spec) { m_sort = spec; }  // before setListing
 
     void setMarked(int row, bool on);
     void toggleMarked(int row) { if (auto* e = entry(row)) setMarked(row, !e->marked); }

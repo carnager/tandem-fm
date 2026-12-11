@@ -6,6 +6,7 @@
 #include "core/Backend.h"
 #include "core/FileOps.h"
 #include "core/FolderHistory.h"
+#include "core/FolderViews.h"
 #include "core/Mounts.h"
 #include "core/Remote.h"
 #include "core/Servers.h"
@@ -220,6 +221,8 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
         showMessage(tr("Bookmarked. Click the star again to give it a key."));
     });
     connect(&FolderHistory::instance(), &FolderHistory::bookmarksChanged, this, &Panel::updateStar);
+    connect(&FolderViews::instance(), &FolderViews::loaded, this, &Panel::applyFolderViews);
+    connect(&FolderViews::instance(), &FolderViews::changed, this, &Panel::onFolderViewChanged);
     if (auto* edit = m_pathBar->findChild<QLineEdit*>())
         edit->installEventFilter(this);
     m_freeLabel = new SpaceChip(m_header);
@@ -634,8 +637,9 @@ DirTab* Panel::addTab(const QString& path, bool activate, int slot, const QStrin
     }
     auto* t = new DirTab(this);
     t->slot = slot;
-    t->gridView = tab() && tab()->gridView;  // a new tab looks like the one it came from
+    t->gridView = !FolderViews::enabled() && tab() && tab()->gridView;  // tab mode inherits from the current tab
     t->setShowHidden(m_showHidden);
+    t->setDefaultSortSpec(m_sort);
     t->model()->setSortSpec(m_sort);
     bindTab(t);
     int index = 0;
@@ -873,11 +877,7 @@ void Panel::showTab(int index)
     }
     m_view->columnsMadeForZoom();  // saved and default widths are for the current zoom
     m_view->fitColumns();
-    {
-        QSignalBlocker block(m_view->header());
-        const SortSpec s = t->model()->sortSpec();
-        m_view->header()->setSortIndicator(int(s.column), s.descending ? Qt::DescendingOrder : Qt::AscendingOrder);
-    }
+    syncSortIndicator();
     t->setCursorProvider([this] { return currentName(); });
     showFilterBarFor(t);
 
@@ -903,6 +903,7 @@ void Panel::onListingReady(DirTab* t, const QString& focus)
         return;
     }
     applyViewMode();
+    syncSortIndicator();
     if (!m_pendingFilter.isEmpty() && !t->isSearch()) {
         t->model()->setFilter(m_pendingFilter);
         m_pendingFilter.clear();
@@ -1269,18 +1270,123 @@ void Panel::cancelLoading()
 
 SortSpec Panel::sortSpec() const
 {
-    return m_sort;
+    return tab() ? tab()->model()->sortSpec() : m_sort;
+}
+
+void Panel::syncSortIndicator()
+{
+    QSignalBlocker block(m_view->header());
+    const SortSpec s = sortSpec();
+    m_view->header()->setSortIndicator(int(s.column), s.descending ? Qt::DescendingOrder : Qt::AscendingOrder);
+}
+
+void Panel::setDefaultSortSpec(const SortSpec& spec)
+{
+    m_sort = spec;
+    for (DirTab* t : m_tabs) {
+        t->setDefaultSortSpec(spec);
+        if (t->isSearch())
+            continue;
+        const SortSpec want =
+            FolderViews::enabled() && !t->path().isEmpty()
+                ? FolderViews::instance().get(t->path()).sort.value_or(spec)
+                : spec;
+        if (t->model()->sortSpec() != want)
+            t->model()->setSortSpec(want);
+    }
+    syncSortIndicator();
+    m_view->scrollTo(m_view->currentIndex());
 }
 
 void Panel::setSortSpec(const SortSpec& spec)
 {
+    DirTab* cur = tab();
+    if (FolderViews::enabled() && cur && !cur->isSearch() && !cur->path().isEmpty()) {
+        if (cur->model()->sortSpec() != spec)
+            cur->model()->setSortSpec(spec);
+        syncSortIndicator();
+        m_view->scrollTo(m_view->currentIndex());
+        FolderViews::instance().setSort(cur->path(), spec);
+        return;
+    }
+    if (cur && cur->isSearch()) {
+        if (cur->model()->sortSpec() != spec)
+            cur->model()->setSortSpec(spec);
+        syncSortIndicator();
+        m_view->scrollTo(m_view->currentIndex());
+        return;
+    }
     m_sort = spec;
-    for (DirTab* t : m_tabs)
+    for (DirTab* t : m_tabs) {
+        t->setDefaultSortSpec(spec);
         if (t->model()->sortSpec() != spec)
             t->model()->setSortSpec(spec);
-    QSignalBlocker block(m_view->header());
-    m_view->header()->setSortIndicator(int(spec.column), spec.descending ? Qt::DescendingOrder : Qt::AscendingOrder);
+    }
+    syncSortIndicator();
     m_view->scrollTo(m_view->currentIndex());
+}
+
+void Panel::resetFolderView()
+{
+    DirTab* t = tab();
+    if (!t || t->isSearch() || t->path().isEmpty())
+        return;
+    const bool had = FolderViews::instance().has(t->path());
+    FolderViews::instance().reset(t->path());
+    if (t->model()->sortSpec() != m_sort)
+        t->model()->setSortSpec(m_sort);
+    t->gridView = false;
+    syncSortIndicator();
+    applyViewMode();
+    emit stateChanged();
+    showMessage(had ? tr("Folder view reset to default") : tr("This folder already uses the default view"));
+}
+
+void Panel::applyFolderViews()
+{
+    const bool perFolder = FolderViews::enabled();
+    for (DirTab* t : m_tabs) {
+        if (t->isSearch() || t->path().isEmpty())
+            continue;
+        if (perFolder) {
+            const FolderView fv = FolderViews::instance().get(t->path());
+            const SortSpec wantSort = fv.sort.value_or(m_sort);
+            if (t->model()->sortSpec() != wantSort)
+                t->model()->setSortSpec(wantSort);
+            t->gridView = fv.gridView.value_or(false);
+        } else {
+            if (t->model()->sortSpec() != m_sort)
+                t->model()->setSortSpec(m_sort);
+        }
+    }
+    syncSortIndicator();
+    applyViewMode();
+    emit stateChanged();
+}
+
+void Panel::onFolderViewChanged(const QString& changedPath)
+{
+    if (!FolderViews::enabled())
+        return;
+    bool touchedCurrent = false;
+    for (DirTab* t : m_tabs) {
+        if (t->isSearch() || t->path().isEmpty())
+            continue;
+        if (!changedPath.isEmpty() && FolderViews::normalizePath(t->path()) != changedPath)
+            continue;
+        const FolderView fv = FolderViews::instance().get(t->path());
+        const SortSpec wantSort = fv.sort.value_or(m_sort);
+        if (t->model()->sortSpec() != wantSort)
+            t->model()->setSortSpec(wantSort);
+        t->gridView = fv.gridView.value_or(false);
+        if (t == tab())
+            touchedCurrent = true;
+    }
+    if (touchedCurrent) {
+        syncSortIndicator();
+        applyViewMode();
+        emit stateChanged();
+    }
 }
 
 void Panel::sortBy(SortColumn column)
@@ -1909,6 +2015,8 @@ void Panel::toggleThumbnails()
         return;
     t->gridView = !t->gridView;
     applyViewMode();
+    if (FolderViews::enabled() && !t->isSearch() && !t->path().isEmpty())
+        FolderViews::instance().setGridView(t->path(), t->gridView);
 }
 
 void Panel::showMountMenu()

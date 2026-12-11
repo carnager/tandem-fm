@@ -2906,6 +2906,10 @@ Enter: im Hintergrund   ·   Strg+Enter: im Terminal   ·   ↑↓: Verlauf</tra
         <translation>Gleiche Panelbreiten (50/50)</translation>
     </message>
     <message>
+        <source>Reset folder view</source>
+        <translation>Ordneransicht zurücksetzen</translation>
+    </message>
+    <message>
         <source>Preview: details instead of content</source>
         <translation>Vorschau: Details statt Inhalt</translation>
     </message>
@@ -2960,6 +2964,10 @@ Enter: im Hintergrund   ·   Strg+Enter: im Terminal   ·   ↑↓: Verlauf</tra
     <message>
         <source>Arrow keys walk folders (← up, → into)</source>
         <translation>Pfeiltasten wechseln Ordner (← hoch, → hinein)</translation>
+    </message>
+    <message>
+        <source>Remember sort and view per folder</source>
+        <translation>Sortierung und Ansicht pro Ordner merken</translation>
     </message>
     <message>
         <source>&amp;Help</source>
@@ -4320,6 +4328,14 @@ F3 lädt es herunter und öffnet es</translation>
     <message>
         <source>Close tab</source>
         <translation>Tab schließen</translation>
+    </message>
+    <message>
+        <source>Folder view reset to default</source>
+        <translation>Ordneransicht auf Standard zurückgesetzt</translation>
+    </message>
+    <message>
+        <source>This folder already uses the default view</source>
+        <translation>Dieser Ordner nutzt bereits die Standardansicht</translation>
     </message>
     <message>
         <source>Bookmark this folder</source>
@@ -5847,6 +5863,14 @@ F3 lädt es herunter und öffnet es</translation>
     <message>
         <source>File lists</source>
         <translation>Dateilisten</translation>
+    </message>
+    <message>
+        <source>Remember sort and view per folder</source>
+        <translation>Sortierung und Ansicht pro Ordner merken</translation>
+    </message>
+    <message>
+        <source>Each folder keeps its own sort order and list or thumbnail view. Unconfigured folders use the panel&apos;s default.</source>
+        <translation>Jeder Ordner behält seine eigene Sortierung und Listen- oder Vorschaubilder-Ansicht. Unkonfigurierte Ordner nutzen den Standard des Panels.</translation>
     </message>
     <message>
         <source>Relative (2 h ago, Yesterday)</source>

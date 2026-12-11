@@ -902,6 +902,11 @@ QWidget* SettingsDialog::appearancePage()
     page.section(tr("File lists"));
     page.add(QString(), toggle(withKey(tr("Show hidden files"), "show-hidden-files"), m_window->m_hiddenAction));
     page.add(QString(), toggle(tr("Show Git status (changed, new, ignored files)"), m_window->m_actions.value(QStringLiteral("git"))));
+    page.add(QString(),
+             toggle(tr("Remember sort and view per folder"), m_window->m_actions.value(QStringLiteral("perFolder"))),
+             tr("Each folder keeps its own sort order and list or thumbnail view. Unconfigured folders use the "
+                "panel's default."),
+             true);
     auto* colors = new QCheckBox(tr("Color file names by type"), this);
     colors->setObjectName(QStringLiteral("fileColors"));
     colors->setChecked(fileColorsEnabled());

@@ -86,6 +86,7 @@ public:
     void forward();
     void cancelLoading();
     void setShowHidden(bool on);
+    void setDefaultSortSpec(const SortSpec& spec) { m_defaultSort = spec; }
     void computeSize(const QString& name);
     void computeAllSizes();
     // Put the cursor on this name as soon as it appears (after mkdir/rename).
@@ -134,6 +135,7 @@ private:
     int m_watch = -1;
     int64_t m_free = -1, m_total = -1;
     bool m_showHidden = false;
+    SortSpec m_defaultSort;
     bool m_inArchive = false;
     bool m_refreshAfterLoad = false;
     bool m_networkFs = false;

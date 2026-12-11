@@ -18,6 +18,7 @@
 #include "core/Trash.h"
 #include "core/Undo.h"
 #include "core/FolderHistory.h"
+#include "core/FolderViews.h"
 #include "core/Plugins.h"
 #include "core/Fuzzy.h"
 #include "core/IoScheduler.h"
@@ -2630,6 +2631,8 @@ private slots:
         QCOMPARE(QSettings(file, tomlFormat()).value("test/key").toInt(), 42);
         FolderHistory::instance().setStoragePath(QString());  // an earlier test set its own
         QCOMPARE(FolderHistory::instance().storagePath(), QFileInfo(file).path() + "/folders.tsv");
+        FolderViews::instance().setStoragePath(QString());
+        QCOMPARE(FolderViews::instance().storagePath(), QFileInfo(file).path() + "/folder-views.json");
 
         args = {"--config-dir=" + tmp.filePath("other")};
         setupConfigDir(args);
@@ -3100,6 +3103,57 @@ private slots:
         who.sort();
         QCOMPARE(who, QStringList({"Dolphin (kiod6)", "simple-mtpfs"}));
         QVERIFY(usbDeviceHolders("/dev/bus/usb/009/009", proc.path()).isEmpty());
+    }
+
+    void folderViews()
+    {
+        QTemporaryDir tmp;
+        const QString file = tmp.filePath("folder-views.json");
+        FolderViews& v = FolderViews::instance();
+        auto restore = qScopeGuard([&] { v.setStoragePath(QString()); });
+
+        QCOMPARE(FolderViews::normalizePath("/"), QString("/"));
+        QCOMPARE(FolderViews::normalizePath("/tmp/foo///"), QString("/tmp/foo"));
+        QCOMPARE(FolderViews::normalizePath("sftp://host/"), QString("sftp://host/"));
+        QCOMPARE(FolderViews::normalizePath("sftp://host/dir/"), QString("sftp://host/dir"));
+
+        v.setStoragePath(file);
+        v.loadAsync();
+        QTRY_VERIFY(v.isLoaded());
+
+        const SortSpec byDate{SortColumn::Time, true, false};
+        v.setSort("/tmp/downloads/", byDate);
+        v.setGridView("/tmp/pictures", true);
+        v.setSort("/tmp/pictures", {SortColumn::Size, true, true});
+        QVERIFY(v.has("/tmp/downloads"));
+        QCOMPARE(v.get("/tmp/downloads").sort, std::optional<SortSpec>(byDate));
+        QVERIFY(!v.get("/tmp/downloads").gridView.has_value());
+        QCOMPARE(v.get("/tmp/pictures").gridView, std::optional<bool>(true));
+        QCOMPARE(v.get("/tmp/pictures").sort, std::optional<SortSpec>({SortColumn::Size, true, true}));
+        QVERIFY(!v.has("/tmp/pictures/sub"));  // exact folder only
+        v.saveNow();
+        QVERIFY(QFile::exists(file));
+
+        // Reload from disk.
+        v.setStoragePath(file);
+        QVERIFY(!v.has("/tmp/downloads"));
+        v.loadAsync();
+        QTRY_VERIFY(v.isLoaded());
+        QCOMPARE(v.get("/tmp/downloads").sort, std::optional<SortSpec>(byDate));
+        QCOMPARE(v.get("/tmp/pictures").gridView, std::optional<bool>(true));
+        QCOMPARE(v.get("/tmp/pictures").sort, std::optional<SortSpec>({SortColumn::Size, true, true}));
+
+        // Reset one folder; edits before load completes win over disk.
+        v.reset("/tmp/downloads");
+        QVERIFY(!v.has("/tmp/downloads"));
+        QVERIFY(v.has("/tmp/pictures"));
+
+        v.setStoragePath(file);
+        v.reset("/tmp/pictures");  // reset before loadAsync finishes
+        v.loadAsync();
+        QTRY_VERIFY(v.isLoaded());
+        QVERIFY(!v.has("/tmp/pictures"));
+        QVERIFY(v.has("/tmp/downloads"));
     }
 
     void helpers()
