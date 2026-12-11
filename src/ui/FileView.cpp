@@ -131,12 +131,13 @@ void FileDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QMo
     QString text = idx.data(Qt::DisplayRole).toString();
     // The type column: the extension, or what the entry is.
     if (col == FileModel::ColExt) {
-        f.setWeight(QFont::DemiBold);
+        f.setWeight(QFont::Bold);
+        f.setCapitalization(QFont::AllUppercase);
         p->setFont(f);
         if (e->isDir && !e->isParent) {
             text = FileView::tr("dir");
             if (!e->marked)
-                fg = t.dimText;
+                fg = t.accent;
         }
     }
     if (solid)
@@ -273,7 +274,8 @@ void FileView::measureFitted(int first, int last)
     if (!m)
         return;
     QFont f = zoomed(theme().listFont);
-    f.setWeight(QFont::Bold);  // marked rows
+    f.setWeight(QFont::Bold);  // as the type column draws it
+    f.setCapitalization(QFont::AllUppercase);
     const QFontMetrics fm(f);
     QFont nf = zoomed(theme().numberFont);
     nf.setWeight(QFont::Bold);
@@ -475,7 +477,10 @@ FileView::FileView(QWidget* parent) : QTreeView(parent)
     connect(h, &QHeaderView::customContextMenuRequested, this, &FileView::showHeaderMenu);
     updateHeaderStyle();
     connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, this, &FileView::updateHeaderStyle);  // the arrow's colour
+    // Column names as small capitals, a little spaced: labels, not content.
     QFont small = sized(h->font(), TextSize::Small);
+    small.setCapitalization(QFont::AllUppercase);
+    small.setLetterSpacing(QFont::PercentageSpacing, 106);
     h->setFont(small);
 }
 
@@ -500,13 +505,13 @@ void FileView::updateHeaderStyle()
     setThemeStyle(header(), m_active ? QStringLiteral(
         "QHeaderView { background: @text; border: none; }"
         "QHeaderView::section { background: @text; color: @base; border: none; border-left: 1px solid @dimText;"
-        "  padding: 4px 8px 5px 8px; font-weight: 600; }"
+        "  padding: 5px 8px 6px 8px; font-weight: 700; }"
         "QHeaderView::section:first { border-left: none; padding-left: 10px; }"
         "QHeaderView::section:last { padding-right: 10px; }")
                                      : QStringLiteral(
         "QHeaderView { background: @header; border: none; border-bottom: 1px solid @border; }"
         "QHeaderView::section { background: @header; color: @dimText; border: none; border-left: 1px solid @border;"
-        "  padding: 4px 8px 5px 8px; font-weight: 600; }"
+        "  padding: 5px 8px 6px 8px; font-weight: 700; }"
         "QHeaderView::section:first { border-left: none; padding-left: 10px; }"
         "QHeaderView::section:last { padding-right: 10px; }"
         "QHeaderView::section:hover { color: @text; }"));

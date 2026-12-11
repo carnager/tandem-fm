@@ -30,7 +30,7 @@ class Panel : public QFrame {
     Q_OBJECT
 public:
     static constexpr int kCardInset = 3;      // room for the active panel's glow
-    static constexpr double kCardRadius = 3;
+    static constexpr double kCardRadius = 0;
     explicit Panel(QWidget* parent = nullptr);
 
     QWidget* starButton() const;  // the key popup opens under it

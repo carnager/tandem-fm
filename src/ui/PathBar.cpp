@@ -719,7 +719,7 @@ void PathBar::rebuild()
         return b;
     };
     auto makeSeparator = [this] {
-        auto* l = new QLabel(QStringLiteral("›"), m_crumbs);
+        auto* l = new QLabel(QStringLiteral("/"), m_crumbs);
         l->setObjectName(QStringLiteral("crumbSep"));
         l->setContentsMargins(2, 0, 2, 0);
         return l;

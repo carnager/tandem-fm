@@ -148,7 +148,7 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
 {
     setContentsMargins(0, 0, 0, 0);
     auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(kCardInset + 2, kCardInset, kCardInset + 2, kCardInset + 2);
+    layout->setContentsMargins(kCardInset + 3, kCardInset, kCardInset + 3, kCardInset + 3);
     layout->setSpacing(0);
 
     m_tabBar = new TabStrip(this);
@@ -166,10 +166,9 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, this, &Panel::updateTabTitles);  // the pin's colour
     setThemeStyle(m_tabBar, QStringLiteral(
         "QTabBar { background: transparent; }"
-        "QTabBar::tab { background: transparent; color: @dimText; padding: 4px 12px; margin: 4px 3px 0 0;"
-        "  border: 1px solid @border; border-bottom: none; border-top-left-radius: 3px; border-top-right-radius: 3px;"
-        "  max-width: 220px; }"
-        "QTabBar::tab:selected { color: @text; background: @header; border-color: @control; font-weight: 600; }"
+        "QTabBar::tab { background: transparent; color: @dimText; padding: 4px 12px; margin: 4px 4px 0 0;"
+        "  border: 2px solid @border; border-bottom: none; font-weight: 700; max-width: 220px; }"
+        "QTabBar::tab:selected { color: @text; background: @header; border-color: @control; }"
         "QTabBar::tab:hover:!selected { color: @text; }"));
     {  // always there: the tabs, and a button for one more
         auto* row = new QWidget(this);
@@ -208,6 +207,9 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     m_mountButton->setAutoRaise(true);
     m_mountButton->setFocusPolicy(Qt::NoFocus);
     m_pathBar = new PathBar(m_header);
+    QFont pathFont = sized(m_pathBar->font(), TextSize::Larger);  // where you are, first thing to read
+    pathFont.setWeight(QFont::Bold);
+    m_pathBar->setFont(pathFont);
     // ☆: bookmark this folder; ★ and its key: change the key or remove it.
     m_star = new QToolButton(m_header);
     m_star->setObjectName(QStringLiteral("star"));
@@ -1667,7 +1669,7 @@ void Panel::updateActiveStyle()
     setThemeStyle(m_header, m_active ? QStringLiteral(
         "#panelHeader { background: @accent; }"
         "QLineEdit { background: transparent; color: @accentText; font-weight: 600; }"
-        "QToolButton#crumb { color: @accentText; border: 1px solid transparent; padding: 1px 4px; border-radius: 3px; font-weight: 600; }"
+        "QToolButton#crumb { color: @accentText; border: 1px solid transparent; padding: 1px 3px; border-radius: 0; font-weight: 700; }"
         "QToolButton#crumb::menu-indicator { image: none; width: 0px; }"
         "QToolButton#crumb:hover { border-color: @accentText; }"
         "QLabel { color: @accentText; }"
@@ -1679,7 +1681,7 @@ void Panel::updateActiveStyle()
                                            : QStringLiteral(
         "#panelHeader { background: @header; }"
         "QLineEdit { background: transparent; color: @text; font-weight: 600; }"
-        "QToolButton#crumb { color: @text; border: 1px solid transparent; padding: 1px 4px; border-radius: 3px; font-weight: 600; }"
+        "QToolButton#crumb { color: @text; border: 1px solid transparent; padding: 1px 3px; border-radius: 0; font-weight: 700; }"
         "QToolButton#crumb::menu-indicator { image: none; width: 0px; }"
         "QToolButton#crumb:hover { border-color: @control; }"
         "QLabel { color: @dimText; }"
@@ -1710,7 +1712,7 @@ void Panel::paintEvent(QPaintEvent*)
     const Theme& t = theme();
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
-    const double w = m_active ? 2 : 1;
+    const double w = m_active ? 3 : 2;
     // The card's top edge runs along the foot of the tabs.
     const double top = m_tabBar->mapTo(this, QPoint(0, m_tabBar->height())).y();
     const QRectF card = QRectF(rect()).adjusted(kCardInset + w / 2, top + w / 2, -kCardInset - w / 2, -kCardInset - w / 2);
