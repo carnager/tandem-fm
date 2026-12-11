@@ -954,7 +954,7 @@ QWidget* SettingsDialog::appearancePage()
     menu->setChecked(m_window->menuBar()->isVisible());
     connect(menu, &QCheckBox::toggled, this, [this](bool on) {
         m_window->showMenuBar(on);
-        QSettings().setValue(QStringLiteral("window/menuBar2"), on);
+        QSettings().setValue(QStringLiteral("window/menuBar3"), on);
     });
     page.add(QString(), menu);
     return page.finish();

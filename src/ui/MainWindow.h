@@ -20,7 +20,6 @@
 
 class QAbstractButton;
 class QMenu;
-class QPushButton;
 class QSplitter;
 class QVBoxLayout;
 
@@ -65,7 +64,6 @@ private:
                         const QString& id);
     void createMenus();
     QWidget* createFKeyBar();
-    QWidget* createTopBar(QWidget* parent);
     void scheduleFKeyUpdate();
     void updateFKeys();
     void updateTransfers();
@@ -239,14 +237,10 @@ private:
     QMenu* m_workspaceMenu = nullptr;
     QHash<QString, QAbstractButton*> m_fkeys;  // F3 … F8
     class ShelfBar* m_shelfBar = nullptr;
-    QWidget* m_menuButton = nullptr;
-    QWidget* m_settingsButton = nullptr;
-    class QLabel* m_searchKey = nullptr;  // the palette's key, in the search field
     void showMenuBar(bool on);
     class ShelfPanel* m_shelfPanel = nullptr;
     bool m_fkeyUpdatePending = false;
     QTimer* m_transferTimer = nullptr;
-    QPushButton* m_searchField = nullptr;
     QList<UndoEntry> m_undo;
 };
 
