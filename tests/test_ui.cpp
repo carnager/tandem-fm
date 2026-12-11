@@ -6255,6 +6255,120 @@ private slots:
         QTRY_COMPARE(rightModel()->path(), R());
     }
 
+    // Ctrl+L path editing: typing previews matching folders asynchronously,
+    // Tab completes common prefix or highlighted folder, Down/Up + Enter navigates,
+    // dot prefix includes hidden folders, Esc dismisses cleanly.
+    void pathBarAutocomplete()
+    {
+        QTemporaryDir td;
+        QVERIFY(td.isValid());
+        const QString base = td.path();
+        QVERIFY(QDir().mkpath(base + "/proj-alpha/inner"));
+        QVERIFY(QDir().mkpath(base + "/proj-beta/nested"));
+        QVERIFY(QDir().mkpath(base + "/.private"));
+        writeFile(base + "/project-file.txt", "file");
+
+        const QString orig = m_left->path();
+        auto restore = qScopeGuard([&] {
+            m_left->navigate(orig);
+            QTRY_COMPARE(leftModel()->path(), orig);
+        });
+
+        m_left->navigate(base);
+        QTRY_COMPARE(leftModel()->path(), base);
+        m_window->activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
+        m_left->view()->setFocus();
+
+        auto* bar = m_left->findChild<PathBar*>();
+        auto* edit = bar->findChild<QLineEdit*>();
+        QVERIFY(bar && edit);
+        auto visiblePopup = [&]() -> QFrame* {
+            for (auto* f : m_window->findChildren<QFrame*>("pathComplete"))
+                if (f->isVisible())
+                    return f;
+            return nullptr;
+        };
+
+        // Ctrl+L selects the path without opening the popup yet.
+        QTest::keyClick(m_left->view(), Qt::Key_L, Qt::ControlModifier);
+        QVERIFY(bar->isEditing());
+        QVERIFY(!visiblePopup());
+
+        // Typing a prefix lists only matching non-hidden folders (not files, not dot-folders).
+        QTest::keyClicks(edit, base + "/pr");
+        QFrame* popup = nullptr;
+        QTRY_VERIFY((popup = visiblePopup()) != nullptr);
+        auto* list = popup->findChild<QListView*>();
+        QVERIFY(list && list->model());
+        QTRY_COMPARE(list->model()->rowCount(), 2);
+        QCOMPARE(list->model()->index(0, 0).data().toString(), QString("proj-alpha"));
+        QCOMPARE(list->model()->index(1, 0).data().toString(), QString("proj-beta"));
+
+        // First Tab completes the longest common prefix ("proj-").
+        QTest::keyClick(edit, Qt::Key_Tab);
+        QCOMPARE(edit->text(), base + "/proj-");
+        QCOMPARE(list->model()->rowCount(), 2);
+
+        // Down, Down picks proj-beta; Tab enters it and previews its child folder.
+        QTest::keyClick(edit, Qt::Key_Down);
+        QCOMPARE(list->currentIndex().row(), 0);
+        QTest::keyClick(edit, Qt::Key_Down);
+        QCOMPARE(list->currentIndex().row(), 1);
+        QTest::keyClick(edit, Qt::Key_Tab);
+        QCOMPARE(edit->text(), base + "/proj-beta/");
+        QTRY_COMPARE(list->model()->rowCount(), 1);
+        QCOMPARE(list->model()->index(0, 0).data().toString(), QString("nested"));
+
+        // Down + Enter navigates to the selected suggestion and closes the popup.
+        QTest::keyClick(edit, Qt::Key_Down);
+        QTest::keyClick(edit, Qt::Key_Return);
+        QTRY_COMPARE(leftModel()->path(), base + "/proj-beta/nested");
+        QVERIFY(!bar->isEditing());
+        QVERIFY(!visiblePopup());
+
+        // A leading dot shows hidden folders; Esc dismisses popup and editing.
+        QTest::keyClick(m_left->view(), Qt::Key_L, Qt::ControlModifier);
+        QVERIFY(bar->isEditing());
+        QTest::keyClicks(edit, base + "/.");
+        QTRY_VERIFY((popup = visiblePopup()) != nullptr);
+        list = popup->findChild<QListView*>();
+        QTRY_COMPARE(list->model()->rowCount(), 1);
+        QCOMPARE(list->model()->index(0, 0).data().toString(), QString(".private"));
+        QTest::keyClick(edit, Qt::Key_Escape);
+        QVERIFY(!bar->isEditing());
+        QVERIFY(!visiblePopup());
+
+        // Enter without arrow-selecting navigates to the exact typed path even if longer matches exist.
+        QVERIFY(QDir().mkpath(base + "/proj"));
+        QTest::keyClick(m_left->view(), Qt::Key_L, Qt::ControlModifier);
+        QTest::keyClicks(edit, base + "/proj");
+        QTRY_VERIFY(visiblePopup() != nullptr);
+        QTest::keyClick(edit, Qt::Key_Return);
+        QTRY_COMPARE(leftModel()->path(), base + "/proj");
+
+        // Relative path completion and clicking a match in the popup.
+        m_left->navigate(base);
+        QTRY_COMPARE(leftModel()->path(), base);
+        QTest::keyClick(m_left->view(), Qt::Key_L, Qt::ControlModifier);
+        QTest::keyClicks(edit, "proj-");
+        QTRY_VERIFY((popup = visiblePopup()) != nullptr);
+        list = popup->findChild<QListView*>();
+        QTRY_COMPARE(list->model()->rowCount(), 2);
+        const QRect row0 = list->visualRect(list->model()->index(0, 0));
+        QTest::mouseClick(list->viewport(), Qt::LeftButton, Qt::NoModifier, row0.center());
+        QTRY_COMPARE(leftModel()->path(), base + "/proj-alpha");
+        QVERIFY(!visiblePopup());
+
+        // Tilde + Tab expands to "~/".
+        QTest::keyClick(m_left->view(), Qt::Key_L, Qt::ControlModifier);
+        QTest::keyClicks(edit, "~");
+        QTest::keyClick(edit, Qt::Key_Tab);
+        QCOMPARE(edit->text(), QString("~/"));
+        QTest::keyClick(edit, Qt::Key_Escape);
+        QVERIFY(!bar->isEditing());
+    }
+
     void cleanupTestCase()
     {
         // What the tests moved to a trash (/tmp has its own .Trash-<uid>) goes for good.

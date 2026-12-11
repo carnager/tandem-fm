@@ -1,12 +1,22 @@
 #pragma once
 
+#include <QPointer>
+#include <QStringList>
 #include <QWidget>
 
+#include <atomic>
+#include <memory>
+
+class QFrame;
 class QHBoxLayout;
+class QLabel;
 class QLineEdit;
+class QListView;
 class QStackedLayout;
 
 namespace tandem {
+
+class PathCompleteModel;
 
 // The panel's location: clickable path segments ("~ › Code › tandem-fm"),
 // which turn into a text field on click in empty space or Ctrl+L. Leading
@@ -15,6 +25,7 @@ class PathBar : public QWidget {
     Q_OBJECT
 public:
     explicit PathBar(QWidget* parent = nullptr);
+    ~PathBar() override;
 
     void setPath(const QString& path);
     QString path() const { return m_path; }
@@ -36,6 +47,14 @@ private:
     void scheduleRebuild();
     void rebuild();
     void stopEditing();
+    void cancelScan();
+    void updateCompletion();
+    void applyCompletionFilter();
+    void ensurePopup();
+    void placePopup();
+    void hidePopup();
+    void completeWithTab();
+    void acceptRow(int row, bool navigate);
 
     bool m_rebuildPending = false;
 
@@ -44,6 +63,20 @@ private:
     QWidget* m_crumbs;
     QHBoxLayout* m_crumbLayout;
     QLineEdit* m_edit;
+
+    QPointer<QFrame> m_popup;
+    QPointer<QWidget> m_popupWindow;
+    QListView* m_list = nullptr;
+    QLabel* m_popupHint = nullptr;
+    PathCompleteModel* m_completeModel = nullptr;
+    QString m_baseText;
+    QString m_prefix;
+    QString m_cachedDir;
+    QStringList m_cachedDirs;
+    quint64 m_scanGen = 0;
+    std::shared_ptr<std::atomic<bool>> m_scanCancel;
+    bool m_popupAllowed = false;
+    bool m_tabPending = false;
 };
 
 }  // namespace tandem
