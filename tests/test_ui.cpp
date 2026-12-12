@@ -4244,6 +4244,43 @@ private slots:
         QTRY_COMPARE(leftModel()->path(), L());
     }
 
+    // Moving the cursor, or a small change in width where all still fits,
+    // leaves the path bar alone: rebuilt crumbs flicker.
+    void cursorKeepsPathBar()
+    {
+        QVERIFY(QDir().mkpath(L("steady/a")));
+        writeFile(L("steady/b.txt"), "b");
+        writeFile(L("steady/c.jpg"), "c");
+        writeFile(L("steady/d.mkv"), "d");
+        auto cleanup = qScopeGuard([this] { QDir(L("steady")).removeRecursively(); });
+        m_left->navigate(L("steady"));
+        QTRY_COMPARE(leftModel()->path(), L("steady"));
+        auto* bar = m_left->findChild<PathBar*>();
+        auto shows = [bar](const QString& path) {
+            for (auto* b : bar->findChildren<QToolButton*>(QStringLiteral("crumb")))
+                if (b->isVisible() && b->property("path").toString() == path)
+                    return true;
+            return false;
+        };
+        QTRY_VERIFY(shows(L("steady")));
+        QList<QPointer<QToolButton>> crumbs;
+        for (auto* b : bar->findChildren<QToolButton*>(QStringLiteral("crumb")))
+            crumbs << b;
+        const int width = bar->width();
+        for (int row = 0; row < leftModel()->count(); ++row) {
+            m_left->view()->setCurrentRow(row);
+            QTest::qWait(20);
+            QCOMPARE(bar->width(), width);
+        }
+        for (const auto& b : crumbs)
+            QVERIFY(b);
+
+        bar->resize(bar->width() - 12, bar->height());  // the preview column grew a little
+        QTest::qWait(50);
+        for (const auto& b : crumbs)
+            QVERIFY(b);
+    }
+
     // The root is a slash itself; no second one follows it.
     void pathRootSeparator()
     {

@@ -57,6 +57,7 @@ private:
     void acceptRow(int row, bool navigate);
 
     bool m_rebuildPending = false;
+    int m_fitWidth = -1;  // the room all crumbs need, while none is folded into "…"
 
     QString m_path;
     QStackedLayout* m_stack;
