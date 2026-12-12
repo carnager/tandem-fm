@@ -103,20 +103,42 @@ private slots:
         auto* wrap = w.findChild<QCheckBox*>();
         QVERIFY(segment && wrap);
         w.setShowInfo(false);
+        const auto none = [](QWidget*) {};
+        w.setActions({{QStringLiteral("Enter"), QStringLiteral("Open"), none, true},
+                      {QStringLiteral("F4"), QStringLiteral("Edit"), none},
+                      {QString(), QStringLiteral("Send to phone ▾"), none},
+                      {QString(), QStringLiteral("Upload to filebin ▾"), none}});
         QTRY_VERIFY(segment->isVisible() && wrap->isVisible());
         QTRY_COMPARE(segment->mapTo(&w, QPoint()).y(), 8);  // beside the title
         const int wideWrapY = wrap->mapTo(&w, QPoint()).y();
-        if (qEnvironmentVariableIsSet("TANDEM_SHOTS"))
+        if (qEnvironmentVariableIsSet("TANDEM_SHOTS")) {
+            QTest::qWait(300);  // settled
             w.grab().save(qEnvironmentVariable("TANDEM_SHOTS") + QStringLiteral("/wide.png"));
+        }
 
         QVERIFY(w.minimumSizeHint().width() <= 200);
-        w.setGeometry(0, 0, 190, 500);
+        host.resize(500, 820);
+        w.setGeometry(0, 0, 190, 800);
         QTRY_VERIFY(segment->mapTo(&w, QPoint()).y() > 30);  // under it
         QVERIFY(wrap->mapTo(&w, QPoint()).y() > wideWrapY);
         QVERIFY(segment->geometry().right() < w.width());
+        // The actions wrap onto more lines rather than running off the side.
+        auto button = [&w](const QString& label) -> QWidget* {
+            for (auto* b : w.findChildren<QAbstractButton*>())
+                if (b->isVisible() && b->accessibleName().contains(label))
+                    return b;
+            return nullptr;
+        };
+        QWidget* open = button(QStringLiteral("Open"));
+        QWidget* upload = button(QStringLiteral("Upload to filebin"));
+        QVERIFY(open && upload);
+        QVERIFY(upload->mapTo(&w, QPoint()).y() > open->mapTo(&w, QPoint()).y());
+        QVERIFY(upload->mapTo(&w, QPoint(upload->width(), 0)).x() <= w.width());
         QTRY_VERIFY(segment->geometry().bottom() < segment->parentWidget()->height());  // the bar grew for it
-        if (qEnvironmentVariableIsSet("TANDEM_SHOTS"))
+        if (qEnvironmentVariableIsSet("TANDEM_SHOTS")) {
+            QTest::qWait(300);  // settled
             w.grab().save(qEnvironmentVariable("TANDEM_SHOTS") + QStringLiteral("/narrow.png"));
+        }
     }
 
     void smallTextIsHighlighted()

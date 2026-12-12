@@ -67,6 +67,66 @@ namespace tandem {
 
 namespace {
 
+// Buttons in a row that wraps onto more lines when narrow, instead of holding
+// the preview column wide.
+class FlowLayout : public QLayout {
+public:
+    explicit FlowLayout(QWidget* parent, int spacing) : QLayout(parent) { setSpacing(spacing); }
+    ~FlowLayout() override
+    {
+        while (QLayoutItem* item = takeAt(0))
+            delete item;
+    }
+    void addItem(QLayoutItem* item) override { m_items.append(item); }
+    int count() const override { return int(m_items.size()); }
+    QLayoutItem* itemAt(int i) const override { return m_items.value(i); }
+    QLayoutItem* takeAt(int i) override { return i >= 0 && i < m_items.size() ? m_items.takeAt(i) : nullptr; }
+    Qt::Orientations expandingDirections() const override { return {}; }
+    bool hasHeightForWidth() const override { return true; }
+    int heightForWidth(int width) const override { return arrange(QRect(0, 0, width, 0), false); }
+    QSize sizeHint() const override
+    {
+        QSize s;  // all on one line
+        for (QLayoutItem* item : m_items)
+            s = QSize(s.width() + item->sizeHint().width() + spacing(), qMax(s.height(), item->sizeHint().height()));
+        return s;
+    }
+    QSize minimumSize() const override  // the widest button
+    {
+        QSize s;
+        for (QLayoutItem* item : m_items)
+            s = s.expandedTo(item->minimumSize());
+        return s;
+    }
+    void setGeometry(const QRect& r) override
+    {
+        QLayout::setGeometry(r);
+        arrange(r, true);
+    }
+
+private:
+    int arrange(const QRect& r, bool place) const
+    {
+        int x = r.x(), y = r.y(), line = 0;
+        for (QLayoutItem* item : m_items) {
+            if (item->isEmpty())
+                continue;
+            const QSize s = item->sizeHint();
+            if (x > r.x() && x + s.width() > r.right() + 1) {  // next line
+                x = r.x();
+                y += line + spacing();
+                line = 0;
+            }
+            if (place)
+                item->setGeometry(QRect(QPoint(x, y), s));
+            x += s.width() + spacing();
+            line = qMax(line, s.height());
+        }
+        return y + line - r.y();
+    }
+    QList<QLayoutItem*> m_items;
+};
+
 struct Head {
     int error = 0;
     qint64 size = 0;
@@ -385,9 +445,8 @@ ViewerWindow::ViewerWindow(const QStringList& files, int index, QWidget* parent,
         m_factsGrid->setColumnStretch(1, 1);
         el->addWidget(m_factsBox);
         m_actionsBox = new QWidget(m_extras);
-        auto* al = new QHBoxLayout(m_actionsBox);
+        auto* al = new FlowLayout(m_actionsBox, 6);
         al->setContentsMargins(0, 0, 0, 0);
-        al->setSpacing(6);
         el->addWidget(m_actionsBox);
         QStringList keys;
         if (const QString k = Keymap::instance().keyText(QStringLiteral("preview")); !k.isEmpty())
@@ -1066,7 +1125,7 @@ void ViewerWindow::setActions(const QList<ViewerAction>& actions)
 {
     if (!m_actionsBox)
         return;
-    auto* l = static_cast<QHBoxLayout*>(m_actionsBox->layout());
+    QLayout* l = m_actionsBox->layout();
     while (QLayoutItem* item = l->takeAt(0)) {
         if (QWidget* w = item->widget()) {
             w->hide();
@@ -1081,7 +1140,6 @@ void ViewerWindow::setActions(const QList<ViewerAction>& actions)
         connect(b, &QAbstractButton::clicked, this, [b, run] { run(b); });
         l->addWidget(b);
     }
-    l->addStretch(1);
     m_actionsBox->setVisible(!actions.isEmpty());
 }
 
