@@ -1820,14 +1820,9 @@ void MainWindow::toggleQuickView()
 // Under the preview: open it, edit it, and the plugin actions that fit it.
 QList<ViewerAction> MainWindow::previewActions(Panel* p, const FileEntry& e)
 {
+    // Only what has no key of its own: opening and editing are Enter and F4.
     QList<ViewerAction> out;
     QPointer<Panel> panel(p);
-    out.append({QStringLiteral("Enter"), tr("Open"), [panel](QWidget*) {
-                    if (panel)
-                        panel->openCurrent();
-                }, true});
-    if (!e.isDir)
-        out.append({QStringLiteral("F4"), tr("Edit"), [this](QWidget*) { editCurrent(); }});
     PluginContext ctx = pluginContext(p);
     ctx.selection = {p->currentPath()};  // the previewed file, whatever is marked
     ctx.hasFolder = e.isDir;

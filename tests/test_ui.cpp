@@ -1369,7 +1369,8 @@ private slots:
         for (auto* b : v->findChildren<QAbstractButton*>())
             if (b->isVisibleTo(v))
                 actions << b->accessibleName();
-        QVERIFY2(actions.contains("Open") && actions.contains("Edit"), qPrintable(actions.join(", ")));
+        // Opening and editing have their keys; no buttons for them.
+        QVERIFY2(!actions.contains("Open") && !actions.contains("Edit"), qPrintable(actions.join(", ")));
         QToolButton* details = nullptr;
         for (auto* b : v->findChildren<QToolButton*>())
             if (b->text() == "Details")

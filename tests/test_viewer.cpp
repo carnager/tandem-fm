@@ -104,9 +104,7 @@ private slots:
         QVERIFY(segment && wrap);
         w.setShowInfo(false);
         const auto none = [](QWidget*) {};
-        w.setActions({{QStringLiteral("Enter"), QStringLiteral("Open"), none, true},
-                      {QStringLiteral("F4"), QStringLiteral("Edit"), none},
-                      {QString(), QStringLiteral("Send to phone ▾"), none},
+        w.setActions({{QString(), QStringLiteral("Send to phone ▾"), none},
                       {QString(), QStringLiteral("Upload to filebin ▾"), none}});
         QTRY_VERIFY(segment->isVisible() && wrap->isVisible());
         QTRY_COMPARE(segment->mapTo(&w, QPoint()).y(), 8);  // beside the title
@@ -129,10 +127,10 @@ private slots:
                     return b;
             return nullptr;
         };
-        QWidget* open = button(QStringLiteral("Open"));
+        QWidget* send = button(QStringLiteral("Send to phone"));
         QWidget* upload = button(QStringLiteral("Upload to filebin"));
-        QVERIFY(open && upload);
-        QVERIFY(upload->mapTo(&w, QPoint()).y() > open->mapTo(&w, QPoint()).y());
+        QVERIFY(send && upload);
+        QVERIFY(upload->mapTo(&w, QPoint()).y() > send->mapTo(&w, QPoint()).y());
         QVERIFY(upload->mapTo(&w, QPoint(upload->width(), 0)).x() <= w.width());
         QTRY_VERIFY(segment->geometry().bottom() < segment->parentWidget()->height());  // the bar grew for it
         if (qEnvironmentVariableIsSet("TANDEM_SHOTS")) {
