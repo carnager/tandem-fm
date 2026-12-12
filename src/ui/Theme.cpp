@@ -45,6 +45,27 @@ namespace {
 QFont g_monoFont;
 bool g_monoSet = false;
 double g_uiScale = 1.0;
+QFont g_uiFont;  // the interface font Tandem chose; kept when others replace it
+
+// Platform themes such as qt6ct set their font on the application once the
+// event loop runs, after Tandem set its own: widgets made before keep ours,
+// later ones get theirs, and the window changes size. Ours wins.
+class KeepFont : public QObject {
+public:
+    using QObject::QObject;
+    bool eventFilter(QObject* o, QEvent* e) override
+    {
+        if (o == qApp && e->type() == QEvent::ApplicationFontChange && !m_busy && QApplication::font() != g_uiFont) {
+            m_busy = true;
+            QApplication::setFont(g_uiFont);
+            m_busy = false;
+        }
+        return false;
+    }
+
+private:
+    bool m_busy = false;
+};
 
 QFont scaledFont(QFont f)
 {
@@ -767,6 +788,9 @@ void applyTheme(QApplication& app)
     static const QFont desktopFont = app.font();  // as the desktop set it, before ours
     const QFont uiBase = chosenFont(desktopFont, "view/fontFamily", "view/fontSize");
     const QFont ui = scaledFont(uiBase);
+    g_uiFont = ui;
+    if (first)
+        app.installEventFilter(new KeepFont(&app));
     if (ui != app.font())
         app.setFont(ui);  // reaches every widget that doesn't set its own
     t.listFont = scaledFont(chosenFont(uiBase, "view/listFontFamily", "view/listFontSize"));

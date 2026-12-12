@@ -4281,6 +4281,17 @@ private slots:
             QVERIFY(b);
     }
 
+    // A platform theme (qt6ct) setting its font after start doesn't replace
+    // the one Tandem chose: half the window would change size.
+    void keepsInterfaceFont()
+    {
+        const QFont ours = QApplication::font();
+        QFont other(QStringLiteral("Serif"));
+        other.setPointSizeF(ours.pointSizeF() + 5);
+        QApplication::setFont(other);
+        QCOMPARE(QApplication::font(), ours);
+    }
+
     // The root is a slash itself; no second one follows it.
     void pathRootSeparator()
     {
