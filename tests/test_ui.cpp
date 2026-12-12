@@ -4244,6 +4244,23 @@ private slots:
         QTRY_COMPARE(leftModel()->path(), L());
     }
 
+    // The root is a slash itself; no second one follows it.
+    void pathRootSeparator()
+    {
+        PathBar bar;
+        bar.resize(800, 30);
+        bar.show();
+        bar.setPath(QStringLiteral("/usr/share"));
+        auto separators = [&bar] {
+            int n = 0;
+            for (auto* l : bar.findChildren<QLabel*>(QStringLiteral("crumbSep")))
+                n += l->isVisible() ? 1 : 0;
+            return n;
+        };
+        QTRY_COMPARE(bar.findChildren<QToolButton*>(QStringLiteral("crumb")).size(), 3);  // "/", usr, share
+        QTRY_COMPARE(separators(), 1);  // "/ usr / share"
+    }
+
     void pathSegments()
     {
         m_left->navigate(L("sub/deep"));

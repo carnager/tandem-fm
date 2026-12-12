@@ -764,7 +764,8 @@ void PathBar::rebuild()
         add(makeSeparator());
     }
     for (int i = 0; i < kept.size(); ++i) {
-        if (i > 0)
+        // The root is a slash already: "/ home", not "/ / home".
+        if (i > 0 && static_cast<QToolButton*>(kept[i - 1])->text() != QLatin1String("/"))
             add(makeSeparator());
         add(kept[i]);
     }
