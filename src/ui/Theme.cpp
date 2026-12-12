@@ -104,15 +104,21 @@ QFont sized(QFont font, TextSize size)
     return font;
 }
 
-void paintKeyCap(QPainter* p, const QRectF& r, const QString& text)
+void paintKeyCap(QPainter* p, const QRectF& r, const QString& text, bool onAccent)
 {
     const Theme& t = theme();
     p->save();
-    p->setRenderHint(QPainter::Antialiasing);
-    p->setPen(QPen(t.control, 1));
-    p->setBrush(t.header);
-    p->drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), 4, 4);
-    p->setPen(t.text);
+    if (onAccent) {
+        p->setPen(Qt::NoPen);
+        p->setBrush(t.accentText);
+        p->drawRect(r);
+        p->setPen(t.accent);
+    } else {
+        p->setPen(QPen(t.control, 1));
+        p->setBrush(t.header);
+        p->drawRect(r.adjusted(0.5, 0.5, -0.5, -0.5));
+        p->setPen(t.text);
+    }
     p->drawText(r, Qt::AlignCenter, text);
     p->restore();
 }
@@ -550,17 +556,18 @@ void setThemeStyle(QWidget* w, const QString& tmpl)
     w->setStyleSheet(theme().css(tmpl));
 }
 
-void makeFloating(QWidget* w, const QString& name, const QString& insideStyle, bool shadow)
+void makeFloating(QWidget* w, const QString& name, const QString& insideStyle, bool shadow, bool accentBorder)
 {
     w->setObjectName(name);
-    setThemeStyle(w, QStringLiteral("#%1 { background: @header; border: 1px solid @border; border-radius: 12px; }").arg(name) +
+    setThemeStyle(w, QStringLiteral("#%1 { background: @header; border: 2px solid %2; border-radius: 0; }")
+                         .arg(name, accentBorder ? QStringLiteral("@accent") : QStringLiteral("@control")) +
                          insideStyle);
     if (!shadow)
         return;
     auto* effect = new QGraphicsDropShadowEffect(w);
-    effect->setBlurRadius(28);
+    effect->setBlurRadius(22);
     effect->setOffset(0, 6);
-    auto shade = [effect] { effect->setColor(QColor(0, 0, 0, theme().dark ? 160 : 70)); };
+    auto shade = [effect] { effect->setColor(QColor(0, 0, 0, theme().dark ? 170 : 75)); };
     shade();
     QObject::connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, effect, shade);
     w->setGraphicsEffect(effect);

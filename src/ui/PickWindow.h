@@ -9,6 +9,7 @@
 #include <QStringList>
 #include <QWidget>
 
+class QAbstractButton;
 class QLabel;
 class QLineEdit;
 class QMenu;
@@ -20,6 +21,7 @@ class QToolButton;
 
 namespace tandem {
 
+class KeyButton;
 class PathBar;
 class PickList;
 class ViewerWindow;
@@ -72,6 +74,7 @@ public:
     QPushButton* acceptButton() const { return m_acceptBtn; }
     QPushButton* cancelButton() const { return m_cancelBtn; }
     QToolButton* filterButton() const { return m_filterBtn; }
+    QAbstractButton* previewButton() const;
     int filter() const { return m_filter; }
     bool canGoBack() const { return !m_back.isEmpty(); }
     bool canGoForward() const { return !m_forward.isEmpty(); }
@@ -129,6 +132,7 @@ private:
     void showSort();
     void updateNav();
     void updateIcons();
+    void applyStyle();
     void updateFilterButton();
     void updatePreview();
     bool isCommonKey(const QKeyEvent* ke) const;
@@ -158,7 +162,6 @@ private:
     QToolButton* m_placesBtn;
     PathBar* m_pathBar;
     QLabel* m_placesTitle;
-    QToolButton* m_mkdirBtn;
     QToolButton* m_hiddenBtn;
     QToolButton* m_sortBtn;
     QMenu* m_sortMenu;
@@ -167,12 +170,18 @@ private:
     QPushButton* m_mkdirCreateBtn;
     QToolButton* m_mkdirCancelBtn;
     bool m_mkdirBusy = false;
+    bool m_litHeader = true;
     QPushButton* m_acceptBtn = nullptr;
     QPushButton* m_cancelBtn = nullptr;
     QToolButton* m_filterBtn = nullptr;
     QMenu* m_filterMenu = nullptr;
     QLabel* m_message;
-    QLabel* m_footer;
+    QLabel* m_markBadge;
+    KeyButton* m_copyBtn = nullptr;
+    KeyButton* m_markBtn = nullptr;
+    KeyButton* m_mkdirKeyBtn = nullptr;
+    KeyButton* m_previewBtn = nullptr;
+    QWidget* m_previewSep = nullptr;
     PickList* m_list;
     PopupModel* m_model;
     FuzzyPopup* m_popup;  // bookmarks or the folder jump

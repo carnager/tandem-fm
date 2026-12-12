@@ -20,13 +20,17 @@ FontPicker::FontPicker(const QString& family, int size, bool fixedOnly, const QS
     : QFrame(parent, Qt::Popup), m_origFamily(family), m_origSize(size), m_fixedOnly(fixedOnly)
 {
     makeFloating(this, QStringLiteral("fontPicker"), QStringLiteral(
-        "QListWidget { background: @base; border: 1px solid @border; border-radius: 6px; padding: 4px; outline: none; }"
-        "QListWidget::item { padding: 4px 8px; border-radius: 5px; color: @text; }"
-        "QListWidget::item:selected { background: @cursorActive; color: @text; }"
-        "QToolButton { background: @base; color: @text; border: 1px solid @control; border-radius: 6px; padding: 3px 8px; }"
+        "QLineEdit { background: @base; color: @text; border: 2px solid @control; border-radius: 0; padding: 5px 9px; }"
+        "QLineEdit:focus { border-color: @accent; }"
+        "QListWidget { background: @base; border: 1px solid @border; border-radius: 0; padding: 0; outline: none; }"
+        "QListWidget::item { padding: 5px 10px; border-radius: 0; border-bottom: 1px solid @border; color: @text; }"
+        "QListWidget::item:selected { background: @accent; color: @accentText; }"
+        "QToolButton { background: @base; color: @text; border: 2px solid @control; border-radius: 0;"
+        "  padding: 3px 8px; font-weight: 700; }"
+        "QToolButton:hover { border-color: @text; }"
         "QToolButton:checked { background: @accent; color: @accentText; border-color: @accent; }"
-        "QLabel#sample { background: @base; color: @text; border: 1px solid @border; border-radius: 6px; padding: 8px 10px; }"),
-                 false);  // a window of its own
+        "QLabel#sample { background: @base; color: @text; border: 1px solid @border; border-radius: 0; padding: 8px 10px; }"),
+                 false, true);  // a window of its own
     auto* v = new QVBoxLayout(this);
     v->setContentsMargins(10, 10, 10, 10);
     v->setSpacing(8);

@@ -10,6 +10,8 @@ class QLineEdit;
 
 namespace tandem {
 
+class KeyHintBar;
+
 // Expands %s %f %n %d %D in a command line; every substituted value is
 // shell-quoted. Without any placeholder the command runs as typed.
 struct CommandContext {
@@ -40,7 +42,7 @@ private:
 
     QLineEdit* m_edit;
     QCheckBox* m_terminal;
-    QLabel* m_hint;
+    KeyHintBar* m_hint;
     QStringList m_history;
     int m_historyPos = -1;
     QString m_draft;

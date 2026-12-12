@@ -55,8 +55,9 @@ enum class TextSize {
 };
 QFont sized(QFont font, TextSize size);
 // A key as a cap, the same everywhere: [Ctrl] [F5] [cp]. r is the whole cap;
-// the text is drawn in the painter's font.
-void paintKeyCap(QPainter* p, const QRectF& r, const QString& text);
+// the text is drawn in the painter's font. onAccent draws it inverted on a
+// solid accent cursor bar.
+void paintKeyCap(QPainter* p, const QRectF& r, const QString& text, bool onAccent = false);
 
 // Themes are JSON files: built in (:/themes) and the user's own in
 // themesFolder(). A file names the colours it changes; the rest come from
@@ -84,10 +85,12 @@ void applyTheme(QApplication& app);
 
 // A style sheet with @colour names that follows theme changes.
 void setThemeStyle(QWidget* w, const QString& tmpl);
-// What floats over the window (palette, popups, the shelf, jobs): the same
-// frame and shadow, plus the widget's own style for what is inside.
+// What floats over the window (palette, popups, the shelf, jobs): a square
+// framed block with an optional shadow, plus the widget's own style inside.
+// accentBorder marks a focused quick window in the accent colour.
 // No shadow for a window of its own (a Qt::Popup).
-void makeFloating(QWidget* w, const QString& name, const QString& insideStyle, bool shadow = true);
+void makeFloating(QWidget* w, const QString& name, const QString& insideStyle, bool shadow = true,
+                  bool accentBorder = false);
 
 // Emits changed() after a theme was applied, for widgets that keep colours
 // beyond their style sheet.

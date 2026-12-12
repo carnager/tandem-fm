@@ -16,6 +16,8 @@ class QToolButton;
 
 namespace tandem {
 
+class KeyHintBar;
+
 struct PopupItem {
     QString title;
     QString subtitle;
@@ -24,6 +26,7 @@ struct PopupItem {
     QString badge;           // a small tag at the right edge, e.g. "SSH"
     QIcon icon;
     bool matchSubtitle = false;  // match (and highlight) the subtitle instead of the title
+    bool rightSubtitle = false;  // align the subtitle to the right edge (tabular sizes/dates)
     int bonus = 0;               // added to the fuzzy score (frecency, pins…)
     QString key;                 // caller's id (e.g. a path)
     QString section;             // a header above the first item of each section (unfiltered lists)
@@ -58,6 +61,7 @@ private:
 class PopupDelegate : public QStyledItemDelegate {
 public:
     using QStyledItemDelegate::QStyledItemDelegate;
+    static int rowHeight(const QFontMetrics& fm) { return fm.height() + 12; }
     void paint(QPainter* p, const QStyleOptionViewItem& opt, const QModelIndex& idx) const override;
     QSize sizeHint(const QStyleOptionViewItem& opt, const QModelIndex& idx) const override;
 };
@@ -97,13 +101,14 @@ private:
     void activate();
     void close();  // hand focus back first, so the right panel stays active
 
+    QWidget* m_top;
     QLineEdit* m_edit;
     QToolButton* m_mode;     // Key or Search, shown when rows have keys
     bool m_searchChosen = false;  // Search picked with Tab or a click, not because no key fits
     QString m_placeholder;        // as open() got it; Search mode says what it searches
     QListView* m_list;
     QLabel* m_empty = nullptr;
-    QLabel* m_footer;
+    KeyHintBar* m_footer;
     PopupModel* m_model;
     QList<PopupItem> m_items;
     QList<PopupItem> m_shown;  // m_items, plus the queryItem row

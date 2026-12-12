@@ -5002,6 +5002,10 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Versteckte Dateien zeigen</translation>
     </message>
     <message>
+        <source>Preview</source>
+        <translation>Vorschau</translation>
+    </message>
+    <message>
         <source>New folder name (use / for nested)</source>
         <translation>Ordnername (/ für Unterordner)</translation>
     </message>
@@ -5056,6 +5060,50 @@ F3 lädt es herunter und öffnet es</translation>
     <message>
         <source>Bookmarks</source>
         <translation>Lesezeichen</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Kopieren</translation>
+    </message>
+    <message>
+        <source>Copy marked files or current file to clipboard</source>
+        <translation>Markierte Dateien oder aktuelle Datei in die Zwischenablage kopieren</translation>
+    </message>
+    <message>
+        <source>Mark</source>
+        <translation>Markieren</translation>
+    </message>
+    <message>
+        <source>Mark or unmark the current item (Insert while searching)</source>
+        <translation>Aktuellen Eintrag markieren oder Markierung aufheben (Einfg beim Suchen)</translation>
+    </message>
+    <message>
+        <source>File type</source>
+        <translation>Dateityp</translation>
+    </message>
+    <message>
+        <source>Switch file type filter</source>
+        <translation>Dateityp-Filter wechseln</translation>
+    </message>
+    <message>
+        <source>Create a new folder here</source>
+        <translation>Hier einen neuen Ordner anlegen</translation>
+    </message>
+    <message>
+        <source>Jump to a bookmarked folder</source>
+        <translation>Zu einem Lesezeichen springen</translation>
+    </message>
+    <message>
+        <source>Jump</source>
+        <translation>Springen</translation>
+    </message>
+    <message>
+        <source>Search every folder you visited</source>
+        <translation>Alle besuchten Ordner durchsuchen</translation>
+    </message>
+    <message>
+        <source>Show or hide the preview pane</source>
+        <translation>Vorschau ein- oder ausblenden</translation>
     </message>
     <message>
         <source>Visited folders</source>
@@ -5150,48 +5198,8 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Nichts gefunden</translation>
     </message>
     <message>
-        <source>Drag out   ·   →: open folder   ·   Space: mark   ·   %1: copy</source>
-        <translation>Herausziehen   ·   →: Ordner öffnen   ·   Leertaste: markieren   ·   %1: kopieren</translation>
-    </message>
-    <message>
-        <source>Enter: choose   ·   →: open folder</source>
-        <translation>Enter: wählen   ·   →: Ordner öffnen</translation>
-    </message>
-    <message>
-        <source>Enter: choose   ·   →: open folder   ·   %1: this folder</source>
-        <translation>Enter: wählen   ·   →: Ordner öffnen   ·   %1: dieser Ordner</translation>
-    </message>
-    <message>
-        <source>Tab: name or search   ·   →: open folder</source>
-        <translation>Tab: Name oder Suche   ·   →: Ordner öffnen</translation>
-    </message>
-    <message>
-        <source>Space: mark</source>
-        <translation>Leertaste: markieren</translation>
-    </message>
-    <message>
-        <source>%1: file type</source>
-        <translation>%1: Dateityp</translation>
-    </message>
-    <message>
-        <source>%1: new folder</source>
-        <translation>%1: neuer Ordner</translation>
-    </message>
-    <message>
-        <source>%1: bookmarks</source>
-        <translation>%1: Lesezeichen</translation>
-    </message>
-    <message>
-        <source>%1: visited folders</source>
-        <translation>%1: besuchte Ordner</translation>
-    </message>
-    <message>
-        <source>%1: hide preview</source>
-        <translation>%1: Vorschau aus</translation>
-    </message>
-    <message>
-        <source>%1: preview</source>
-        <translation>%1: Vorschau</translation>
+        <source>Copy %1</source>
+        <translation>%1 kopieren</translation>
     </message>
     <message>
         <source>Open a folder to create a subfolder</source>

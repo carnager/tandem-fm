@@ -11,6 +11,7 @@
 #include "ui/DragData.h"
 #include "ui/FileModel.h"
 #include "ui/IconCache.h"
+#include "ui/KeyButton.h"
 #include "ui/Keymap.h"
 #include "ui/PathBar.h"
 #include "ui/Theme.h"
@@ -54,7 +55,76 @@ namespace {
 
 constexpr int kMaxRows = 400;
 constexpr int kPlaces = 12;  // visited folders before anything is typed
-constexpr int kWidth = 600, kHeight = 460, kPreviewWidth = 460;
+constexpr int kWidth = 680, kHeight = 480, kPreviewWidth = 460;
+
+// Wrapping row of bottom-bar KeyButtons so longer translations never clip.
+class PickFlowLayout : public QLayout {
+public:
+    explicit PickFlowLayout(QWidget* parent, int spacing = 5) : QLayout(parent) { setSpacing(spacing); }
+    ~PickFlowLayout() override
+    {
+        while (QLayoutItem* item = takeAt(0))
+            delete item;
+    }
+    void addItem(QLayoutItem* item) override { m_items.append(item); }
+    int count() const override { return int(m_items.size()); }
+    QLayoutItem* itemAt(int i) const override { return m_items.value(i); }
+    QLayoutItem* takeAt(int i) override { return i >= 0 && i < m_items.size() ? m_items.takeAt(i) : nullptr; }
+    Qt::Orientations expandingDirections() const override { return {}; }
+    bool hasHeightForWidth() const override { return true; }
+    int heightForWidth(int width) const override { return arrange(QRect(0, 0, width, 0), false); }
+    QSize sizeHint() const override
+    {
+        const QMargins m = contentsMargins();
+        int w = 0, h = 0;
+        for (QLayoutItem* item : m_items) {
+            if (item->isEmpty())
+                continue;
+            const QSize s = item->sizeHint();
+            w += s.width() + spacing();
+            h = qMax(h, s.height());
+        }
+        return {qMax(0, w - spacing()) + m.left() + m.right(), h + m.top() + m.bottom()};
+    }
+    QSize minimumSize() const override
+    {
+        const QMargins m = contentsMargins();
+        QSize s;
+        for (QLayoutItem* item : m_items)
+            if (!item->isEmpty())
+                s = s.expandedTo(item->minimumSize());
+        return {s.width() + m.left() + m.right(), s.height() + m.top() + m.bottom()};
+    }
+    void setGeometry(const QRect& r) override
+    {
+        QLayout::setGeometry(r);
+        arrange(r, true);
+    }
+
+private:
+    int arrange(const QRect& r, bool place) const
+    {
+        const QMargins m = contentsMargins();
+        const QRect inner = r.adjusted(m.left(), m.top(), -m.right(), -m.bottom());
+        int x = inner.x(), y = inner.y(), line = 0;
+        for (QLayoutItem* item : m_items) {
+            if (item->isEmpty())
+                continue;
+            const QSize s = item->sizeHint();
+            if (x > inner.x() && x + s.width() > inner.right() + 1) {
+                x = inner.x();
+                y += line + spacing();
+                line = 0;
+            }
+            if (place)
+                item->setGeometry(QRect(QPoint(x, y), s));
+            x += s.width() + spacing();
+            line = qMax(line, s.height());
+        }
+        return y + line - r.y() + m.bottom();
+    }
+    QList<QLayoutItem*> m_items;
+};
 
 // A button label from GTK: "_Open" means Open, "__" an underscore.
 QString plainLabel(QString label)
@@ -106,17 +176,20 @@ bool isSystemMount(const MountPoint& m)
 }
 
 void setToolGlyph(QToolButton* b, const char* icon, const char* fallback, const QString& textFallback,
-                  const QColor& color, const QColor& disabledColor)
+                  const QColor& color, const QColor& disabledColor, const QColor& checkedColor = {})
 {
     const QIcon normal = IconCache::glyph(icon, fallback, color);
     if (!normal.isNull()) {
         QIcon combined;
         const QIcon off = IconCache::glyph(icon, fallback, disabledColor);
+        const QIcon on = checkedColor.isValid() ? IconCache::glyph(icon, fallback, checkedColor) : QIcon();
         for (int size : {16, 22, 24, 32}) {
             if (const QPixmap pm = normal.pixmap(size); !pm.isNull())
-                combined.addPixmap(pm, QIcon::Normal);
+                combined.addPixmap(pm, QIcon::Normal, QIcon::Off);
             if (const QPixmap pm = off.pixmap(size); !pm.isNull())
-                combined.addPixmap(pm, QIcon::Disabled);
+                combined.addPixmap(pm, QIcon::Disabled, QIcon::Off);
+            if (const QPixmap pm = on.pixmap(size); !pm.isNull())
+                combined.addPixmap(pm, QIcon::Normal, QIcon::On);
         }
         b->setIcon(combined);
         b->setText({});
@@ -151,7 +224,8 @@ private:
 
 }  // namespace
 
-// A marked row has a band in the theme's mark colour under the usual painting.
+// A marked row has a full-width tint under the row and a crisp stripe along the
+// left edge that stays visible even under the solid accent cursor.
 class PickDelegate : public PopupDelegate {
 public:
     PickDelegate(QObject* parent, const QStringList* marked) : PopupDelegate(parent), m_marked(marked) {}
@@ -159,20 +233,16 @@ public:
     {
         const auto* model = static_cast<const PopupModel*>(idx.model());
         const PopupItem* it = model->item(idx.row());
-        if (it && m_marked->contains(it->key)) {
-            QRectF r = opt.rect;
+        const bool isMarked = it && m_marked->contains(it->key);
+        QRect r = opt.rect;
+        if (isMarked) {
             if (!model->header(idx.row()).isEmpty())
-                r.setTop(r.bottom() + 1 - (opt.fontMetrics.height() + 14));
-            p->save();
-            p->setRenderHint(QPainter::Antialiasing);
-            p->setPen(Qt::NoPen);
-            p->setBrush(theme().markBg);
-            p->drawRoundedRect(r.adjusted(4, 1, -4, -1), 6, 6);
-            p->setBrush(theme().mark);
-            p->drawRoundedRect(QRectF(r.left() + 5, r.top() + 6, 3, r.height() - 12), 1.5, 1.5);
-            p->restore();
+                r.setTop(r.top() + rowHeight(opt.fontMetrics));
+            p->fillRect(r, theme().markBg);
         }
         PopupDelegate::paint(p, opt, idx);
+        if (isMarked)
+            p->fillRect(QRect(r.left(), r.top(), 4, r.height()), theme().mark);
     }
 
 private:
@@ -244,39 +314,8 @@ PickWindow::PickWindow(const PickRequest& request) : m_request(request)
     const double scale = interfaceScale();
     setFixedSize(qRound(kWidth * scale), qRound(kHeight * scale));
     setAttribute(Qt::WA_StyledBackground);
-    // Only the list's side: the preview has its own look.
-    setThemeStyle(this, QStringLiteral(
-        "#pickWindow { background: @header; }"
-        "#pickList QLineEdit { background: @base; color: @text; border: 1px solid @border; border-radius: 8px;"
-        "  padding: 7px 10px; }"
-        "#pickList QLineEdit:focus { border-color: @accent; }"
-        "#pickList #pickPathBar QLineEdit { padding: 2px 6px; border-radius: 6px; border-color: @accent; }"
-        "#pickList #pickMkdir QLineEdit { padding: 5px 8px; border-radius: 7px; }"
-        "#pickList QListView { background: transparent; border: none; outline: none; }"
-        "#pickList QLabel { color: @dimText; }"
-        "#pickList QLabel#pickPlacesTitle { color: @text; font-weight: 600; padding: 1px 4px; }"
-        "#pickList QToolButton#crumb { color: @text; border: none; padding: 1px 4px; border-radius: 4px; }"
-        "#pickList QToolButton#crumb:hover { background: @border; }"
-        "#pickList QToolButton#crumb::menu-indicator { image: none; }"
-        "#pickList QToolButton#pickTool { color: @dimText; border: none; border-radius: 6px; padding: 3px 5px; }"
-        "#pickList QToolButton#pickTool:hover { color: @text; background: @border; }"
-        "#pickList QToolButton#pickTool:checked { color: @accent; background: @base; }"
-        "#pickList QToolButton#pickTool:disabled { color: @border; }"
-        "#pickList QToolButton#pickDrop { color: @dimText; background: transparent; border: none; border-radius: 6px;"
-        "  padding: 3px 7px; }"
-        "#pickList QToolButton#pickDrop:hover { color: @text; background: @border; }"
-        "#pickList QToolButton#pickDrop::menu-indicator { image: none; }"
-        "#pickList QToolButton#pickFilter { color: @text; background: @base; border: 1px solid @border;"
-        "  border-radius: 8px; padding: 6px 10px; }"
-        "#pickList QToolButton#pickFilter:hover { border-color: @accent; }"
-        "#pickList QToolButton#pickFilter::menu-indicator { image: none; }"
-        "#pickList QPushButton#pickAccept { background: @accent; color: @accentText; border: none; border-radius: 8px;"
-        "  padding: 7px 18px; font-weight: 600; }"
-        "#pickList QPushButton#pickCancel { background: @base; color: @text; border: 1px solid @border;"
-        "  border-radius: 8px; padding: 7px 14px; font-weight: 500; }"
-        "#pickList QPushButton#pickCancel:hover { border-color: @accent; }"
-        "#pickList QPushButton#pickSmallBtn { background: @accent; color: @accentText; border: none;"
-        "  border-radius: 7px; padding: 5px 12px; font-weight: 600; }"));
+    QSettings settings;
+    m_litHeader = settings.value(QStringLiteral("view/highlightActiveHeader"), true).toBool();
 
     m_bookmarkKeys = commandKeys(QStringLiteral("bookmarks-key-chains"), QStringLiteral("Ctrl+D"));
     m_jumpKeys = commandKeys(QStringLiteral("jump-to-folder-search"), QStringLiteral("Ctrl+J"));
@@ -300,19 +339,23 @@ PickWindow::PickWindow(const PickRequest& request) : m_request(request)
             m_sortKeys.append({k, sorts[i].second});
 
     auto* outer = new QHBoxLayout(this);
-    outer->setContentsMargins(0, 0, 0, 0);
+    outer->setContentsMargins(2, 2, 2, 2);  // inside the 2px accent frame
     outer->setSpacing(0);
     auto* side = new QWidget(this);
     side->setObjectName(QStringLiteral("pickList"));
-    side->setFixedWidth(qRound(kWidth * scale));
+    side->setFixedWidth(qRound(kWidth * scale) - 4);
     outer->addWidget(side);
     auto* layout = new QVBoxLayout(side);
-    layout->setContentsMargins(10, 10, 10, 8);
-    layout->setSpacing(6);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
 
-    m_edit = new QLineEdit(this);
-    m_edit->installEventFilter(this);
-    layout->addWidget(m_edit);
+    // Header bar: matches the active panel's bar, with navigation and tools.
+    m_pathRow = new QWidget(side);
+    m_pathRow->setObjectName(QStringLiteral("pickHeader"));
+    m_pathRow->setAttribute(Qt::WA_StyledBackground);
+    auto* pathLayout = new QHBoxLayout(m_pathRow);
+    pathLayout->setContentsMargins(8, 6, 8, 6);
+    pathLayout->setSpacing(3);
 
     auto makeTool = [this](const QString& tip, bool checkable = false) {
         auto* b = new QToolButton(m_pathRow);
@@ -324,11 +367,6 @@ PickWindow::PickWindow(const PickRequest& request) : m_request(request)
         b->setToolTip(tip);
         return b;
     };
-
-    m_pathRow = new QWidget(this);
-    auto* pathLayout = new QHBoxLayout(m_pathRow);
-    pathLayout->setContentsMargins(0, 0, 0, 0);
-    pathLayout->setSpacing(2);
 
     m_backBtn = makeTool(tipWithKey(tr("Back"), m_backKeys));
     m_forwardBtn = makeTool(tipWithKey(tr("Forward"), m_forwardKeys));
@@ -345,9 +383,14 @@ PickWindow::PickWindow(const PickRequest& request) : m_request(request)
     pathLayout->addWidget(m_forwardBtn);
     pathLayout->addWidget(m_upBtn);
     pathLayout->addWidget(m_placesBtn);
+    pathLayout->addSpacing(4);
+
+    QFont pathFont = sized(font(), TextSize::Larger);
+    pathFont.setWeight(QFont::Bold);
 
     m_pathBar = new PathBar(m_pathRow);
     m_pathBar->setObjectName(QStringLiteral("pickPathBar"));
+    m_pathBar->setFont(pathFont);
     m_pathEdit = m_pathBar->findChild<QLineEdit*>();
     if (m_pathEdit)
         m_pathEdit->installEventFilter(this);
@@ -380,16 +423,18 @@ PickWindow::PickWindow(const PickRequest& request) : m_request(request)
 
     m_placesTitle = new QLabel(tr("Places"), m_pathRow);
     m_placesTitle->setObjectName(QStringLiteral("pickPlacesTitle"));
+    m_placesTitle->setFont(pathFont);
     m_placesTitle->setTextFormat(Qt::PlainText);
     m_placesTitle->setCursor(Qt::IBeamCursor);
     m_placesTitle->setToolTip(tipWithKey(tr("Click to type a path"), m_pathKeys));
     m_placesTitle->installEventFilter(this);
     pathLayout->addWidget(m_placesTitle, 1);
 
-    m_mkdirBtn = makeTool(tipWithKey(tr("New folder"), m_mkdirKeys));
-    connect(m_mkdirBtn, &QToolButton::clicked, this, [this] { startNewFolder(); });
     m_hiddenBtn = makeTool(tipWithKey(tr("Show hidden files"), m_hiddenKeys), true);
     m_hiddenBtn->setText(QStringLiteral(".*"));
+    QFont hf = m_hiddenBtn->font();
+    hf.setWeight(QFont::Bold);
+    m_hiddenBtn->setFont(hf);
     connect(m_hiddenBtn, &QToolButton::clicked, this, [this] { toggleHidden(); });
 
     m_sortBtn = new QToolButton(m_pathRow);
@@ -398,32 +443,66 @@ PickWindow::PickWindow(const PickRequest& request) : m_request(request)
     m_sortBtn->setFocusPolicy(Qt::NoFocus);
     m_sortBtn->setCursor(Qt::PointingHandCursor);
     m_sortBtn->setPopupMode(QToolButton::InstantPopup);
+    QFont sf = sized(font(), TextSize::Small);
+    sf.setWeight(QFont::Bold);
+    sf.setCapitalization(QFont::AllUppercase);
+    m_sortBtn->setFont(sf);
     m_sortMenu = new QMenu(m_sortBtn);
     m_sortBtn->setMenu(m_sortMenu);
-    pathLayout->addWidget(m_mkdirBtn);
     pathLayout->addWidget(m_hiddenBtn);
     pathLayout->addWidget(m_sortBtn);
     layout->addWidget(m_pathRow);
 
+    // Search / path input strip.
+    auto* searchRow = new QWidget(side);
+    searchRow->setObjectName(QStringLiteral("pickSearchRow"));
+    searchRow->setAttribute(Qt::WA_StyledBackground);
+    auto* searchLayout = new QHBoxLayout(searchRow);
+    searchLayout->setContentsMargins(8, 7, 8, 7);
+    searchLayout->setSpacing(6);
+    m_edit = new QLineEdit(searchRow);
+    QFont editFont = font();
+    if (editFont.pointSizeF() > 0)
+        editFont = sized(editFont, TextSize::Larger);
+    else
+        editFont.setPixelSize(qRound(editFont.pixelSize() * 1.1));
+    m_edit->setFont(editFont);
+    m_edit->installEventFilter(this);
+    searchLayout->addWidget(m_edit, 1);
+    layout->addWidget(searchRow);
+
     // Inline new-folder bar, shown on F7 / Ctrl+Shift+N or the toolbar button.
-    m_mkdirBar = new QWidget(this);
+    m_mkdirBar = new QWidget(side);
     m_mkdirBar->setObjectName(QStringLiteral("pickMkdir"));
+    m_mkdirBar->setAttribute(Qt::WA_StyledBackground);
     auto* mkdirLayout = new QHBoxLayout(m_mkdirBar);
-    mkdirLayout->setContentsMargins(0, 0, 0, 0);
+    mkdirLayout->setContentsMargins(8, 6, 8, 6);
     mkdirLayout->setSpacing(6);
+    auto* mkdirLabel = new QLabel(tr("New folder"), m_mkdirBar);
+    mkdirLabel->setObjectName(QStringLiteral("pickCaps"));
+    QFont capsFont = sized(font(), TextSize::Badge);
+    capsFont.setWeight(QFont::Bold);
+    capsFont.setCapitalization(QFont::AllUppercase);
+    capsFont.setLetterSpacing(QFont::PercentageSpacing, 106);
+    mkdirLabel->setFont(capsFont);
+    mkdirLayout->addWidget(mkdirLabel);
     m_mkdirEdit = new QLineEdit(m_mkdirBar);
     m_mkdirEdit->setPlaceholderText(tr("New folder name (use / for nested)"));
     m_mkdirEdit->installEventFilter(this);
     mkdirLayout->addWidget(m_mkdirEdit, 1);
+    QFont btnCaps = font();
+    btnCaps.setWeight(QFont::Bold);
+    btnCaps.setCapitalization(QFont::AllUppercase);
+    btnCaps.setLetterSpacing(QFont::PercentageSpacing, 104);
     m_mkdirCreateBtn = new QPushButton(tr("Create"), m_mkdirBar);
     m_mkdirCreateBtn->setObjectName(QStringLiteral("pickSmallBtn"));
+    m_mkdirCreateBtn->setFont(btnCaps);
     m_mkdirCreateBtn->setFocusPolicy(Qt::NoFocus);
     m_mkdirCreateBtn->setCursor(Qt::PointingHandCursor);
     connect(m_mkdirCreateBtn, &QPushButton::clicked, this, [this] { submitNewFolder(); });
     mkdirLayout->addWidget(m_mkdirCreateBtn);
     m_mkdirCancelBtn = new QToolButton(m_mkdirBar);
-    m_mkdirCancelBtn->setObjectName(QStringLiteral("pickTool"));
-    m_mkdirCancelBtn->setAutoRaise(true);
+    m_mkdirCancelBtn->setObjectName(QStringLiteral("pickCancelTool"));
     m_mkdirCancelBtn->setFocusPolicy(Qt::NoFocus);
     m_mkdirCancelBtn->setCursor(Qt::PointingHandCursor);
     m_mkdirCancelBtn->setText(QStringLiteral("×"));
@@ -433,12 +512,14 @@ PickWindow::PickWindow(const PickRequest& request) : m_request(request)
     m_mkdirBar->hide();
     layout->addWidget(m_mkdirBar);
 
-    m_message = new QLabel(this);
+    m_message = new QLabel(side);
+    m_message->setObjectName(QStringLiteral("pickMessage"));
+    m_message->setAttribute(Qt::WA_StyledBackground);
     m_message->setTextFormat(Qt::PlainText);
     m_message->setWordWrap(true);
     layout->addWidget(m_message);
     m_model = new PopupModel(this);
-    m_list = new PickList(this);
+    m_list = new PickList(side);
     m_list->setModel(m_model);
     m_list->setItemDelegate(new PickDelegate(m_list, &m_marked));
     m_list->setMouseTracking(true);
@@ -449,21 +530,27 @@ PickWindow::PickWindow(const PickRequest& request) : m_request(request)
     m_list->dragged = [this] { drag(); };
     m_list->marked = [this](int row) { toggleMark(row); };
     layout->addWidget(m_list, 1);
-    m_footer = new QLabel(this);
-    m_footer->setWordWrap(true);
-    layout->addWidget(m_footer);
+
     if (chooser()) {  // the name to save as, filter, cancel and accept
-        auto* row = new QHBoxLayout;
+        auto* actionBar = new QWidget(side);
+        actionBar->setObjectName(QStringLiteral("pickActions"));
+        actionBar->setAttribute(Qt::WA_StyledBackground);
+        auto* row = new QHBoxLayout(actionBar);
+        row->setContentsMargins(10, 8, 10, 8);
         row->setSpacing(8);
         if (m_request.kind == Kind::Save) {
-            m_name = new QLineEdit(this);
+            auto* nameLabel = new QLabel(tr("Name"), actionBar);
+            nameLabel->setObjectName(QStringLiteral("pickCaps"));
+            nameLabel->setFont(capsFont);
+            row->addWidget(nameLabel);
+            m_name = new QLineEdit(actionBar);
             m_name->setPlaceholderText(tr("Name"));
             m_name->installEventFilter(this);
             connect(m_name, &QLineEdit::textChanged, this, [this] { m_confirm.clear(); });
             row->addWidget(m_name, 1);
         }
         if (!m_request.filters.isEmpty()) {
-            m_filterBtn = new QToolButton(this);
+            m_filterBtn = new QToolButton(actionBar);
             m_filterBtn->setObjectName(QStringLiteral("pickFilter"));
             m_filterBtn->setFocusPolicy(Qt::NoFocus);
             m_filterBtn->setMaximumWidth(qRound((m_name ? 150 : 240) * scale));
@@ -479,23 +566,70 @@ PickWindow::PickWindow(const PickRequest& request) : m_request(request)
         }
         if (m_request.kind != Kind::Save)
             row->addStretch(1);
-        m_cancelBtn = new QPushButton(tr("Cancel"), this);
+        m_cancelBtn = new QPushButton(tr("Cancel"), actionBar);
         m_cancelBtn->setObjectName(QStringLiteral("pickCancel"));
+        m_cancelBtn->setFont(btnCaps);
         m_cancelBtn->setFocusPolicy(Qt::NoFocus);
         m_cancelBtn->setCursor(Qt::PointingHandCursor);
         connect(m_cancelBtn, &QPushButton::clicked, this, [this] { close(); });
         row->addWidget(m_cancelBtn);
-        m_acceptBtn = new QPushButton(accept, this);
+        m_acceptBtn = new QPushButton(accept, actionBar);
         m_acceptBtn->setObjectName(QStringLiteral("pickAccept"));
+        m_acceptBtn->setFont(btnCaps);
         m_acceptBtn->setFocusPolicy(Qt::NoFocus);
         m_acceptBtn->setCursor(Qt::PointingHandCursor);
         connect(m_acceptBtn, &QPushButton::clicked, this, [this] { acceptButtonClicked(); });
         row->addWidget(m_acceptBtn);
-        layout->addLayout(row);
+        layout->addWidget(actionBar);
     }
+
+    // Bottom bar: clickable framed KeyButtons matching the main window's bottom bar.
+    auto* footerRow = new QWidget(side);
+    footerRow->setObjectName(QStringLiteral("pickFooterRow"));
+    footerRow->setAttribute(Qt::WA_StyledBackground);
+    auto* fl = new PickFlowLayout(footerRow, 5);
+    fl->setContentsMargins(8, 5, 8, 5);
+    m_markBadge = new QLabel(footerRow);
+    m_markBadge->setObjectName(QStringLiteral("pickMarkBadge"));
+    m_markBadge->setFont(capsFont);
+    m_markBadge->setAlignment(Qt::AlignCenter);
+    m_markBadge->hide();
+    fl->addWidget(m_markBadge);
+    auto addKeyBtn = [&](const QString& key, const QString& label, const QString& tip, auto fn, bool checkable = false) {
+        auto* b = new KeyButton(key, label, footerRow);
+        b->setCompact(true);
+        b->setCheckable(checkable);
+        if (!tip.isEmpty())
+            b->setToolTip(tip);
+        connect(b, &QAbstractButton::clicked, this, fn);
+        fl->addWidget(b);
+        return b;
+    };
+    if (!chooser()) {
+        m_copyBtn = addKeyBtn(QKeySequence(QKeySequence::Copy).toString(QKeySequence::NativeText), tr("Copy"),
+                              tr("Copy marked files or current file to clipboard"), [this] { copy(); });
+    }
+    if (!chooser() || m_request.multiple) {
+        m_markBtn = addKeyBtn(QKeySequence(Qt::Key_Space).toString(QKeySequence::NativeText), tr("Mark"),
+                              tr("Mark or unmark the current item (Insert while searching)"),
+                              [this] { toggleMark(m_list->currentIndex().row()); });
+    }
+    if (m_request.filters.size() > 1) {
+        addKeyBtn(QKeySequence(Qt::CTRL | Qt::Key_T).toString(QKeySequence::NativeText), tr("File type"),
+                  tr("Switch file type filter"), [this] { nextFilter(); });
+    }
+    m_mkdirKeyBtn = addKeyBtn(firstKeyText(m_mkdirKeys), tr("New folder"), tr("Create a new folder here"),
+                              [this] { startNewFolder(); });
+    addKeyBtn(firstKeyText(m_bookmarkKeys), tr("Bookmarks"), tr("Jump to a bookmarked folder"),
+              [this] { openBookmarks(); });
+    addKeyBtn(firstKeyText(m_jumpKeys), tr("Jump"), tr("Search every folder you visited"),
+              [this] { jumpToFolder(); });
+    m_previewBtn = addKeyBtn(firstKeyText(m_previewKeys), tr("Preview"), tr("Show or hide the preview pane"),
+                             [this] { setPreview(!m_preview); }, true);
+    layout->addWidget(footerRow);
+
     m_popup = new FuzzyPopup(this);
     // The picker's own sort, the newest first until another is chosen.
-    QSettings settings;
     m_sort.column = SortColumn(settings.value(QStringLiteral("pick/sort"), int(SortColumn::Time)).toInt());
     m_sort.descending = settings.value(QStringLiteral("pick/descending"), true).toBool();
     m_sort.foldersFirst = m_sort.column != SortColumn::Time;
@@ -541,7 +675,11 @@ PickWindow::PickWindow(const PickRequest& request) : m_request(request)
         if (m_folder.isEmpty() && m_typed.isEmpty())
             fillPlaces();
     });
-    connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, this, [this] { updateIcons(); });
+    connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, this, [this] {
+        applyStyle();
+        updateIcons();
+    });
+    applyStyle();
     updateIcons();
     updateFilterButton();
     showMarks();
@@ -563,16 +701,96 @@ PickWindow::~PickWindow()
     setWatch(-1);
 }
 
+void PickWindow::applyStyle()
+{
+    const QString headerStyle = m_litHeader
+        ? QStringLiteral(
+              "#pickHeader { background: @accent; border: none; }"
+              "#pickHeader QLabel#pickPlacesTitle { color: @accentText; font-weight: 700; padding: 1px 4px; }"
+              "#pickHeader QLabel#crumbSep { color: @accentText; }"
+              "#pickHeader QToolButton#crumb { color: @accentText; border: 1px solid transparent; padding: 1px 3px;"
+              "  border-radius: 0; font-weight: 700; }"
+              "#pickHeader QToolButton#crumb:hover { border-color: @accentText; }"
+              "#pickHeader QToolButton#crumb::menu-indicator { image: none; }"
+              "#pickHeader QToolButton#pickTool { color: @accentText; background: transparent;"
+              "  border: 1px solid transparent; border-radius: 0; padding: 3px 5px; min-width: 18px; min-height: 18px; }"
+              "#pickHeader QToolButton#pickTool:hover { border-color: @accentText; }"
+              "#pickHeader QToolButton#pickTool:checked { color: @accent; background: @accentText; border-color: @accentText; }"
+              "#pickHeader QToolButton#pickTool:disabled { color: @accentText; }"
+              "#pickHeader QToolButton#pickDrop { color: @accentText; background: transparent;"
+              "  border: 1px solid transparent; border-radius: 0; padding: 3px 7px; }"
+              "#pickHeader QToolButton#pickDrop:hover { border-color: @accentText; }"
+              "#pickHeader QToolButton#pickDrop::menu-indicator { image: none; }")
+        : QStringLiteral(
+              "#pickHeader { background: @header; border-bottom: 1px solid @border; }"
+              "#pickHeader QLabel#pickPlacesTitle { color: @text; font-weight: 700; padding: 1px 4px; }"
+              "#pickHeader QLabel#crumbSep { color: @dimText; }"
+              "#pickHeader QToolButton#crumb { color: @text; border: 1px solid transparent; padding: 1px 3px;"
+              "  border-radius: 0; font-weight: 700; }"
+              "#pickHeader QToolButton#crumb:hover { border-color: @control; }"
+              "#pickHeader QToolButton#crumb::menu-indicator { image: none; }"
+              "#pickHeader QToolButton#pickTool { color: @text; background: transparent;"
+              "  border: 1px solid transparent; border-radius: 0; padding: 3px 5px; min-width: 18px; min-height: 18px; }"
+              "#pickHeader QToolButton#pickTool:hover { border-color: @text; }"
+              "#pickHeader QToolButton#pickTool:checked { color: @accentText; background: @accent; border-color: @accent; }"
+              "#pickHeader QToolButton#pickTool:disabled { color: @border; }"
+              "#pickHeader QToolButton#pickDrop { color: @text; background: transparent;"
+              "  border: 1px solid transparent; border-radius: 0; padding: 3px 7px; }"
+              "#pickHeader QToolButton#pickDrop:hover { border-color: @text; }"
+              "#pickHeader QToolButton#pickDrop::menu-indicator { image: none; }");
+
+    // Only the list's side: the preview has its own look.
+    setThemeStyle(this, QStringLiteral(
+        "#pickWindow { background: @window; border: 2px solid @accent; }"
+        "#pickSep { background: @border; }"
+        "#pickSearchRow { background: @header; border-bottom: 1px solid @border; }"
+        "#pickMkdir { background: @header; border-bottom: 1px solid @border; }"
+        "#pickMessage { background: @header; color: @text; border-bottom: 1px solid @border; padding: 6px 12px; }"
+        "#pickActions { background: @header; border-top: 1px solid @border; }"
+        "#pickFooterRow { background: @window; border-top: 1px solid @border; }"
+        "#pickList QLineEdit { background: @base; color: @text; border: 2px solid @control; border-radius: 0;"
+        "  padding: 5px 9px; }"
+        "#pickList QLineEdit:focus { border-color: @accent; }"
+        "#pickList #pickPathBar QLineEdit { padding: 2px 6px; border: 2px solid @text; border-radius: 0; }"
+        "#pickList #pickMkdir QLineEdit { padding: 4px 8px; border: 2px solid @accent; border-radius: 0; }"
+        "#pickList QListView { background: @base; border: none; outline: none; }"
+        "#pickList QLabel#pickCaps { color: @dimText; }"
+        "#pickList QLabel#pickFooter { color: @dimText; }"
+        "#pickList QLabel#pickMarkBadge { background: @mark; color: @accentText; padding: 2px 7px; }"
+        "#pickList QToolButton#pickCancelTool { color: @text; background: transparent; border: 2px solid @control;"
+        "  border-radius: 0; padding: 3px 8px; font-weight: 700; }"
+        "#pickList QToolButton#pickCancelTool:hover { border-color: @text; }"
+        "#pickList QToolButton#pickFilter { color: @text; background: @base; border: 2px solid @control;"
+        "  border-radius: 0; padding: 5px 10px; font-weight: 600; }"
+        "#pickList QToolButton#pickFilter:hover { border-color: @text; }"
+        "#pickList QToolButton#pickFilter::menu-indicator { image: none; }"
+        "#pickList QPushButton#pickAccept { background: @accent; color: @accentText; border: 2px solid @accent;"
+        "  border-radius: 0; padding: 5px 18px; font-weight: 700; }"
+        "#pickList QPushButton#pickAccept:hover { border-color: @text; }"
+        "#pickList QPushButton#pickCancel { background: transparent; color: @text; border: 2px solid @control;"
+        "  border-radius: 0; padding: 5px 14px; font-weight: 700; }"
+        "#pickList QPushButton#pickCancel:hover { border-color: @text; }"
+        "#pickList QPushButton#pickSmallBtn { background: @accent; color: @accentText; border: 2px solid @accent;"
+        "  border-radius: 0; padding: 4px 12px; font-weight: 700; }"
+        "#pickList QPushButton#pickSmallBtn:hover { border-color: @text; }") + headerStyle);
+}
+
 void PickWindow::updateIcons()
 {
-    const QColor c = theme().text;
-    QColor off = theme().dimText;
-    off.setAlphaF(0.4);
+    const Theme& t = theme();
+    const QColor c = m_litHeader ? t.accentText : t.text;
+    QColor off = m_litHeader ? t.accentText : t.dimText;
+    off.setAlphaF(0.35);
+    const QColor on = m_litHeader ? t.accent : t.accentText;
     setToolGlyph(m_backBtn, "go-previous", nullptr, QStringLiteral("←"), c, off);
     setToolGlyph(m_forwardBtn, "go-next", nullptr, QStringLiteral("→"), c, off);
     setToolGlyph(m_upBtn, "go-up", nullptr, QStringLiteral("↑"), c, off);
-    setToolGlyph(m_placesBtn, "user-bookmarks", "user-home", QStringLiteral("★"), c, off);
-    setToolGlyph(m_mkdirBtn, "folder-new", nullptr, QStringLiteral("+"), c, off);
+    setToolGlyph(m_placesBtn, "user-bookmarks", "user-home", QStringLiteral("★"), c, off, on);
+}
+
+QAbstractButton* PickWindow::previewButton() const
+{
+    return m_previewBtn;
 }
 
 // Saving: the name, its stem selected to type over.
@@ -713,10 +931,16 @@ void PickWindow::updateFilterButton()
 // A preview beside the list, as in Tandem's preview column; remembered.
 void PickWindow::setPreview(bool on)
 {
+    m_previewBtn->setChecked(on);
     if (on == (m_preview != nullptr))
         return;
     const double scale = interfaceScale();
     if (on) {
+        m_previewSep = new QWidget(this);
+        m_previewSep->setObjectName(QStringLiteral("pickSep"));
+        m_previewSep->setAttribute(Qt::WA_StyledBackground);
+        m_previewSep->setFixedWidth(2);
+        layout()->addWidget(m_previewSep);
         m_preview = new ViewerWindow({}, -1, this, true);
         m_preview->setObjectName(QStringLiteral("pickPreview"));
         m_preview->setFocusPolicy(Qt::NoFocus);
@@ -726,6 +950,8 @@ void PickWindow::setPreview(bool on)
     } else {
         delete m_preview;
         m_preview = nullptr;
+        delete m_previewSep;
+        m_previewSep = nullptr;
         setFixedSize(qRound(kWidth * scale), qRound(kHeight * scale));
     }
     QSettings().setValue(QStringLiteral("pick/preview"), on);
@@ -939,7 +1165,8 @@ void PickWindow::updateNav()
     m_forwardBtn->setEnabled(!m_forward.isEmpty());
     m_upBtn->setEnabled(!m_folder.isEmpty());
     m_placesBtn->setChecked(!inFolder);
-    m_mkdirBtn->setEnabled(inFolder);
+    if (m_mkdirKeyBtn)
+        m_mkdirKeyBtn->setEnabled(inFolder);
     m_hiddenBtn->setChecked(m_hidden);
     m_sortBtn->setVisible(inFolder);
     const bool editingPath = m_pathBar->isEditing();
@@ -1180,6 +1407,7 @@ void PickWindow::load(const QString& path, bool hidden, bool clearFirst)
                 if (e.mtime)
                     about << FileModel::relativeDate(e.mtime, now);
                 it.subtitle = about.join(QStringLiteral("   ·   "));
+                it.rightSubtitle = true;
                 items << it;
             }
             self->setItems(items, self->m_keep);
@@ -1268,43 +1496,14 @@ void PickWindow::toggleMark(int row)
 void PickWindow::showMarks()
 {
     m_list->viewport()->update();
-    QString keys;
-    const QString sep = QStringLiteral("   ·   ");
-    switch (m_request.kind) {
-    case PickRequest::Kind::Drag:
-        keys = tr("Drag out   ·   →: open folder   ·   Space: mark   ·   %1: copy")
-                   .arg(QKeySequence(QKeySequence::Copy).toString(QKeySequence::NativeText));
-        break;
-    case PickRequest::Kind::Open:
-        keys = tr("Enter: choose   ·   →: open folder");
-        break;
-    case PickRequest::Kind::Folder:
-        keys = tr("Enter: choose   ·   →: open folder   ·   %1: this folder")
-                   .arg(QKeySequence(Qt::CTRL | Qt::Key_Return).toString(QKeySequence::NativeText));
-        break;
-    case PickRequest::Kind::Save:
-        keys = tr("Tab: name or search   ·   →: open folder");
-        break;
+    if (!m_marked.isEmpty()) {
+        m_markBadge->setText(tr("%n marked", nullptr, int(m_marked.size())));
+        m_markBadge->show();
+    } else {
+        m_markBadge->hide();
     }
-    if (m_request.multiple)
-        keys += sep + tr("Space: mark");
-    if (m_request.filters.size() > 1)
-        keys += sep + tr("%1: file type").arg(QKeySequence(Qt::CTRL | Qt::Key_T).toString(QKeySequence::NativeText));
-    if (!m_mkdirKeys.isEmpty())
-        keys += sep + tr("%1: new folder").arg(firstKeyText(m_mkdirKeys));
-    if (!m_bookmarkKeys.isEmpty())
-        keys += sep + tr("%1: bookmarks").arg(firstKeyText(m_bookmarkKeys));
-    if (!m_jumpKeys.isEmpty())
-        keys += sep + tr("%1: visited folders").arg(firstKeyText(m_jumpKeys));
-    if (!m_previewKeys.isEmpty())
-        keys += sep + (m_preview ? tr("%1: hide preview") : tr("%1: preview")).arg(firstKeyText(m_previewKeys));
-    if (!m_marked.isEmpty())
-        keys = tr("%n marked", nullptr, int(m_marked.size())) + sep + keys;
-    // Lines break between the hints only.
-    QStringList hints = keys.split(sep);
-    for (QString& h : hints)
-        h.replace(QLatin1Char(' '), QChar(0x00A0));
-    m_footer->setText(hints.join(sep));
+    if (m_copyBtn)
+        m_copyBtn->setText(m_marked.isEmpty() ? tr("Copy") : tr("Copy %1").arg(m_marked.size()));
 }
 
 void PickWindow::enterRow(int row)
@@ -1525,13 +1724,15 @@ void PickWindow::drag()
     QPixmap pixmap = it->icon.pixmap(32);
     if (paths.size() > 1) {
         QPainter p(&pixmap);
-        p.setRenderHint(QPainter::Antialiasing);
+        QFont f = p.font();
+        f.setWeight(QFont::Bold);
+        p.setFont(f);
         const QString count = QString::number(paths.size());
         const qreal w = std::max(16, p.fontMetrics().horizontalAdvance(count) + 8);
         const QRectF badge(32 - w, 16, w, 16);
         p.setPen(Qt::NoPen);
         p.setBrush(theme().accent);
-        p.drawRoundedRect(badge, 8, 8);
+        p.drawRect(badge);
         p.setPen(theme().accentText);
         p.drawText(badge, Qt::AlignCenter, count);
     }

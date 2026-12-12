@@ -1,5 +1,6 @@
 #include "ui/CommandBar.h"
 
+#include "ui/KeyButton.h"
 #include "ui/Theme.h"
 
 #include <QApplication>
@@ -56,31 +57,47 @@ QString expandCommand(const QString& command, const CommandContext& ctx)
 CommandBar::CommandBar(QWidget* window) : QFrame(window)
 {
     makeFloating(this, QStringLiteral("commandBar"), QStringLiteral(
-        "QLineEdit { background: @base; color: @text; border: 1px solid @border; border-radius: 8px; padding: 7px 10px; }"
+        "#commandTop { background: @header; }"
+        "QLabel#commandPrompt { background: @accent; color: @accentText; padding: 6px 10px; font-weight: 700; }"
+        "QLineEdit { background: @base; color: @text; border: 2px solid @control; border-radius: 0; padding: 6px 10px; }"
         "QLineEdit:focus { border-color: @accent; }"
-        "QLabel, QCheckBox { color: @dimText; }"));
+        "#commandHint { background: @window; border-top: 1px solid @border; }"
+        "QCheckBox { color: @text; }"),
+                 true, true);
 
     auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(12, 10, 12, 8);
-    layout->setSpacing(6);
-    auto* row = new QHBoxLayout;
-    auto* prompt = new QLabel(QStringLiteral("$"), this);
-    QFont pf = prompt->font();
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
+    auto* top = new QWidget(this);
+    top->setObjectName(QStringLiteral("commandTop"));
+    top->setAttribute(Qt::WA_StyledBackground);
+    auto* row = new QHBoxLayout(top);
+    row->setContentsMargins(10, 9, 12, 9);
+    row->setSpacing(8);
+    auto* prompt = new QLabel(QStringLiteral("$"), top);
+    prompt->setObjectName(QStringLiteral("commandPrompt"));
+    QFont pf = monoFont();
     pf.setWeight(QFont::Bold);
     prompt->setFont(pf);
-    m_edit = new QLineEdit(this);
+    prompt->setAlignment(Qt::AlignCenter);
+    m_edit = new QLineEdit(top);
     m_edit->setFont(monoFont());
-    connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, m_edit, [this] { m_edit->setFont(monoFont()); });
+    connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, m_edit, [this, prompt] {
+        m_edit->setFont(monoFont());
+        QFont f = monoFont();
+        f.setWeight(QFont::Bold);
+        prompt->setFont(f);
+    });
     m_edit->installEventFilter(this);
-    m_terminal = new QCheckBox(tr("in terminal"), this);
+    m_terminal = new QCheckBox(tr("in terminal"), top);
     m_terminal->setFocusPolicy(Qt::NoFocus);
     m_terminal->setToolTip(tr("Run in a terminal window, for interactive commands (Ctrl+Enter)"));
     row->addWidget(prompt);
     row->addWidget(m_edit, 1);
     row->addWidget(m_terminal);
-    layout->addLayout(row);
-    m_hint = new QLabel(this);
-    m_hint->setWordWrap(true);
+    layout->addWidget(top);
+    m_hint = new KeyHintBar(this);
+    m_hint->setObjectName(QStringLiteral("commandHint"));
     layout->addWidget(m_hint);
     hide();
     if (window)

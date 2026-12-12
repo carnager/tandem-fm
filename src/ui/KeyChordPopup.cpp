@@ -3,6 +3,7 @@
 #include "core/FolderHistory.h"
 #include "core/Util.h"
 #include "ui/IconCache.h"
+#include "ui/KeyButton.h"
 #include "ui/Keymap.h"
 #include "ui/Theme.h"
 
@@ -21,31 +22,45 @@ KeyChordPopup::KeyChordPopup(QWidget* window) : QFrame(window)
 {
     setFocusPolicy(Qt::StrongFocus);
     makeFloating(this, QStringLiteral("chordPopup"), QStringLiteral(
+        "#chordHead { background: @header; border-bottom: 1px solid @border; }"
+        "#chordBody { background: @base; }"
         "QLabel { color: @text; }"
         "QLabel#dim { color: @dimText; }"
-        "QLabel#cap { color: @accent; background: @window; border: 1px solid @border; border-radius: 4px;"
-        "  padding: 1px 6px; font-weight: 600; }"
-        "QLabel#capTyped { color: @accentText; background: @accent; border-radius: 4px; padding: 1px 6px;"
-        "  font-weight: 600; }"
-        "QLabel#keyField { background: @base; border: 1px solid @accent; border-radius: 8px; padding: 7px 10px; }"
-        "QListView { background: transparent; border: none; outline: none; }"));
+        "#chordFooter { background: @window; border-top: 1px solid @border; }"
+        "QLabel#cap { color: @text; background: @header; border: 2px solid @control; border-radius: 0;"
+        "  padding: 2px 8px; font-weight: 700; }"
+        "QLabel#capTyped { color: @accentText; background: @accent; border: 2px solid @accent; border-radius: 0;"
+        "  padding: 2px 8px; font-weight: 700; }"
+        "QLabel#keyField { background: @base; border: 2px solid @accent; border-radius: 0; padding: 6px 10px; }"
+        "QListView { background: @base; border: none; border-top: 1px solid @border; outline: none; }"),
+                 true, true);
 
     auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(16, 12, 16, 10);
-    layout->setSpacing(10);
-    m_title = new QLabel(this);
-    QFont f = m_title->font();
-    f.setWeight(QFont::DemiBold);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
+    auto* head = new QWidget(this);
+    head->setObjectName(QStringLiteral("chordHead"));
+    head->setAttribute(Qt::WA_StyledBackground);
+    auto* hl = new QVBoxLayout(head);
+    hl->setContentsMargins(14, 10, 14, 9);
+    hl->setSpacing(8);
+    m_title = new QLabel(head);
+    QFont f = sized(m_title->font(), TextSize::Small);
+    f.setWeight(QFont::Bold);
+    f.setCapitalization(QFont::AllUppercase);
+    f.setLetterSpacing(QFont::PercentageSpacing, 106);
     m_title->setFont(f);
-    layout->addWidget(m_title);
-    m_field = new QLabel(this);
+    hl->addWidget(m_title);
+    m_field = new QLabel(head);
     m_field->setObjectName(QStringLiteral("keyField"));
     m_field->setTextFormat(Qt::RichText);
     QFont ff = m_field->font();  // a little larger, like the palette's input
     if (ff.pointSizeF() > 0)
         ff = sized(ff, TextSize::Larger);
     m_field->setFont(ff);
-    layout->addWidget(m_field);
+    hl->addWidget(m_field);
+    layout->addWidget(head);
+
     m_model = new PopupModel(this);
     m_list = new QListView(this);
     m_list->setModel(m_model);
@@ -56,17 +71,20 @@ KeyChordPopup::KeyChordPopup(QWidget* window) : QFrame(window)
     m_list->setSelectionMode(QAbstractItemView::NoSelection);
     m_list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     layout->addWidget(m_list);
+
     m_grid = new QWidget(this);
+    m_grid->setObjectName(QStringLiteral("chordBody"));
+    m_grid->setAttribute(Qt::WA_StyledBackground);
     m_gridLayout = new QGridLayout(m_grid);
-    m_gridLayout->setContentsMargins(0, 0, 0, 0);
+    m_gridLayout->setContentsMargins(14, 10, 14, 10);
     m_gridLayout->setHorizontalSpacing(10);
-    m_gridLayout->setVerticalSpacing(6);
+    m_gridLayout->setVerticalSpacing(7);
     for (int c = 0; c < 6; ++c)
         m_gridLayout->setColumnStretch(c, c % 2 ? 1 : 0);  // key caps tight, paths take the room
     layout->addWidget(m_grid);
-    m_hint = new QLabel(this);
-    m_hint->setObjectName(QStringLiteral("dim"));
-    m_hint->setWordWrap(true);  // never cut off
+
+    m_hint = new KeyHintBar(this);
+    m_hint->setObjectName(QStringLiteral("chordFooter"));
     layout->addWidget(m_hint);
     hide();
     if (window)

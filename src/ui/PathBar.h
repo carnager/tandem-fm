@@ -16,6 +16,7 @@ class QStackedLayout;
 
 namespace tandem {
 
+class KeyHintBar;
 class PathCompleteModel;
 
 // The panel's location: clickable path segments ("~ › Code › tandem-fm"),
@@ -68,7 +69,7 @@ private:
     QPointer<QFrame> m_popup;
     QPointer<QWidget> m_popupWindow;
     QListView* m_list = nullptr;
-    QLabel* m_popupHint = nullptr;
+    KeyHintBar* m_popupHint = nullptr;
     PathCompleteModel* m_completeModel = nullptr;
     QString m_baseText;
     QString m_prefix;

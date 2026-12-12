@@ -17,10 +17,11 @@ ShelfBar::ShelfBar(QWidget* parent) : QWidget(parent)
     setObjectName(QStringLiteral("shelfBar"));
     setAcceptDrops(true);
     setThemeStyle(this, QStringLiteral(
-        "QToolButton { color: @text; background: @base; border: 1px solid @border; border-radius: 10px;"
-        "  padding: 2px 10px; }"
-        "QToolButton:hover, QToolButton[target=\"true\"] { border-color: @accent; }"
-        "QToolButton[open=\"true\"] { border-color: @accent; background: @altBase; }"
+        "QToolButton { color: @text; background: transparent; border: 2px solid @control; border-radius: 0;"
+        "  padding: 3px 10px; font-weight: 700; }"
+        "QToolButton:hover { border-color: @text; background: @header; }"
+        "QToolButton[target=\"true\"] { border-color: @accent; background: @cursorActive; }"
+        "QToolButton[open=\"true\"] { border-color: @accent; background: @accent; color: @accentText; }"
         "QToolButton#shelf-new { color: @dimText; border-style: dashed; }"));
     m_layout = new QHBoxLayout(this);
     m_layout->setContentsMargins(8, 0, 8, 0);

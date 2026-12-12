@@ -75,7 +75,7 @@ private:
     QList<PopupItem> m_rows;
     QWidget* m_grid;
     QGridLayout* m_gridLayout;
-    QLabel* m_hint;
+    KeyHintBar* m_hint;
 };
 
 }  // namespace tandem

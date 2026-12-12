@@ -377,7 +377,7 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     m_filterBar->setAttribute(Qt::WA_StyledBackground);
     setThemeStyle(m_filterBar, QStringLiteral(
         "#filterBar { background: @header; border-top: 1px solid @border; }"
-        "QLineEdit { background: @base; color: @text; border: 1px solid @accent; border-radius: 6px; padding: 2px 8px; }"
+        "QLineEdit { background: @base; color: @text; border: 2px solid @accent; border-radius: 0; padding: 2px 8px; }"
         "QLabel, QCheckBox { color: @dimText; }"));
     auto* fl = new QHBoxLayout(m_filterBar);
     fl->setContentsMargins(8, 4, 8, 4);
@@ -432,9 +432,9 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     m_searchBar->setAttribute(Qt::WA_StyledBackground);
     setThemeStyle(m_searchBar, QStringLiteral(
         "#searchBarPanel { background: @header; border-top: 1px solid @border; }"
-        "QLineEdit { background: @base; color: @text; border: 1px solid @accent; border-radius: 6px; padding: 2px 8px; }"
-        "QToolButton { color: @dimText; border: none; padding: 2px 8px; border-radius: 9px; }"
-        "QToolButton:checked { color: @text; background: @border; }"
+        "QLineEdit { background: @base; color: @text; border: 2px solid @accent; border-radius: 0; padding: 2px 8px; }"
+        "QToolButton { color: @dimText; border: 1px solid transparent; padding: 2px 8px; border-radius: 0; }"
+        "QToolButton:checked { color: @text; background: @border; border-color: @control; }"
         "QLabel, QCheckBox { color: @dimText; }"));
     auto* sbl = new QHBoxLayout(m_searchBar);
     sbl->setContentsMargins(8, 4, 8, 4);
@@ -475,7 +475,7 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     m_selectionBar = new QFrame(this);
     m_selectionBar->setObjectName(QStringLiteral("selectionBar"));
     setThemeStyle(m_selectionBar, QStringLiteral(
-        "#selectionBar { background: @header; border: 1px solid @control; border-radius: 12px; }"));
+        "#selectionBar { background: @header; border: 2px solid @control; border-radius: 0; }"));
     auto* sb = new QHBoxLayout(m_selectionBar);
     sb->setContentsMargins(12, 5, 6, 5);
     sb->setSpacing(4);
@@ -507,8 +507,8 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     m_search->installEventFilter(this);
     m_view->installEventFilter(this);
     setThemeStyle(m_search, QStringLiteral(
-        "QLineEdit { background: @header; color: @text; border: 1px solid @accent; border-radius: 12px;"
-        "  padding: 3px 10px; }"));
+        "QLineEdit { background: @header; color: @text; border: 2px solid @accent; border-radius: 0;"
+        "  padding: 4px 10px; }"));
     connect(m_search, &QLineEdit::textEdited, this, [this] { quickSearchFind(1, true); });
 
     m_loadingTimer.setSingleShot(true);

@@ -1329,6 +1329,7 @@ private slots:
         auto* jobs = m_window->findChild<JobManager*>();
         auto* bar = m_window->findChild<JobsPanel*>();
         QVERIFY(jobs && bar);
+        QTRY_VERIFY_WITH_TIMEOUT(jobs->jobs().isEmpty(), 3000);  // finished jobs from earlier tests linger 1.5 s
         JobsButton* entry = bar->button();
         QVERIFY(entry && !entry->isVisible() && !bar->isVisible());
         auto* job = new CopyJob(CopyJob::Mode::Copy, {tmp.filePath("big.bin")}, R());
@@ -3922,8 +3923,8 @@ private slots:
         QVERIFY(popup && chords);
         QVERIFY(qobject_cast<QGraphicsDropShadowEffect*>(popup->graphicsEffect()));
         QVERIFY(qobject_cast<QGraphicsDropShadowEffect*>(chords->graphicsEffect()));
-        QVERIFY(popup->styleSheet().contains("border-radius: 12px"));
-        QVERIFY(chords->styleSheet().contains("border-radius: 12px"));
+        QVERIFY(popup->styleSheet().contains("border-radius: 0"));
+        QVERIFY(chords->styleSheet().contains("border-radius: 0"));
     }
 
     // Every dialog's buttons: Close (or Cancel) first, then what it does.
@@ -5478,13 +5479,17 @@ private slots:
         QCOMPARE(row(2)->title, QStringLiteral("old.txt"));
         QCOMPARE(w.list()->currentIndex().row(), 1);
 
-        // Marks stay while filtering and leaving the folder.
+        // Marks stay while filtering and leaving the folder; the footer badge shows the count.
+        auto* markBadge = w.findChild<QLabel*>(QStringLiteral("pickMarkBadge"));
+        QVERIFY(markBadge && !markBadge->isVisible());
         QTest::keyClicks(w.edit(), "old");
         QCOMPARE(w.list()->model()->rowCount(), 1);
         QTest::keyClick(w.edit(), Qt::Key_Insert);  // while searching, Space is typed
         w.edit()->clear();
         QTest::keyClick(w.edit(), Qt::Key_Space);
         QCOMPARE(w.marked(), QStringList({L("pick-src/old.txt"), L("pick-src/new.txt")}));
+        QVERIFY(markBadge->isVisible());
+        QCOMPARE(markBadge->text(), QStringLiteral("2 marked"));
         w.showPlaces();
         w.openFolder(L("pick-src"));
         QTRY_COMPARE(w.list()->model()->rowCount(), 3);
@@ -5621,13 +5626,15 @@ private slots:
         const int narrow = v.width();
         QTest::keyClick(v.edit(), Qt::Key_Q, Qt::ControlModifier);
         QVERIFY(v.preview());
+        QVERIFY(v.previewButton()->isChecked());
         QVERIFY(v.width() > narrow);
         QTRY_COMPARE(v.preview()->currentPath(), v.dragPaths().first());
         QTest::keyClick(v.edit(), Qt::Key_Down);
         QTRY_COMPARE(v.preview()->currentPath(), v.dragPaths().first());
         QVERIFY(PickWindow().preview());
-        QTest::keyClick(v.edit(), Qt::Key_Q, Qt::ControlModifier);
+        v.previewButton()->click();
         QVERIFY(!v.preview());
+        QVERIFY(!v.previewButton()->isChecked());
         QCOMPARE(v.width(), narrow);
 
         // Started on a file (tandem-fm --pick some/file): its folder, on it.

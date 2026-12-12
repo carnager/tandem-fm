@@ -1,6 +1,7 @@
 #include "ui/FuzzyPopup.h"
 
 #include "core/Fuzzy.h"
+#include "ui/KeyButton.h"
 #include "ui/Theme.h"
 
 #include <QApplication>
@@ -71,16 +72,16 @@ const QList<int>& PopupModel::positions(int row) const
 QSize PopupDelegate::sizeHint(const QStyleOptionViewItem& opt, const QModelIndex& idx) const
 {
     const auto* model = static_cast<const PopupModel*>(idx.model());
-    const PopupItem* it = model->item(idx.row());
-    const int line = opt.fontMetrics.height();
-    const int header = model->header(idx.row()).isEmpty() ? 0 : line + 14;
-    (void)it;
-    return {200, line + 14 + header};  // one line each: the subtitle sits beside the title
+    const int row = rowHeight(opt.fontMetrics);
+    const int header = model->header(idx.row()).isEmpty() ? 0 : row;
+    return {200, row + header};  // one line each: the subtitle sits beside the title
 }
 
 static void drawHighlighted(QPainter* p, const QRect& r, const QString& text, const QList<int>& positions,
-                            const QFont& font, const QColor& color, const QColor& hl)
+                            const QFont& font, const QColor& color, const QColor& hl, bool underlineMatch = false)
 {
+    if (r.width() <= 0)
+        return;
     const QString shown = QFontMetrics(font).elidedText(text, Qt::ElideMiddle, r.width());
     QTextLayout layout(shown, font);
     QTextOption one;
@@ -91,6 +92,8 @@ static void drawHighlighted(QPainter* p, const QRect& r, const QString& text, co
         QTextCharFormat f;
         f.setForeground(hl);
         f.setFontWeight(QFont::Bold);
+        if (underlineMatch)
+            f.setFontUnderline(true);
         for (int pos : positions)
             if (pos < shown.size())
                 ranges.append({pos, 1, f});
@@ -125,40 +128,43 @@ void PopupDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QM
         return;
     const Theme& t = theme();
     p->save();
-    p->setRenderHint(QPainter::Antialiasing);
     QStyleOptionViewItem o = opt;
     if (const QString header = model->header(idx.row()); !header.isEmpty()) {
-        const int h = opt.fontMetrics.height() + 14;
-        QFont f = sized(opt.font, TextSize::Small);
+        const int h = rowHeight(opt.fontMetrics);
+        const QRect hr(opt.rect.left(), opt.rect.top(), opt.rect.width(), h);
+        p->fillRect(hr, t.header);
+        p->setPen(QPen(t.border, 1));
+        if (idx.row() > 0)
+            p->drawLine(hr.left(), hr.top(), hr.right(), hr.top());
+        p->drawLine(hr.left(), hr.bottom(), hr.right(), hr.bottom());
+        QFont f = sized(opt.font, TextSize::Badge);
         f.setBold(true);
         f.setLetterSpacing(QFont::PercentageSpacing, 108);
         p->setFont(f);
         p->setPen(t.dimText);
-        p->drawText(QRect(opt.rect.left() + 14, opt.rect.top(), opt.rect.width() - 28, h - 2),
-                    Qt::AlignLeft | Qt::AlignBottom, header.toUpper());
-        if (idx.row() > 0) {
-            p->setPen(QPen(t.border, 1));
-            p->drawLine(opt.rect.left() + 10, opt.rect.top() + 3, opt.rect.right() - 10, opt.rect.top() + 3);
-        }
+        p->drawText(hr.adjusted(12, 0, -12, 0), Qt::AlignLeft | Qt::AlignVCenter, header.toUpper());
         o.rect.setTop(o.rect.top() + h);
         p->setFont(opt.font);
     }
     const QStyleOptionViewItem& opt2 = o;
-    if (opt.state & (QStyle::State_Selected | QStyle::State_MouseOver)) {
-        QColor fill = t.cursorActive;
-        if (!(opt.state & QStyle::State_Selected))
-            fill.setAlphaF(fill.alphaF() * 0.5);  // under the mouse: half as strong
-        p->setPen(Qt::NoPen);
-        p->setBrush(fill);
-        p->drawRoundedRect(QRectF(opt2.rect).adjusted(4, 1, -4, -1), 6, 6);
+    const bool selected = opt.state & QStyle::State_Selected;
+    const bool hovered = opt.state & QStyle::State_MouseOver;
+    if (selected) {
+        p->fillRect(opt2.rect, t.accent);
+    } else if (hovered) {
+        p->fillRect(opt2.rect, t.hover());
     }
-    QRect r = opt2.rect.adjusted(14, 6, -14, -6);
+    if (!selected) {
+        p->setPen(t.border);
+        p->drawLine(opt2.rect.left(), opt2.rect.bottom(), opt2.rect.right(), opt2.rect.bottom());
+    }
+    QRect r = opt2.rect.adjusted(12, 4, -12, -4);
     if (!it->icon.isNull()) {
-        const int s = 18;
+        const int s = qRound(18 * interfaceScale());
         it->icon.paint(p, QRect(r.left(), r.top() + (r.height() - s) / 2, s, s));
         r.setLeft(r.left() + s + 10);
     }
-    // Badge (kind of place) as a tinted tag at the right edge; its hue
+    // Badge (kind of place) as a square framed tag at the right edge; its hue
     // follows the text, so the same kind always looks the same.
     if (!it->badge.isEmpty()) {
         QFont bf = sized(opt.font, TextSize::Badge);
@@ -166,33 +172,64 @@ void PopupDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QM
         bf.setLetterSpacing(QFont::PercentageSpacing, 106);
         const QFontMetrics bfm(bf);
         const int w = qMax(bfm.horizontalAdvance(it->badge) + 12, bfm.height() * 3);
-        const QRect tag(r.right() - w, r.top() + (r.height() - bfm.height() - 4) / 2, w, bfm.height() + 4);
-        const int hue = badgeHue(it->badge);
-        QColor bg = QColor::fromHsl(hue, 150, t.dark ? 120 : 150);
-        bg.setAlpha(t.dark ? 70 : 55);
-        p->setPen(Qt::NoPen);
-        p->setBrush(bg);
-        p->drawRoundedRect(QRectF(tag), 4, 4);
-        p->setFont(bf);
-        p->setPen(QColor::fromHsl(hue, 120, t.dark ? 195 : 60));
+        const QRect tag(r.right() - w + 1, r.top() + (r.height() - bfm.height() - 4) / 2, w, bfm.height() + 4);
+        if (selected) {
+            QColor bg = t.accentText;
+            bg.setAlpha(32);
+            p->setPen(QPen(t.accentText, 1));
+            p->setBrush(bg);
+            p->drawRect(QRectF(tag).adjusted(0.5, 0.5, -0.5, -0.5));
+            p->setFont(bf);
+            p->setPen(t.accentText);
+        } else {
+            const int hue = badgeHue(it->badge);
+            QColor bg = QColor::fromHsl(hue, 150, t.dark ? 120 : 150);
+            bg.setAlpha(t.dark ? 60 : 48);
+            const QColor ink = QColor::fromHsl(hue, 120, t.dark ? 195 : 60);
+            QColor edge = ink;
+            edge.setAlpha(t.dark ? 130 : 110);
+            p->setPen(QPen(edge, 1));
+            p->setBrush(bg);
+            p->drawRect(QRectF(tag).adjusted(0.5, 0.5, -0.5, -0.5));
+            p->setFont(bf);
+            p->setPen(ink);
+        }
         p->drawText(tag, Qt::AlignCenter, it->badge);
         p->setFont(opt.font);
         r.setRight(tag.left() - 10);
     }
-    // Hint (shortcut) as a small key cap on the right.
-    if (!it->hint.isEmpty() && (!it->hintWhenCurrent || (opt.state & QStyle::State_Selected))) {
-        QFont hf = sized(opt.font, TextSize::Small);
+    // Hint (shortcut) as a square key cap on the right.
+    if (!it->hint.isEmpty() && (!it->hintWhenCurrent || selected)) {
+        QFont hf = sized(opt.font, TextSize::Badge);
+        hf.setWeight(QFont::Bold);
         const QFontMetrics hfm(hf);
         const int w = hfm.horizontalAdvance(it->hint) + 14;
-        const QRect cap(r.right() - w, r.top() + (r.height() - hfm.height() - 6) / 2, w, hfm.height() + 6);
+        const int h = hfm.height() + 6;
+        const QRect cap(r.right() - w + 1, r.top() + (r.height() - h) / 2, w, h);
         p->setFont(hf);
-        paintKeyCap(p, cap, it->hint);
+        paintKeyCap(p, cap, it->hint, selected);
+        p->setFont(opt.font);
         r.setRight(cap.left() - 10);
     }
     const QList<int>& pos = model->positions(idx.row());
-    const int line = opt.fontMetrics.height();
+    const QColor titleColor = selected ? t.accentText : t.text;
+    QColor subColor = selected ? t.accentText : t.dimText;
+    if (selected)
+        subColor.setAlphaF(0.78);
+    const QColor hlColor = selected ? t.accentText : t.accent;
     if (it->subtitle.isEmpty()) {
-        drawHighlighted(p, r, it->title, pos, opt.font, t.text, t.accent);
+        drawHighlighted(p, r, it->title, pos, opt.font, titleColor, hlColor, selected);
+    } else if (it->rightSubtitle) {
+        QFont sub = sized(opt.font, TextSize::Small);
+        sub.setFeature("tnum", 1);
+        const QFontMetrics sfm(sub);
+        const int subW = qMin(sfm.horizontalAdvance(it->subtitle) + 4, r.width() * 2 / 5);
+        const QRect right(r.right() - subW + 1, r.top(), subW, r.height());
+        const QRect left(r.left(), r.top(), qMax(0, r.width() - subW - 14), r.height());
+        drawHighlighted(p, left, it->title, it->matchSubtitle ? QList<int>{} : pos, opt.font, titleColor, hlColor, selected);
+        p->setFont(sub);
+        p->setPen(subColor);
+        p->drawText(right, Qt::AlignRight | Qt::AlignVCenter, sfm.elidedText(it->subtitle, Qt::ElideLeft, right.width()));
     } else {
         // Title, then the subtitle (category or path) dimmed beside it.
         QFont sub = sized(opt.font, TextSize::Small);
@@ -203,9 +240,8 @@ void PopupDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QM
         const int titleWidth = qMin(fm.horizontalAdvance(it->title) + 2, r.width() * 4 / 5);
         const QRect first(r.left(), r.top(), titleWidth, r.height());
         const QRect second(r.left() + titleWidth + 12, r.top(), qMax(0, r.width() - titleWidth - 12), r.height());
-        drawHighlighted(p, first, it->title, it->matchSubtitle ? QList<int>{} : pos, opt.font, t.text, t.accent);
-        drawHighlighted(p, second, it->subtitle, it->matchSubtitle ? pos : QList<int>{}, sub, t.dimText, t.accent);
-        (void)line;
+        drawHighlighted(p, first, it->title, it->matchSubtitle ? QList<int>{} : pos, opt.font, titleColor, hlColor, selected);
+        drawHighlighted(p, second, it->subtitle, it->matchSubtitle ? pos : QList<int>{}, sub, subColor, hlColor, selected);
     }
     p->restore();
 }
@@ -215,19 +251,28 @@ void PopupDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QM
 FuzzyPopup::FuzzyPopup(QWidget* window) : QFrame(window)
 {
     makeFloating(this, QStringLiteral("fuzzyPopup"), QStringLiteral(
-        "QLineEdit { background: @base; color: @text; border: 1px solid @border; border-radius: 8px;"
-        "  padding: 7px 10px; }"
+        "#fuzzyTop { background: @header; border-bottom: 1px solid @border; }"
+        "QLineEdit { background: @base; color: @text; border: 2px solid @control; border-radius: 0;"
+        "  padding: 6px 10px; }"
         "QLineEdit:focus { border-color: @accent; }"
-        "QToolButton#mode { color: @accent; background: @base; border: 1px solid @border; border-radius: 8px;"
-        "  padding: 7px 10px; font-weight: 600; }"
-        "QToolButton#mode:hover { border-color: @accent; }"
-        "QListView { background: transparent; border: none; outline: none; }"
-        "QLabel { color: @dimText; }"));
+        "QToolButton#mode { color: @accent; background: @base; border: 2px solid @control; border-radius: 0;"
+        "  padding: 5px 10px; font-weight: 700; }"
+        "QToolButton#mode:hover { border-color: @text; }"
+        "QListView { background: @base; border: none; outline: none; }"
+        "#fuzzyFooter { background: @window; border-top: 1px solid @border; }"
+        "QLabel { color: @dimText; }"),
+                 true, true);
 
     auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(10, 10, 10, 8);
-    layout->setSpacing(8);
-    m_edit = new QLineEdit(this);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
+    m_top = new QWidget(this);
+    m_top->setObjectName(QStringLiteral("fuzzyTop"));
+    m_top->setAttribute(Qt::WA_StyledBackground);
+    auto* editRow = new QHBoxLayout(m_top);
+    editRow->setContentsMargins(10, 8, 10, 8);
+    editRow->setSpacing(6);
+    m_edit = new QLineEdit(m_top);
     m_edit->installEventFilter(this);
     // A little larger than the list. Relative, not "11pt" in the style:
     // macOS counts 72 points to the inch, where 11pt is smaller than its 13pt.
@@ -237,21 +282,23 @@ FuzzyPopup::FuzzyPopup(QWidget* window) : QFrame(window)
     else
         editFont.setPixelSize(qRound(editFont.pixelSize() * 1.1));
     m_edit->setFont(editFont);
-    m_mode = new QToolButton(this);
+    m_mode = new QToolButton(m_top);
     m_mode->setObjectName(QStringLiteral("mode"));
     m_mode->setFocusPolicy(Qt::NoFocus);
     m_mode->setCursor(Qt::PointingHandCursor);
     m_mode->setToolTip(tr("Tab switches between keys and searching by name"));
+    QFont mf = m_mode->font();
+    mf.setWeight(QFont::Bold);
+    mf.setCapitalization(QFont::AllUppercase);
+    m_mode->setFont(mf);
     m_mode->hide();
     // As wide as its wider word, so the field doesn't move when it switches.
     const QFontMetrics mfm(m_mode->font());
-    m_mode->setMinimumWidth(qMax(mfm.horizontalAdvance(tr("Key")), mfm.horizontalAdvance(tr("Search"))) + 26);
+    m_mode->setMinimumWidth(qMax(mfm.horizontalAdvance(tr("Key").toUpper()), mfm.horizontalAdvance(tr("Search").toUpper())) + 24);
     connect(m_mode, &QToolButton::clicked, this, [this] { setSearching(m_mode->text() != tr("Search")); });
-    auto* editRow = new QHBoxLayout;
-    editRow->setSpacing(6);
     editRow->addWidget(m_mode);
     editRow->addWidget(m_edit, 1);
-    layout->addLayout(editRow);
+    layout->addWidget(m_top);
     m_model = new PopupModel(this);
     m_list = new QListView(this);
     m_list->setModel(m_model);
@@ -271,8 +318,8 @@ FuzzyPopup::FuzzyPopup(QWidget* window) : QFrame(window)
     m_empty->hide();
     emptyLayout->addWidget(m_empty, 1, Qt::AlignCenter);
     layout->addWidget(m_list, 1);
-    m_footer = new QLabel(this);
-    m_footer->setWordWrap(true);  // never cut off
+    m_footer = new KeyHintBar(this);
+    m_footer->setObjectName(QStringLiteral("fuzzyFooter"));
     m_footer->hide();
     layout->addWidget(m_footer);
 
@@ -484,24 +531,24 @@ void FuzzyPopup::place()
     if (m_anchor && m_over) {  // the field opens up: ours exactly where it is, as tall and as wide
         const QRect field(m_anchor->mapTo(w, QPoint(0, 0)), m_anchor->size());
         m_edit->setFixedHeight(field.height());
-        m_list->setFixedHeight(qBound(40, listHeight + 4, qMax(120, w->height() - field.bottom() - 110)));
+        m_list->setFixedHeight(qBound(40, listHeight, qMax(120, w->height() - field.bottom() - 110)));
         // Room above the field may be less than the usual margin.
-        layout()->setContentsMargins(10, qBound(0, field.y() - 1, 10), 10, 8);
+        m_top->layout()->setContentsMargins(10, qBound(0, field.y() - 2, 8), 10, 8);
         // Measured, not assumed: borders and margins put our field where it lands.
-        resize(field.width() + 22, height());
+        resize(field.width() + 24, height());
         layout()->activate();
         const QRect ours(m_edit->mapTo(this, QPoint(0, 0)), m_edit->size());
         const int wide = QWidget::width() + field.width() - ours.width();
         setGeometry(field.x() - ours.x(), field.y() - ours.y(), wide, sizeHint().height());
         return;
     }
-    layout()->setContentsMargins(10, 10, 10, 8);
+    m_top->layout()->setContentsMargins(10, 8, 10, 8);
     if (m_anchor) {  // a drop-down under the field: a handful of rows, the rest scroll
         QPoint at = m_anchor->mapTo(w, QPoint(0, m_anchor->height() + 4));
         const int top = m_anchor->mapTo(w, QPoint(0, 0)).y() - 4;
         const bool above = w->height() - at.y() < top;  // near the bottom (the selection bar): open upwards
         const int maxList = (above ? top : w->height() - at.y()) - 110;
-        m_list->setFixedHeight(qBound(40, listHeight + 4, qMax(120, maxList)));
+        m_list->setFixedHeight(qBound(40, listHeight, qMax(120, maxList)));
         adjustSize();
         const int dw = qMin(480, w->width() - 20);
         const int h = sizeHint().height();
@@ -511,7 +558,7 @@ void FuzzyPopup::place()
         return;
     }
     const int topY = qMin(72, w->height() / 8);
-    m_list->setFixedHeight(qBound(40, listHeight + 4, qMax(120, w->height() - topY - 110)));
+    m_list->setFixedHeight(qBound(40, listHeight, qMax(120, w->height() - topY - 110)));
     adjustSize();
     setGeometry((w->width() - width) / 2, topY, width, sizeHint().height());
 }

@@ -5,6 +5,7 @@
 #include "core/Shelves.h"
 #include "core/Util.h"
 #include "ui/IconCache.h"
+#include "ui/KeyButton.h"
 #include "ui/Theme.h"
 
 #include <QApplication>
@@ -42,27 +43,35 @@ public:
     {
         const Theme& t = theme();
         p->save();
-        p->setRenderHint(QPainter::Antialiasing);
-        const QRect r = opt.rect.adjusted(2, 1, -2, -1);
-        if (opt.state & QStyle::State_Selected) {
-            p->setPen(Qt::NoPen);
-            p->setBrush(t.cursorActive);
-            p->drawRoundedRect(r, 6, 6);
+        const QRect r = opt.rect;
+        const bool selected = opt.state & QStyle::State_Selected;
+        const bool hovered = opt.state & QStyle::State_MouseOver;
+        if (selected) {
+            p->fillRect(r, t.accent);
+        } else if (hovered) {
+            p->fillRect(r, t.hover());
+        }
+        if (!selected) {
+            p->setPen(t.border);
+            p->drawLine(r.left(), r.bottom(), r.right(), r.bottom());
         }
         const int icon = opt.fontMetrics.height();
         const QIcon ic = idx.data(Qt::DecorationRole).value<QIcon>();
-        ic.paint(p, QRect(r.left() + 8, r.center().y() - icon / 2, icon, icon));
-        QRect text = r.adjusted(16 + icon, 0, -8, 0);
+        ic.paint(p, QRect(r.left() + 10, r.center().y() - icon / 2, icon, icon));
+        QRect text = r.adjusted(18 + icon, 0, -10, 0);
         const bool gone = idx.data(kGoneRole).toBool();
         QFont f = opt.font;
         f.setStrikeOut(gone);
         p->setFont(f);
         const QFontMetrics fm(f);
         const QString name = fm.elidedText(idx.data(Qt::DisplayRole).toString(), Qt::ElideMiddle, text.width() * 3 / 5);
-        p->setPen(gone ? t.dimText : t.text);
+        QColor subColor = selected ? t.accentText : t.dimText;
+        if (selected)
+            subColor.setAlphaF(0.78);
+        p->setPen(selected ? (gone ? subColor : t.accentText) : (gone ? t.dimText : t.text));
         p->drawText(text, Qt::AlignVCenter | Qt::AlignLeft, name);
         text.setLeft(text.left() + fm.horizontalAdvance(name) + 10);
-        p->setPen(t.dimText);
+        p->setPen(subColor);
         p->drawText(text, Qt::AlignVCenter | Qt::AlignLeft,
                     fm.elidedText(idx.data(kFolderRole).toString(), Qt::ElideMiddle, text.width()));
         p->restore();
@@ -130,32 +139,48 @@ private:
 ShelfPanel::ShelfPanel(QWidget* window) : QFrame(window)
 {
     makeFloating(this, QStringLiteral("shelfPanel"), QStringLiteral(
-        "QListWidget { background: transparent; border: none; outline: none; }"
-        "QLabel { color: @dimText; }"
-        "QLabel#shelfTitle { color: @text; font-weight: 600; }"
-        "QToolButton { color: @text; background: @base; border: 1px solid @border; border-radius: 8px; padding: 3px 10px; }"
-        "QToolButton:hover { border-color: @accent; }"
-        "QToolButton#shelfClose { background: transparent; border: none; color: @dimText; }"));
+        "#shelfHead { background: @header; border-bottom: 1px solid @border; }"
+        "QListWidget { background: @base; border: none; outline: none; }"
+        "#shelfActions { background: @header; border-top: 1px solid @border; }"
+        "#shelfHint { background: @window; border-top: 1px solid @border; }"
+        "QLabel#shelfTitle { color: @dimText; }"
+        "QToolButton { color: @text; background: transparent; border: 2px solid @control; border-radius: 0;"
+        "  padding: 2px 10px; font-weight: 700; }"
+        "QToolButton:hover { border-color: @text; }"
+        "QToolButton#shelfClose { padding: 1px 6px; color: @dimText; }"
+        "QToolButton#shelfClose:hover { color: @text; border-color: @text; }"));
 
     auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(10, 8, 8, 8);
-    layout->setSpacing(6);
-    auto* head = new QHBoxLayout;
-    m_title = new QLabel(this);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
+    auto* headWidget = new QWidget(this);
+    headWidget->setObjectName(QStringLiteral("shelfHead"));
+    headWidget->setAttribute(Qt::WA_StyledBackground);
+    auto* head = new QHBoxLayout(headWidget);
+    head->setContentsMargins(10, 7, 8, 7);
+    m_title = new QLabel(headWidget);
     m_title->setObjectName(QStringLiteral("shelfTitle"));
-    auto* closeButton = new QToolButton(this);
+    QFont caps = sized(m_title->font(), TextSize::Small);
+    caps.setWeight(QFont::Bold);
+    caps.setCapitalization(QFont::AllUppercase);
+    caps.setLetterSpacing(QFont::PercentageSpacing, 106);
+    m_title->setFont(caps);
+    auto* closeButton = new QToolButton(headWidget);
     closeButton->setObjectName(QStringLiteral("shelfClose"));
     closeButton->setText(QStringLiteral("✕"));
     closeButton->setToolTip(tr("Close (Esc)"));
     closeButton->setAccessibleName(tr("Close"));
     closeButton->setFocusPolicy(Qt::NoFocus);
+    closeButton->setCursor(Qt::PointingHandCursor);
     connect(closeButton, &QToolButton::clicked, this, &ShelfPanel::close);
     head->addWidget(m_title, 1);
     head->addWidget(closeButton);
-    layout->addLayout(head);
+    layout->addWidget(headWidget);
 
     m_list = new ShelfList(this);
     m_list->setItemDelegate(new ItemDelegate(m_list));
+    m_list->setMouseTracking(true);
+    m_list->viewport()->setAttribute(Qt::WA_Hover);
     m_list->setFocusPolicy(Qt::ClickFocus);  // opening it leaves the keys with the panels
     m_list->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     m_list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -165,14 +190,23 @@ ShelfPanel::ShelfPanel(QWidget* window) : QFrame(window)
     });
     layout->addWidget(m_list, 1);
 
-    auto* buttons = new QHBoxLayout;
-    buttons->setSpacing(4);
+    auto* actionsWidget = new QWidget(this);
+    actionsWidget->setObjectName(QStringLiteral("shelfActions"));
+    actionsWidget->setAttribute(Qt::WA_StyledBackground);
+    auto* buttons = new QHBoxLayout(actionsWidget);
+    buttons->setContentsMargins(10, 7, 10, 7);
+    buttons->setSpacing(6);
+    QFont btnCaps = font();
+    btnCaps.setWeight(QFont::Bold);
+    btnCaps.setCapitalization(QFont::AllUppercase);
     auto button = [&](const QString& text, const QString& tip, const QString& name, auto fn) {
-        auto* b = new QToolButton(this);
+        auto* b = new QToolButton(actionsWidget);
         b->setText(text);
+        b->setFont(btnCaps);
         b->setToolTip(tip);
         b->setObjectName(name);
         b->setFocusPolicy(Qt::NoFocus);
+        b->setCursor(Qt::PointingHandCursor);
         connect(b, &QToolButton::clicked, this, fn);
         buttons->addWidget(b);
     };
@@ -183,10 +217,11 @@ ShelfPanel::ShelfPanel(QWidget* window) : QFrame(window)
     buttons->addStretch(1);
     button(tr("Clear"), tr("Take everything off this shelf (the files stay)"), QStringLiteral("shelfClear"),
            [this] { Shelves::instance().clear(m_shelf); });
-    layout->addLayout(buttons);
-    auto* hint = new QLabel(tr("Drag files in or out   ·   Enter: copy here   ·   Shift+Enter: move here   ·   "
-                               "1–%1: another shelf   ·   Del: take off").arg(Shelves::kCount), this);
-    hint->setWordWrap(true);
+    layout->addWidget(actionsWidget);
+    auto* hint = new KeyHintBar(this);
+    hint->setObjectName(QStringLiteral("shelfHint"));
+    hint->setText(tr("Drag files in or out   ·   Enter: copy here   ·   Shift+Enter: move here   ·   "
+                     "1–%1: another shelf   ·   Del: take off").arg(Shelves::kCount));
     layout->addWidget(hint);
 
     connect(&Shelves::instance(), &Shelves::changed, this, [this] {

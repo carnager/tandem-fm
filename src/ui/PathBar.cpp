@@ -4,6 +4,7 @@
 #include "core/Remote.h"
 #include "core/Util.h"
 #include "ui/IconCache.h"
+#include "ui/KeyButton.h"
 #include "ui/Theme.h"
 
 #include <QAbstractListModel>
@@ -220,14 +221,16 @@ public:
             return;
         const Theme& t = theme();
         p->save();
-        p->setRenderHint(QPainter::Antialiasing);
-        if (opt.state & (QStyle::State_Selected | QStyle::State_MouseOver)) {
-            QColor fill = t.cursorActive;
-            if (!(opt.state & QStyle::State_Selected))
-                fill.setAlphaF(fill.alphaF() * 0.5);
-            p->setPen(Qt::NoPen);
-            p->setBrush(fill);
-            p->drawRoundedRect(QRectF(opt.rect).adjusted(4, 1, -4, -1), 6, 6);
+        const bool selected = opt.state & QStyle::State_Selected;
+        const bool hovered = opt.state & QStyle::State_MouseOver;
+        if (selected) {
+            p->fillRect(opt.rect, t.accent);
+        } else if (hovered) {
+            p->fillRect(opt.rect, t.hover());
+        }
+        if (!selected) {
+            p->setPen(t.border);
+            p->drawLine(opt.rect.left(), opt.rect.bottom(), opt.rect.right(), opt.rect.bottom());
         }
         QRect r = opt.rect.adjusted(10, 4, -10, -4);
         if (!m_folderIcon.isNull()) {
@@ -242,15 +245,17 @@ public:
         layout.setTextOption(one);
         if (shown == m->name && m->matchStart >= 0 && m->matchLen > 0) {
             QTextCharFormat fmt;
-            fmt.setForeground(t.accent);
+            fmt.setForeground(selected ? t.accentText : t.accent);
             fmt.setFontWeight(QFont::Bold);
+            if (selected)
+                fmt.setFontUnderline(true);
             layout.setFormats({{m->matchStart, m->matchLen, fmt}});
         }
         layout.beginLayout();
         QTextLine line = layout.createLine();
         line.setLineWidth(r.width());
         layout.endLayout();
-        p->setPen(t.text);
+        p->setPen(selected ? t.accentText : t.text);
         layout.draw(p, QPointF(r.left(), r.top() + (r.height() - line.height()) / 2));
         p->restore();
     }
@@ -382,11 +387,12 @@ void PathBar::ensurePopup()
     m_popup = new QFrame(win);
     m_popup->setFocusPolicy(Qt::NoFocus);
     makeFloating(m_popup, QStringLiteral("pathComplete"), QStringLiteral(
-        "QListView { background: transparent; border: none; outline: none; }"
-        "QLabel { color: @dimText; }"));
+        "QListView { background: @base; border: none; outline: none; }"
+        "#pathHint { background: @window; border-top: 1px solid @border; }"),
+                 true, true);
     auto* layout = new QVBoxLayout(m_popup);
-    layout->setContentsMargins(6, 6, 6, 6);
-    layout->setSpacing(4);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
     m_completeModel = new PathCompleteModel(m_popup);
     m_list = new QListView(m_popup);
     m_list->setModel(m_completeModel);
@@ -404,15 +410,10 @@ void PathBar::ensurePopup()
             acceptRow(idx.row(), true);
     });
     layout->addWidget(m_list, 1);
-    m_popupHint = new QLabel(tr("Tab: complete   ·   ↑↓: pick   ·   Enter: open"), m_popup);
-    m_popupHint->setContentsMargins(8, 2, 8, 2);
-    auto updateHintFont = [this] {
-        if (m_popupHint)
-            m_popupHint->setFont(sized(font(), TextSize::Small));
-    };
-    updateHintFont();
-    connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, m_popup, [this, updateHintFont] {
-        updateHintFont();
+    m_popupHint = new KeyHintBar(m_popup);
+    m_popupHint->setObjectName(QStringLiteral("pathHint"));
+    m_popupHint->setText(tr("Tab: complete   ·   ↑↓: pick   ·   Enter: open"));
+    connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, m_popup, [this] {
         if (m_popup && m_popup->isVisible())
             placePopup();
     });
@@ -433,12 +434,12 @@ void PathBar::placePopup()
     }
     const int rowH = m_list->sizeHintForRow(0);
     const int visible = qMin(count, kVisibleRows);
-    const int listH = visible * (rowH > 0 ? rowH : fontMetrics().height() + 12) + 4;
-    const int hintH = m_popupHint ? m_popupHint->sizeHint().height() + 4 : 0;
-    const int totalH = listH + hintH + 14;
     const int minW = qRound(280 * interfaceScale());
     const int maxW = qMax(120, m_popupWindow->width() - 16);
     const int w = qMin(qMax(width(), minW), maxW);
+    const int listH = visible * (rowH > 0 ? rowH : fontMetrics().height() + 12);
+    const int hintH = m_popupHint ? m_popupHint->heightForWidth(w - 4) : 0;
+    const int totalH = listH + hintH + 4;  // 2px frame top and bottom
 
     const QPoint below = mapTo(m_popupWindow, QPoint(0, height() + 2));
     const int x = qBound(8, below.x(), qMax(8, m_popupWindow->width() - w - 8));
