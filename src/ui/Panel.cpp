@@ -99,7 +99,7 @@ protected:
         const QFontMetrics fm(labelFont(font()));
         const int icon = tabIcon(index).isNull() ? 0 : iconSize().width() + 6;
         // number cell, 10 before the name, the name, 10 after it, the gap to the next block
-        const int w = numberWidth(n) + 10 + icon + qMin(fm.horizontalAdvance(label) + 2, 200) + 10 + kGap;  // + 2: rounding
+        const int w = 3 + numberWidth(n) + 10 + icon + qMin(fm.horizontalAdvance(label) + 2, 200) + 10 + kGap;  // + 2: rounding
         return {w, fm.height() + 12};
     }
     QSize minimumTabSizeHint(int index) const override { return tabSizeHint(index); }  // scrolls when tight
@@ -120,7 +120,7 @@ protected:
             p.drawRect(QRectF(r).adjusted(1, 1, -1, -1));
             int x = r.left();
             if (const int nw = numberWidth(n)) {
-                const QRect cell(r.left(), r.top(), nw, r.height());
+                const QRect cell(r.left() + 3, r.top() + 3, nw, r.height() - 6);  // inside the frame
                 p.fillRect(cell, open ? (panelActive ? t.accent : t.control) : t.border);
                 p.setFont(numberFont(font()));
                 p.setPen(open ? (panelActive ? t.accentText : t.text) : t.dimText);
