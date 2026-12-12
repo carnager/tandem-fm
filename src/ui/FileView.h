@@ -55,6 +55,9 @@ public:
     QString dropText() const { return m_dropText; }  // for tests
     static void setInactiveDim(double amount);
     static double inactiveDim();
+    static void setHighlightActiveHeader(bool on);
+    static bool highlightActiveHeader();
+    void updateHeaderStyle();
     // Zoom of the file lists, in percent (both panels alike).
     static constexpr int kMinZoom = 80, kMaxZoom = 180, kZoomStep = 10;
     static constexpr int kRowInset = 0;      // rows span the list, lines between them
@@ -142,7 +145,6 @@ protected:
     void resizeEvent(QResizeEvent* e) override;
 
 private:
-    void updateHeaderStyle();
     QWidget* m_headerCap = nullptr;  // above the scroll bar, beside the column header
     friend class ThumbGrid;
     void moveCursorBy(int delta);

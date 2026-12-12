@@ -940,6 +940,17 @@ QWidget* SettingsDialog::appearancePage()
                           m_window->repaintFileViews();
                       }),
              tr("Makes it easier to see which panel the keys go to."));
+    auto* activeHeader = new QCheckBox(tr("Highlight the active panel's header"), this);
+    activeHeader->setObjectName(QStringLiteral("activeHeader"));
+    activeHeader->setChecked(FileView::highlightActiveHeader());
+    connect(activeHeader, &QCheckBox::toggled, this, [this](bool on) {
+        QSettings().setValue(QStringLiteral("view/highlightActiveHeader"), on);
+        FileView::setHighlightActiveHeader(on);
+        m_window->updatePanelHeaders();
+    });
+    page.add(QString(), activeHeader,
+             tr("When off, both panels use the quiet path and column headers; only the border shows which panel is active."),
+             true);
 
     page.section(tr("Window & preview"));
     page.add(withKey(tr("Preview"), "preview"),

@@ -864,6 +864,61 @@ private slots:
         QCOMPARE(m_right->view()->fade(), 0.3);
     }
 
+    void activeHeaderHighlight()
+    {
+        auto restore = qScopeGuard([this] {
+            FileView::setHighlightActiveHeader(true);
+            QSettings().remove("view/highlightActiveHeader");
+            m_left->updateActiveStyle();
+            m_right->updateActiveStyle();
+            m_left->view()->setFocus();
+            (void)QTest::qWaitFor([this] { return m_left->isActive(); }, 2000);
+        });
+        m_left->view()->setFocus();
+        QTRY_VERIFY(m_left->isActive());
+        QVERIFY(!m_right->isActive());
+
+        auto* leftPath = m_left->findChild<QWidget*>("panelHeader");
+        auto* rightPath = m_right->findChild<QWidget*>("panelHeader");
+        QVERIFY(leftPath && rightPath);
+        auto styleOf = [](QWidget* w) { return w->property("tandemStyle").toString(); };
+
+        // Default: active panel's path and column headers are highlighted; inactive panel's are quiet.
+        QVERIFY(FileView::highlightActiveHeader());
+        QVERIFY(styleOf(leftPath).contains("#panelHeader { background: @accent; }"));
+        QVERIFY(styleOf(m_left->view()->header()).contains("QHeaderView { background: @text;"));
+        QVERIFY(styleOf(rightPath).contains("#panelHeader { background: @header; }"));
+        QVERIFY(styleOf(m_right->view()->header()).contains("QHeaderView { background: @header;"));
+
+        // Turning the Appearance checkbox off switches both headers on the active panel to the quiet style live.
+        SettingsDialog dlg(m_window.get());
+        auto* box = dlg.findChild<QCheckBox*>("activeHeader");
+        QVERIFY(box);
+        QVERIFY(box->isChecked());
+        box->setChecked(false);
+        QVERIFY(!FileView::highlightActiveHeader());
+        QCOMPARE(QSettings().value("view/highlightActiveHeader").toBool(), false);
+        QVERIFY(styleOf(leftPath).contains("#panelHeader { background: @header; }"));
+        QVERIFY(styleOf(m_left->view()->header()).contains("QHeaderView { background: @header;"));
+        QVERIFY(styleOf(rightPath).contains("#panelHeader { background: @header; }"));
+        QVERIFY(styleOf(m_right->view()->header()).contains("QHeaderView { background: @header;"));
+
+        // Switching the active panel keeps both panels' headers quiet.
+        m_right->view()->setFocus();
+        QTRY_VERIFY(m_right->isActive());
+        QVERIFY(styleOf(rightPath).contains("#panelHeader { background: @header; }"));
+        QVERIFY(styleOf(m_right->view()->header()).contains("QHeaderView { background: @header;"));
+
+        // Turning it back on highlights the active panel's headers again.
+        box->setChecked(true);
+        QVERIFY(FileView::highlightActiveHeader());
+        QCOMPARE(QSettings().value("view/highlightActiveHeader").toBool(), true);
+        QVERIFY(styleOf(rightPath).contains("#panelHeader { background: @accent; }"));
+        QVERIFY(styleOf(m_right->view()->header()).contains("QHeaderView { background: @text;"));
+        QVERIFY(styleOf(leftPath).contains("#panelHeader { background: @header; }"));
+        QVERIFY(styleOf(m_left->view()->header()).contains("QHeaderView { background: @header;"));
+    }
+
     // Ctrl+= / Ctrl+wheel / Ctrl+0: bigger rows in both lists, remembered.
     void listZoom()
     {

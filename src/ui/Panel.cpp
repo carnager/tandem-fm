@@ -1768,9 +1768,10 @@ void Panel::updateActiveStyle()
     setThemeStyle(m_tabRow, QStringLiteral("#tabRow { background: transparent; }"));
     m_tabBar->setProperty("panelActive", m_active);
     m_tabBar->update();
-    // The active panel's path sits on a bar in the accent colour: which panel
-    // the keys go to is plain from across the room.
-    setThemeStyle(m_header, m_active ? QStringLiteral(
+    // The active panel's path sits on a bar in the accent colour (unless turned
+    // off in Appearance): which panel the keys go to is plain from across the room.
+    const bool lit = m_active && FileView::highlightActiveHeader();
+    setThemeStyle(m_header, lit ? QStringLiteral(
         "#panelHeader { background: @accent; }"
         "QLineEdit { background: transparent; color: @accentText; font-weight: 600; }"
         "QToolButton#crumb { color: @accentText; border: 1px solid transparent; padding: 1px 3px; border-radius: 0; font-weight: 700; }"
@@ -1782,7 +1783,7 @@ void Panel::updateActiveStyle()
         "QToolButton#star { color: @accentText; border: none; padding: 1px 6px; border-radius: 3px; }"
         "QToolButton#star:hover { border: 1px solid @accentText; }"
         "QToolButton#star[on=\"true\"] { color: @accentText; }")
-                                           : QStringLiteral(
+                                : QStringLiteral(
         "#panelHeader { background: @header; }"
         "QLineEdit { background: transparent; color: @text; font-weight: 600; }"
         "QToolButton#crumb { color: @text; border: 1px solid transparent; padding: 1px 3px; border-radius: 0; font-weight: 700; }"
@@ -1794,8 +1795,9 @@ void Panel::updateActiveStyle()
         "QToolButton#star { color: @dimText; border: none; padding: 1px 6px; border-radius: 3px; }"
         "QToolButton#star:hover { color: @text; }"
         "QToolButton#star[on=\"true\"] { color: @accent; }"));
-    m_freeLabel->setProperty("onAccent", m_active);
+    m_freeLabel->setProperty("onAccent", lit);
     m_freeLabel->update();
+    m_view->updateHeaderStyle();
     updateMountIcon();
 }
 
@@ -1803,7 +1805,7 @@ void Panel::updateActiveStyle()
 void Panel::updateMountIcon()
 {
     DirTab* t = tab();
-    const QColor c = m_active ? theme().accentText : theme().text;
+    const QColor c = (m_active && FileView::highlightActiveHeader()) ? theme().accentText : theme().text;
     m_mountButton->setIcon(t && t->inArchive()  ? IconCache::glyph("package-x-generic", "application-x-archive", c)
                            : t && t->isRemote() ? IconCache::glyph("network-server", "folder-remote", c)
                                                 : IconCache::glyph("drive-harddisk", "folder", c));

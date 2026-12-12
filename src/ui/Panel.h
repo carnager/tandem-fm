@@ -47,6 +47,7 @@ public:
     bool hasSelectionOverride() const { return !m_override.isEmpty(); }
     bool isActive() const { return m_active; }
     void setActive(bool active);
+    void updateActiveStyle();
 
     void navigate(const QString& path, const QString& focus = {});
     void refresh();
@@ -173,7 +174,6 @@ private:
     void updateStar();  // ☆ or ★ and the key, for this folder
     void updateStatus();
     void updateMountIcon();
-    void updateActiveStyle();
     void applyDefaultColumns();
     void applyColumnLayout();  // m_columnLayout, over the defaults
     void syncSortIndicator();

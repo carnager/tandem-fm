@@ -2143,6 +2143,12 @@ void MainWindow::repaintFileViews()
     }
 }
 
+void MainWindow::updatePanelHeaders()
+{
+    for (Panel* p : {m_left, m_right})
+        p->updateActiveStyle();
+}
+
 void MainWindow::setIconTheme(const QString& id)
 {
     QSettings().setValue(QStringLiteral("view/iconTheme"), id);
@@ -3895,6 +3901,8 @@ void MainWindow::loadSettings(const QStringList& startPaths)
     m_left->setVimKeys(vimKeys);
     m_right->setVimKeys(vimKeys);
     FileView::setInactiveDim(s.value(QStringLiteral("view/inactiveDim"), 0).toInt() / 100.0);
+    FileView::setHighlightActiveHeader(s.value(QStringLiteral("view/highlightActiveHeader"), true).toBool());
+    updatePanelHeaders();
     FileView::setDropMoves(s.value(QStringLiteral("input/dropMoves"), false).toBool(),
                            s.value(QStringLiteral("input/dropMovesSameDrive"), true).toBool());
     FileModel::setRelativeDates(s.value(QStringLiteral("view/relativeDates"), true).toBool());

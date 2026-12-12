@@ -5854,6 +5854,14 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Die genaue Zeit steht immer im Tooltip.</translation>
     </message>
     <message>
+        <source>Highlight the active panel&apos;s header</source>
+        <translation>Kopfzeile des aktiven Panels hervorheben</translation>
+    </message>
+    <message>
+        <source>When off, both panels use the quiet path and column headers; only the border shows which panel is active.</source>
+        <translation>Wenn aus, nutzen beide Panels die ruhige Pfad- und Spaltenleiste; nur der Rahmen zeigt das aktive Panel.</translation>
+    </message>
+    <message>
         <source>Window &amp; preview</source>
         <translation>Fenster &amp; Vorschau</translation>
     </message>

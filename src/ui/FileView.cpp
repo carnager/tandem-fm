@@ -192,6 +192,7 @@ void FileDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QMo
 
 namespace {
 double g_inactiveDim = 0.0;
+bool g_highlightActiveHeader = true;
 bool g_dropMoves = false;
 bool g_dropSameDriveOnly = true;
 int g_listZoom = 100;
@@ -375,6 +376,16 @@ double FileView::inactiveDim()
     return g_inactiveDim;
 }
 
+void FileView::setHighlightActiveHeader(bool on)
+{
+    g_highlightActiveHeader = on;
+}
+
+bool FileView::highlightActiveHeader()
+{
+    return g_highlightActiveHeader;
+}
+
 QWidget* FileDelegate::createEditor(QWidget* parent, const QStyleOptionViewItem&, const QModelIndex&) const
 {
     auto* ed = new QLineEdit(parent);
@@ -503,27 +514,29 @@ void FileView::setActive(bool active)
     viewport()->update();
 }
 
-// The active list's column header is a bar in the text colour, the other's
-// a quiet one; lines between the columns run on down through the rows.
+// The active list's column header is a bar in the text colour (unless turned
+// off in Appearance), the other's a quiet one; lines between the columns run on
+// down through the rows.
 void FileView::updateHeaderStyle()
 {
-    setThemeStyle(header(), m_active ? QStringLiteral(
+    const bool lit = m_active && g_highlightActiveHeader;
+    setThemeStyle(header(), lit ? QStringLiteral(
         "QHeaderView { background: @text; border: none; }"
         "QHeaderView::section { background: @text; color: @base; border: none; border-left: 1px solid @dimText;"
         "  padding: 5px 8px 6px 8px; font-weight: 700; }"
         "QHeaderView::section:first { border-left: none; padding-left: 10px; }"
         "QHeaderView::section:last { padding-right: 10px; }")
-                                     : QStringLiteral(
+                                : QStringLiteral(
         "QHeaderView { background: @header; border: none; border-bottom: 1px solid @border; }"
         "QHeaderView::section { background: @header; color: @dimText; border: none; border-left: 1px solid @border;"
         "  padding: 5px 8px 6px 8px; font-weight: 700; }"
         "QHeaderView::section:first { border-left: none; padding-left: 10px; }"
         "QHeaderView::section:last { padding-right: 10px; }"
         "QHeaderView::section:hover { color: @text; }"));
-    setThemeStyle(m_headerCap, m_active ? QStringLiteral("QWidget { background: @text; }")
-                                        : QStringLiteral("QWidget { background: @header; border-bottom: 1px solid @border; }"));
+    setThemeStyle(m_headerCap, lit ? QStringLiteral("QWidget { background: @text; }")
+                                   : QStringLiteral("QWidget { background: @header; border-bottom: 1px solid @border; }"));
     QPalette pal = header()->palette();  // the sort arrow takes its colour from here
-    const QColor arrow = m_active ? theme().base : theme().dimText;
+    const QColor arrow = lit ? theme().base : theme().dimText;
     for (auto role : {QPalette::ButtonText, QPalette::WindowText, QPalette::Text})
         pal.setColor(role, arrow);
     header()->setPalette(pal);
