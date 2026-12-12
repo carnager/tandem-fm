@@ -104,6 +104,7 @@
 #include <QInputDialog>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QProcess>
 #include <QPushButton>
 #include <QStandardPaths>
 #include <QTemporaryDir>
@@ -5654,7 +5655,52 @@ private slots:
         QSignalSpy xClosed(&x, &PickWindow::closed);
         QTest::keyClick(x.edit(), Qt::Key_Escape);
         QCOMPARE(xClosed.size(), 1);
+        // --pick --shelf N puts shelf N first in Places, and updates live on shelf changes.
+        Shelves::instance().clear(1);
+        Shelves::instance().clear(3);
+        Shelves::instance().add(1, {L("pick-src/old.txt")});
+        Shelves::instance().add(3, {L("pick-src/new.txt")});
+        PickRequest pref;
+        pref.shelf = 3;
+        PickWindow ps(pref);
+        ps.show();
+        const auto psRow = [&](int r) { return static_cast<PopupModel*>(ps.list()->model())->item(r); };
+        QCOMPARE(psRow(0)->key, L("pick-src/new.txt"));
+        QCOMPARE(psRow(0)->section, QStringLiteral("Shelf 3"));
+        Shelves::instance().clear(3);
+        QTRY_COMPARE(psRow(0)->key, L("pick-src/old.txt"));
+        Shelves::instance().clear(1);
         Shelves::instance().clear(2);
+
+        // Headless shelf CLI flags: --shelve, --shelves [--counts|N], --clear-shelves [N...].
+        QTemporaryDir cliCfg;
+        auto runCli = [&](const QStringList& args, QString* out = nullptr) {
+            QProcess p;
+            p.start(QStringLiteral(TANDEM_BIN), QStringList{QStringLiteral("--config-dir"), cliCfg.path()} + args);
+            if (!p.waitForFinished(10000))
+                return -1;
+            if (out)
+                *out = QString::fromUtf8(p.readAllStandardOutput());
+            return p.exitStatus() == QProcess::NormalExit ? p.exitCode() : -1;
+        };
+        QString out;
+        QCOMPARE(runCli({QStringLiteral("--shelve"), QStringLiteral("--shelf"), QStringLiteral("2"), L("pick-src/old.txt")}, &out), 0);
+        QCOMPARE(runCli({QStringLiteral("--shelve"), QStringLiteral("--shelf=4"), L("pick-src/new.txt")}, &out), 0);
+        QCOMPARE(runCli({QStringLiteral("--shelves"), QStringLiteral("--counts")}, &out), 0);
+        QCOMPARE(out, QStringLiteral("1\t0\n2\t1\n3\t0\n4\t1\n"));
+        QCOMPARE(runCli({QStringLiteral("--shelves"), QStringLiteral("2")}, &out), 0);
+        QCOMPARE(out.trimmed(), L("pick-src/old.txt"));
+        QCOMPARE(runCli({QStringLiteral("--shelves")}, &out), 0);
+        QCOMPARE(out, QStringLiteral("2\t%1\n4\t%2\n").arg(L("pick-src/old.txt"), L("pick-src/new.txt")));
+        QCOMPARE(runCli({QStringLiteral("--clear-shelves"), QStringLiteral("2")}, &out), 0);
+        QCOMPARE(runCli({QStringLiteral("--shelves"), QStringLiteral("--counts")}, &out), 0);
+        QCOMPARE(out, QStringLiteral("1\t0\n2\t0\n3\t0\n4\t1\n"));
+        QCOMPARE(runCli({QStringLiteral("--clear-shelves")}, &out), 0);
+        QCOMPARE(runCli({QStringLiteral("--shelves")}, &out), 0);
+        QVERIFY(out.isEmpty());
+        QCOMPARE(runCli({QStringLiteral("--clear-shelves"), QStringLiteral("9")}), 2);
+        QCOMPARE(runCli({QStringLiteral("--shelves"), QStringLiteral("9")}), 2);
+        QCOMPARE(runCli({QStringLiteral("--pick"), QStringLiteral("--shelf"), QStringLiteral("9")}), 2);
     }
 
     // The picker as other apps' file dialog (tandem-fm --portal): Enter hands

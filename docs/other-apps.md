@@ -20,7 +20,8 @@ folders and mounted drives:
 - Ctrl+Q shows a preview (Shift+PgUp/PgDn scrolls it, Ctrl+I shows details).
 
 `tandem-fm --pick ~/Downloads` starts in a folder, and given a file, on that
-file. Give it a shortcut in your desktop's settings; in niri, for example:
+file. `tandem-fm --pick --shelf N` puts shelf `N` (1–4) at the top of Places.
+Give it a shortcut in your desktop's settings; in niri, for example:
 
 ```kdl
 Mod+P { spawn "tandem-fm" "--pick"; }
@@ -32,6 +33,12 @@ Mod+P { spawn "tandem-fm" "--pick"; }
 (the last one used, if no number is given) without opening a window. An open
 Tandem shows them on its shelf bar at once, so a script, a launcher or a drop
 zone can collect files for later.
+
+- `tandem-fm --shelves` lists shelved paths as `N<tab>PATH` across shelves 1–4.
+- `tandem-fm --shelves N` prints only the paths on shelf `N`, one per line.
+- `tandem-fm --shelves --counts` prints `N<tab>COUNT` for each of shelves 1–4.
+- `tandem-fm --clear-shelves [N…]` clears the given shelves (or all shelves
+  when no number is passed). The files themselves are untouched.
 
 ## Open and save dialogs
 

@@ -35,6 +35,7 @@ struct PickRequest {
     QString acceptLabel;
     QString folder;  // where to start; empty: the places (saving: home)
     QString name;    // saving: the name suggested
+    int shelf = 0;   // 1–4: put this shelf first in Places
     struct Filter {
         QString name;
         QStringList globs;      // "*.png"

@@ -675,6 +675,11 @@ PickWindow::PickWindow(const PickRequest& request) : m_request(request)
         if (m_folder.isEmpty() && m_typed.isEmpty())
             fillPlaces();
     });
+    Shelves::instance().followFile();
+    connect(&Shelves::instance(), &Shelves::changed, this, [this] {
+        if (m_folder.isEmpty() && m_typed.isEmpty())
+            fillPlaces();
+    });
     connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, this, [this] {
         applyStyle();
         updateIcons();
@@ -1043,7 +1048,10 @@ void PickWindow::fillPlaces()
     updateNav();
     QStringList shelved;
     const bool files = m_request.kind == PickRequest::Kind::Drag || m_request.kind == PickRequest::Kind::Open;
-    for (int shelf : files ? Shelves::instance().used() : QList<int>())
+    QList<int> shelves = files ? Shelves::instance().used() : QList<int>();
+    if (m_request.shelf > 0 && shelves.removeOne(m_request.shelf))
+        shelves.prepend(m_request.shelf);
+    for (int shelf : std::as_const(shelves))
         for (const QString& path : Shelves::instance().items(shelf)) {
             if (isRemoteLocation(path))
                 continue;
@@ -1052,7 +1060,7 @@ void PickWindow::fillPlaces()
             it.subtitle = tildePath(parentPath(path));
             it.key = path;
             it.section = tr("Shelf %1").arg(shelf);
-            it.bonus = 20;
+            it.bonus = shelf == m_request.shelf ? 30 : 20;
             FileEntry e;
             e.name = it.title;
             it.icon = IconCache::forEntry(e);
