@@ -195,6 +195,7 @@ private:
     SortSpec m_sort;
 
     QTabBar* m_tabBar;
+    QWidget* m_tabRow;  // the strip the tabs sit on
     QWidget* m_header;
     QToolButton* m_mountButton;
     QToolButton* m_star;

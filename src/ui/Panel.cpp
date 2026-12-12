@@ -164,17 +164,19 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     m_tabBar->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(m_tabBar, &QWidget::customContextMenuRequested, this, &Panel::showTabMenu);
     connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, this, &Panel::updateTabTitles);  // the pin's colour
-    setThemeStyle(m_tabBar, QStringLiteral(
-        "QTabBar { background: transparent; }"
-        "QTabBar::tab { background: transparent; color: @dimText; padding: 4px 12px; margin: 4px 4px 0 0;"
-        "  border: 2px solid @border; border-bottom: none; font-weight: 700; max-width: 220px; }"
-        "QTabBar::tab:selected { color: @text; background: @header; border-color: @control; }"
-        "QTabBar::tab:hover:!selected { color: @text; }"));
-    {  // always there: the tabs, and a button for one more
+    // Inside the card's frame (3px on the active panel).
+    auto* body = new QVBoxLayout;
+    body->setContentsMargins(3, 3, 3, 3);
+    body->setSpacing(0);
+    layout->addLayout(body, 1);
+    {  // always there: a strip across the panel with the tabs, and a button for one more
         auto* row = new QWidget(this);
+        m_tabRow = row;
+        row->setObjectName(QStringLiteral("tabRow"));
+        row->setAttribute(Qt::WA_StyledBackground);
         auto* rl = new QHBoxLayout(row);
-        rl->setContentsMargins(0, 0, 6, 0);
-        rl->setSpacing(2);
+        rl->setContentsMargins(5, 5, 6, 5);
+        rl->setSpacing(4);
         rl->addWidget(m_tabBar);
         auto* plus = new QToolButton(row);
         plus->setObjectName(QStringLiteral("newTab"));
@@ -184,8 +186,9 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
         plus->setAutoRaise(true);
         plus->setFocusPolicy(Qt::NoFocus);
         setThemeStyle(plus, QStringLiteral(
-            "QToolButton { color: @dimText; border: none; border-radius: 3px; padding: 1px 8px; margin-top: 4px; }"
-            "QToolButton:hover { color: @text; background: @altBase; }"));
+            "QToolButton { color: @dimText; background: @border; border: none; border-radius: 0; padding: 3px 9px;"
+            "  font-weight: 700; }"
+            "QToolButton:hover { color: @text; background: @control; }"));
         connect(plus, &QToolButton::clicked, this, [this] {
             addTab(path());
             if (m_tabs.size() > 0)
@@ -193,13 +196,8 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
         });
         rl->addWidget(plus);
         rl->addStretch(1);
-        layout->addWidget(row);
+        body->addWidget(row);
     }
-    // Inside the card's frame (3px on the active panel); the tabs above sit on its edge.
-    auto* body = new QVBoxLayout;
-    body->setContentsMargins(3, 0, 3, 3);
-    body->setSpacing(0);
-    layout->addLayout(body, 1);
 
     m_header = new QWidget(this);
     m_header->setObjectName(QStringLiteral("panelHeader"));
@@ -1669,6 +1667,16 @@ void Panel::setActive(bool active)
 
 void Panel::updateActiveStyle()
 {
+    // Tabs are square buttons on a strip; the open one is inverted, like the
+    // column header, in the active panel, and quietly raised in the other.
+    setThemeStyle(m_tabRow, QStringLiteral("#tabRow { background: @header; border-bottom: 1px solid @border; }"));
+    setThemeStyle(m_tabBar, QStringLiteral(
+        "QTabBar { background: transparent; }"
+        "QTabBar::tab { background: @border; color: @dimText; padding: 3px 11px; margin: 0 4px 0 0; border: none;"
+        "  border-radius: 0; font-weight: 700; max-width: 220px; }"
+        "QTabBar::tab:hover:!selected { color: @text; background: @control; }") +
+                              (m_active ? QStringLiteral("QTabBar::tab:selected { background: @text; color: @base; }")
+                                        : QStringLiteral("QTabBar::tab:selected { background: @control; color: @text; }")));
     // The active panel's path sits on a bar in the accent colour: which panel
     // the keys go to is plain from across the room.
     setThemeStyle(m_header, m_active ? QStringLiteral(
@@ -1718,9 +1726,7 @@ void Panel::paintEvent(QPaintEvent*)
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     const double w = m_active ? 3 : 2;
-    // The card's top edge runs along the foot of the tabs.
-    const double top = m_tabBar->mapTo(this, QPoint(0, m_tabBar->height())).y();
-    const QRectF card = QRectF(rect()).adjusted(kCardInset + w / 2, top + w / 2, -kCardInset - w / 2, -kCardInset - w / 2);
+    const QRectF card = QRectF(rect()).adjusted(kCardInset + w / 2, kCardInset + w / 2, -kCardInset - w / 2, -kCardInset - w / 2);
     p.setPen(QPen(m_active ? t.accent : t.control, w));
     p.setBrush(t.base);
     p.drawRoundedRect(card, kCardRadius, kCardRadius);
