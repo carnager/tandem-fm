@@ -72,6 +72,85 @@ public:
     }
 
 protected:
+    // Tabs drawn like the keys in the bottom bar: a square block, the tab's
+    // number (its key) in a cell of its own, then the folder.
+    static QFont numberFont(const QFont& base)
+    {
+        QFont f = sized(base, TextSize::Badge);
+        f.setWeight(QFont::Bold);
+        return f;
+    }
+    static QFont labelFont(const QFont& base)
+    {
+        QFont f = base;
+        f.setWeight(QFont::Bold);
+        return f;
+    }
+    static std::pair<QString, QString> parts(const QString& text)  // "3  Music" → 3, Music
+    {
+        const int gap = int(text.indexOf(QStringLiteral("  ")));
+        return gap < 0 ? std::pair{QString(), text} : std::pair{text.left(gap), text.mid(gap + 2)};
+    }
+    static constexpr int kGap = 5;
+    int numberWidth(const QString& n) const { return n.isEmpty() ? 0 : QFontMetrics(numberFont(font())).horizontalAdvance(n) + 18; }
+    QSize tabSizeHint(int index) const override
+    {
+        const auto [n, label] = parts(tabText(index));
+        const QFontMetrics fm(labelFont(font()));
+        const int icon = tabIcon(index).isNull() ? 0 : iconSize().width() + 6;
+        // number cell, 10 before the name, the name, 10 after it, the gap to the next block
+        const int w = numberWidth(n) + 10 + icon + qMin(fm.horizontalAdvance(label) + 2, 200) + 10 + kGap;  // + 2: rounding
+        return {w, fm.height() + 12};
+    }
+    QSize minimumTabSizeHint(int index) const override { return tabSizeHint(index); }  // scrolls when tight
+    void paintEvent(QPaintEvent*) override
+    {
+        const Theme& t = theme();
+        const bool panelActive = property("panelActive").toBool();
+        QPainter p(this);
+        for (int i = 0; i < count(); ++i) {
+            const QRect r = tabRect(i).adjusted(0, 1, -kGap, -1);  // a gap between the blocks
+            if (!r.intersects(rect()))
+                continue;
+            const bool open = i == currentIndex();
+            const bool hover = r.contains(mapFromGlobal(QCursor::pos())) && underMouse();
+            const auto [n, label] = parts(tabText(i));
+            p.setPen(QPen(open && panelActive ? t.text : hover ? t.dimText : t.control, 2));
+            p.setBrush(hover && !open ? t.header : Qt::transparent);
+            p.drawRect(QRectF(r).adjusted(1, 1, -1, -1));
+            int x = r.left();
+            if (const int nw = numberWidth(n)) {
+                const QRect cell(r.left(), r.top(), nw, r.height());
+                p.fillRect(cell, open ? (panelActive ? t.accent : t.control) : t.border);
+                p.setFont(numberFont(font()));
+                p.setPen(open ? (panelActive ? t.accentText : t.text) : t.dimText);
+                p.drawText(cell, Qt::AlignCenter, n);
+                x = cell.right() + 1;
+            }
+            x += 10;
+            if (const QIcon ic = tabIcon(i); !ic.isNull()) {
+                const QSize s = iconSize();
+                ic.paint(&p, QRect(x, r.top() + (r.height() - s.height()) / 2, s.width(), s.height()));
+                x += s.width() + 6;
+            }
+            const QFont lf = labelFont(font());
+            p.setFont(lf);
+            p.setPen(open || hover ? t.text : t.dimText);
+            const QRect text(x, r.top(), r.right() + 1 - x - 10, r.height());
+            p.drawText(text, Qt::AlignLeft | Qt::AlignVCenter,
+                       QFontMetrics(lf).elidedText(label, Qt::ElideMiddle, text.width()));
+        }
+    }
+    void mouseMoveEvent(QMouseEvent* e) override
+    {
+        QTabBar::mouseMoveEvent(e);
+        update();  // the block under the mouse
+    }
+    void leaveEvent(QEvent* e) override
+    {
+        QTabBar::leaveEvent(e);
+        update();
+    }
     void mouseReleaseEvent(QMouseEvent* e) override
     {
         if (e->button() == Qt::MiddleButton && middleClicked) {
@@ -161,6 +240,7 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     m_tabBar->setFocusPolicy(Qt::NoFocus);
     m_tabBar->setElideMode(Qt::ElideMiddle);
     m_tabBar->setIconSize(QSize(12, 12));  // the pin of a pinned tab
+    m_tabBar->setMouseTracking(true);  // TabStrip lights the block under the mouse
     m_tabBar->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(m_tabBar, &QWidget::customContextMenuRequested, this, &Panel::showTabMenu);
     connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, this, &Panel::updateTabTitles);  // the pin's colour
@@ -175,8 +255,8 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
         row->setObjectName(QStringLiteral("tabRow"));
         row->setAttribute(Qt::WA_StyledBackground);
         auto* rl = new QHBoxLayout(row);
-        rl->setContentsMargins(5, 5, 6, 5);
-        rl->setSpacing(4);
+        rl->setContentsMargins(6, 6, 6, 4);
+        rl->setSpacing(0);
         rl->addWidget(m_tabBar);
         auto* plus = new QToolButton(row);
         plus->setObjectName(QStringLiteral("newTab"));
@@ -186,9 +266,9 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
         plus->setAutoRaise(true);
         plus->setFocusPolicy(Qt::NoFocus);
         setThemeStyle(plus, QStringLiteral(
-            "QToolButton { color: @dimText; background: @border; border: none; border-radius: 0; padding: 3px 9px;"
-            "  font-weight: 700; }"
-            "QToolButton:hover { color: @text; background: @control; }"));
+            "QToolButton { color: @dimText; background: transparent; border: 2px solid @control; border-radius: 0;"
+            "  padding: 2px 9px; margin: 1px 0; font-weight: 700; }"
+            "QToolButton:hover { color: @text; border-color: @dimText; background: @header; }"));
         connect(plus, &QToolButton::clicked, this, [this] {
             addTab(path());
             if (m_tabs.size() > 0)
@@ -1667,16 +1747,10 @@ void Panel::setActive(bool active)
 
 void Panel::updateActiveStyle()
 {
-    // Tabs are square buttons on a strip; the open one is inverted, like the
-    // column header, in the active panel, and quietly raised in the other.
-    setThemeStyle(m_tabRow, QStringLiteral("#tabRow { background: @header; border-bottom: 1px solid @border; }"));
-    setThemeStyle(m_tabBar, QStringLiteral(
-        "QTabBar { background: transparent; }"
-        "QTabBar::tab { background: @border; color: @dimText; padding: 3px 11px; margin: 0 4px 0 0; border: none;"
-        "  border-radius: 0; font-weight: 700; max-width: 220px; }"
-        "QTabBar::tab:hover:!selected { color: @text; background: @control; }") +
-                              (m_active ? QStringLiteral("QTabBar::tab:selected { background: @text; color: @base; }")
-                                        : QStringLiteral("QTabBar::tab:selected { background: @control; color: @text; }")));
+    // The open tab's number lights up in the active panel (see TabStrip).
+    setThemeStyle(m_tabRow, QStringLiteral("#tabRow { background: transparent; }"));
+    m_tabBar->setProperty("panelActive", m_active);
+    m_tabBar->update();
     // The active panel's path sits on a bar in the accent colour: which panel
     // the keys go to is plain from across the room.
     setThemeStyle(m_header, m_active ? QStringLiteral(
