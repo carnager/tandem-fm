@@ -5773,14 +5773,6 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Git-Status zeigen (geänderte, neue, ignorierte Dateien)</translation>
     </message>
     <message>
-        <source>Color file names by type</source>
-        <translation>Dateinamen nach Typ einfärben</translation>
-    </message>
-    <message>
-        <source>Programs, pictures, videos, music, archives and documents, in colours that suit the theme. Own rules go in a theme&apos;s &quot;files&quot; section.</source>
-        <translation>Programme, Bilder, Videos, Musik, Archive und Dokumente, in Farben, die zum Farbschema passen. Eigene Regeln gehören in den Abschnitt &quot;files&quot; eines Farbschemas.</translation>
-    </message>
-    <message>
         <source>Inactive panel</source>
         <translation>Inaktives Panel</translation>
     </message>
@@ -5875,6 +5867,14 @@ F3 lädt es herunter und öffnet es</translation>
     <message>
         <source>Each folder keeps its own sort order and list or thumbnail view. Unconfigured folders use the panel&apos;s default.</source>
         <translation>Jeder Ordner behält seine eigene Sortierung und Listen- oder Vorschaubilder-Ansicht. Unkonfigurierte Ordner nutzen den Standard des Panels.</translation>
+    </message>
+    <message>
+        <source>Color files by type</source>
+        <translation>Dateien nach Typ einfärben</translation>
+    </message>
+    <message>
+        <source>Programs, pictures, videos, music, archives and documents, in colours that suit the theme: the type column, or the names when it is hidden. Own rules go in a theme&apos;s &quot;files&quot; section.</source>
+        <translation>Programme, Bilder, Videos, Musik, Archive und Dokumente, in Farben, die zum Farbschema passen: die Typ-Spalte, oder die Namen, wenn sie ausgeblendet ist. Eigene Regeln gehören in den Abschnitt „files“ eines Farbschemas.</translation>
     </message>
     <message>
         <source>Relative (2 h ago, Yesterday)</source>

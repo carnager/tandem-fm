@@ -907,7 +907,7 @@ QWidget* SettingsDialog::appearancePage()
              tr("Each folder keeps its own sort order and list or thumbnail view. Unconfigured folders use the "
                 "panel's default."),
              true);
-    auto* colors = new QCheckBox(tr("Color file names by type"), this);
+    auto* colors = new QCheckBox(tr("Color files by type"), this);
     colors->setObjectName(QStringLiteral("fileColors"));
     colors->setChecked(fileColorsEnabled());
     connect(colors, &QCheckBox::toggled, this, [this](bool on) {
@@ -916,8 +916,8 @@ QWidget* SettingsDialog::appearancePage()
         m_window->repaintFileViews();
     });
     page.add(QString(), colors,
-             tr("Programs, pictures, videos, music, archives and documents, in colours that suit the theme. Own "
-                "rules go in a theme's \"files\" section."),
+             tr("Programs, pictures, videos, music, archives and documents, in colours that suit the theme: the type "
+                "column, or the names when it is hidden. Own rules go in a theme's \"files\" section."),
              true);
     page.add(tr("Dates"),
              segments(this, {{QStringLiteral("relative"), tr("Relative (2 h ago, Yesterday)")},

@@ -41,6 +41,8 @@ public:
     bool isActive() const { return m_active; }
     // The cursor of the list the keys go to is a solid bar in the accent colour.
     bool solidCursor(int row) const;
+    // Which column the "colour by type" setting paints.
+    static bool coloredByType(int column, bool typeColumnHidden);
     int currentRow() const { return currentIndex().row(); }
     void setVimKeys(bool on) { m_vim = on; if (!on) setVisual(0); }
     bool vimKeys() const { return m_vim; }

@@ -54,7 +54,7 @@ void FileDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QMo
         fg = t.dimText;
     else if (e->brokenLink)
         fg = t.error;
-    else if (col == FileModel::ColName || col == FileModel::ColExt)
+    else if (FileView::coloredByType(col, m_view->isColumnHidden(FileModel::ColExt)))
         if (const auto c = fileColor(*e))
             fg = *c;
 
@@ -534,6 +534,13 @@ void FileView::updateGeometries()
     QTreeView::updateGeometries();
     if (m_headerCap)
         m_headerCap->setFixedHeight(header()->isHidden() ? 0 : header()->height());
+}
+
+// The type column carries the colour; names stay plain and easy to read,
+// unless there is no type column to show it.
+bool FileView::coloredByType(int column, bool typeColumnHidden)
+{
+    return column == FileModel::ColExt || (column == FileModel::ColName && typeColumnHidden);
 }
 
 bool FileView::solidCursor(int row) const

@@ -1013,6 +1013,15 @@ private slots:
         m_left->setColumnLayout({});
     }
 
+    // Colour by type goes to the type column; names only when it is hidden.
+    void typeColumnCarriesColor()
+    {
+        QVERIFY(FileView::coloredByType(FileModel::ColExt, false));
+        QVERIFY(!FileView::coloredByType(FileModel::ColName, false));
+        QVERIFY(FileView::coloredByType(FileModel::ColName, true));
+        QVERIFY(!FileView::coloredByType(FileModel::ColSize, true));
+    }
+
     // The list the keys go to shows its cursor as a solid bar; the other
     // panel's cursor never is one.
     void solidCursorOnlyWhereKeysGo()
