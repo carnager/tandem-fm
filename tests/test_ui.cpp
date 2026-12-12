@@ -1258,7 +1258,7 @@ private slots:
         QTRY_VERIFY(!QFile::exists(L("to-move.txt")));  // moved, not copied
     }
 
-    // Operations show in one bar above the F-keys, and the panel the files
+    // Operations show as an entry in the bottom bar, and the panel the files
     // go to fills a line under its header; a drag says what dropping would do.
     void transfersWhereTheyHappen()
     {
@@ -1267,55 +1267,68 @@ private slots:
         writeFile(tmp.filePath("second.bin"), QByteArray(4 << 20, 's'));
         auto* jobs = m_window->findChild<JobManager*>();
         auto* bar = m_window->findChild<JobsPanel*>();
-        QVERIFY(jobs && bar && !bar->isVisible());
+        QVERIFY(jobs && bar);
+        JobsButton* entry = bar->button();
+        QVERIFY(entry && !entry->isVisible() && !bar->isVisible());
         auto* job = new CopyJob(CopyJob::Mode::Copy, {tmp.filePath("big.bin")}, R());
         job->setPaused(true);
         QElapsedTimer waited;
         waited.start();
         jobs->add(job);
         // Not at once: quick ones never show.
-        QVERIFY(!bar->isVisible());
+        QVERIFY(!entry->isVisible());
         QVERIFY(!m_right->showsTransfer());
-        QTRY_VERIFY_WITH_TIMEOUT(bar->isVisible(), 3000);
+        QTRY_VERIFY_WITH_TIMEOUT(entry->isVisible(), 3000);
         QVERIFY(waited.elapsed() >= 700);
+        // An entry in the bottom bar, not a list across the window.
+        QVERIFY(!bar->isVisible());
         QCOMPARE(bar->mainRow()->job(), job);
-        QVERIFY(bar->mainRow()->text().contains(job->title()));
-        // The numbers sit on the right, by the buttons, not after the title.
-        QTRY_VERIFY(bar->mainRow()->text().contains("4.00 MiB"));
-        QLabel* numbers = nullptr;
-        for (QLabel* l : bar->mainRow()->findChildren<QLabel*>())
-            if (l->text().contains("4.00 MiB"))
-                numbers = l;
-        QVERIFY(numbers && numbers->isVisible());
-        QVERIFY(numbers->mapTo(bar, QPoint(0, 0)).x() > bar->width() / 2);
+        QVERIFY(entry->accessibleName().contains(job->title()));
         QTRY_VERIFY(m_right->showsTransfer());
         QVERIFY(!m_left->showsTransfer());
 
-        // A second one waits its turn: the bar keeps the running one and
-        // offers the other above it.
+        // Clicked: the list, over the window above the entry.
+        entry->click();
+        QTRY_VERIFY(bar->isVisible());
+        QVERIFY(bar->width() <= JobsPanel::kWidth * interfaceScale() + 1);
+        QVERIFY(bar->geometry().bottom() < entry->mapTo(m_window.get(), QPoint(0, 0)).y());
+        QVERIFY(bar->mainRow()->text().contains(job->title()));
+        // The numbers under the title, not off at the far end.
+        QTRY_VERIFY(bar->mainRow()->text().contains("4.00 MiB"));
+        QLabel* numbers = nullptr;
+        QLabel* title = nullptr;
+        for (QLabel* l : bar->mainRow()->findChildren<QLabel*>()) {
+            if (l->text().contains("4.00 MiB"))
+                numbers = l;
+            if (l->text().startsWith(job->title().left(4)))
+                title = l;
+        }
+        QVERIFY(numbers && numbers->isVisible() && title);
+        QVERIFY(numbers->mapTo(bar, QPoint(0, 0)).y() > title->mapTo(bar, QPoint(0, 0)).y());
+        QVERIFY(numbers->mapTo(bar, QPoint(0, 0)).x() < bar->width() / 3);
+        entry->click();
+        QTRY_VERIFY(!bar->isVisible());
+
+        // A second one: the entry keeps the running one and counts the other;
+        // the list has both.
         auto* second = new CopyJob(CopyJob::Mode::Copy, {tmp.filePath("second.bin")}, L());
         second->setPaused(true);
         jobs->add(second);
         QTest::qWait(250);
         QCOMPARE(bar->mainRow()->job(), job);
-        auto rowOf = [bar](Job* j) {
-            for (JobRow* r : bar->findChildren<JobRow*>())
-                if (r->job() == j)
-                    return r;
-            return static_cast<JobRow*>(nullptr);
-        };
-        QVERIFY(rowOf(second) && !rowOf(second)->isVisible());
+        QVERIFY(entry->accessibleName().contains("+1"));
         bar->setExpanded(true);
-        QVERIFY(rowOf(second)->isVisible());
-        QVERIFY(rowOf(second)->mapTo(bar, QPoint(0, 0)).y() < bar->mainRow()->mapTo(bar, QPoint(0, 0)).y());
+        int rows = 0;
+        for (JobRow* r : bar->findChildren<JobRow*>())
+            rows += r->isVisible();
+        QCOMPARE(rows, 2);
         bar->setExpanded(false);
-        QVERIFY(!rowOf(second)->isVisible());
 
-        // Cancelled: both go, and so do the bar and the line.
+        // Cancelled: both go, and so do the entry and the line.
         jobs->dismiss(second);
         jobs->dismiss(job);
         QTRY_VERIFY(!m_right->showsTransfer());
-        QTRY_VERIFY_WITH_TIMEOUT(!bar->isVisible(), 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(!entry->isVisible(), 5000);
 
         m_left->navigate(L());
         QTRY_COMPARE(leftModel()->path(), L());
@@ -2334,6 +2347,12 @@ private slots:
             QVERIFY2(commands.contains(id), id);
         auto* jobs = m_window->findChild<JobsPanel*>();
         QVERIFY(jobs);
+        QTemporaryDir tmp;  // something to list
+        writeFile(tmp.filePath("slow.bin"), QByteArray(1 << 20, 's'));
+        auto* job = new CopyJob(CopyJob::Mode::Copy, {tmp.filePath("slow.bin")}, R());
+        job->setPaused(true);
+        m_window->findChild<JobManager*>()->add(job);
+        auto dismiss = qScopeGuard([this, job] { m_window->findChild<JobManager*>()->dismiss(job); });
         const bool was = jobs->isExpanded();
         commands["jobs"]->trigger();
         QCOMPARE(jobs->isExpanded(), !was);

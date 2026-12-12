@@ -127,16 +127,6 @@
     </message>
 </context>
 <context>
-    <name>tandem::JobsPanel</name>
-    <message numerus="yes">
-        <source>%n more</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
-    </message>
-</context>
-<context>
     <name>tandem::MainWindow</name>
     <message numerus="yes">
         <source>Copied %n path(s)</source>

@@ -2473,23 +2473,8 @@ Enter: im Hintergrund   ·   Strg+Enter: im Terminal   ·   ↑↓: Verlauf</tra
         <translation>Alle pausieren</translation>
     </message>
     <message>
-        <source>Less</source>
-        <translation>Weniger</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n more</source>
-        <translation>
-            <numerusform>%n weiterer</numerusform>
-            <numerusform>%n weitere</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>Hide the other operations</source>
-        <translation>Die anderen Vorgänge ausblenden</translation>
-    </message>
-    <message>
-        <source>Show all operations</source>
-        <translation>Alle Vorgänge zeigen</translation>
+        <source>Operations: click for all of them</source>
+        <translation>Vorgänge: Klick zeigt alle</translation>
     </message>
     <message>
         <source>Resume all</source>

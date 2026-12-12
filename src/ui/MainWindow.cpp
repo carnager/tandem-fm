@@ -197,9 +197,8 @@ MainWindow::MainWindow(const QStringList& startPaths)
     m_vsplit->setHandleWidth(8);
     m_vsplit->addWidget(m_splitter);
     layout->addWidget(m_vsplit, 1);
-    // Running operations, between the panels and the F-keys.
-    m_jobsPanel = new JobsPanel(m_jobs, central);
-    layout->addWidget(m_jobsPanel);
+    // Running operations: listed over the window when their entry is clicked.
+    m_jobsPanel = new JobsPanel(m_jobs, this);  // over the window; its entry is in the bottom bar
 
     QWidget* fkeys = createFKeyBar();
     layout->addWidget(fkeys);
@@ -845,6 +844,9 @@ QWidget* MainWindow::createFKeyBar()
     });
     connect(m_shelfPanel, &ShelfPanel::copyRequested, this, [this](int shelf, bool move) { takeFromShelf(shelf, move); });
     connect(m_shelfPanel, &ShelfPanel::dropped, m_shelfBar, &ShelfBar::dropped);  // the same as onto its chip
+    // Running operations: an entry that opens their list above it.
+    l->addWidget(m_jobsPanel->button());
+    m_jobsPanel->setAbove(bar);
     // All the other commands are a key away (the key is filled in by updateFKeys).
     auto* all = new KeyButton(QStringLiteral("Ctrl+Shift+P"), tr("All commands"), bar);
     connect(all, &QAbstractButton::clicked, this, [this] { commandPalette(); });
@@ -860,7 +862,7 @@ QWidget* MainWindow::createFKeyBar()
 
 void MainWindow::updateTransfers()
 {
-    // The panel the files go to shows it too, once the jobs bar does.
+    // The panel the files go to shows it too, once the bottom bar's entry does.
     bool running = false;
     for (Panel* p : {m_left, m_right}) {
         const QString here = p->path();
@@ -869,7 +871,7 @@ void MainWindow::updateTransfers()
             if (j->isFinished())
                 continue;
             running = true;
-            if (found || !m_jobsPanel->isVisible())
+            if (found || !m_jobsPanel->isShowing())
                 continue;
             if (auto* c = dynamic_cast<CopyJob*>(j)) {
                 const QString dest = c->destination();
