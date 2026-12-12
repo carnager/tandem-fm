@@ -148,7 +148,7 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
 {
     setContentsMargins(0, 0, 0, 0);
     auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(kCardInset + 3, kCardInset, kCardInset + 3, kCardInset + 3);
+    layout->setContentsMargins(kCardInset, kCardInset, kCardInset, kCardInset);
     layout->setSpacing(0);
 
     m_tabBar = new TabStrip(this);
@@ -195,6 +195,11 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
         rl->addStretch(1);
         layout->addWidget(row);
     }
+    // Inside the card's frame (3px on the active panel); the tabs above sit on its edge.
+    auto* body = new QVBoxLayout;
+    body->setContentsMargins(3, 0, 3, 3);
+    body->setSpacing(0);
+    layout->addLayout(body, 1);
 
     m_header = new QWidget(this);
     m_header->setObjectName(QStringLiteral("panelHeader"));
@@ -255,11 +260,11 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     hl->addWidget(m_placeLabel);
     hl->addWidget(m_branchLabel);
     hl->addWidget(m_freeLabel);
-    layout->addWidget(m_header);
+    body->addWidget(m_header);
 
     m_view = new FileView(this);
     m_view->setInArchiveCheck([this] { return inArchive(); });
-    layout->addWidget(m_view, 1);
+    body->addWidget(m_view, 1);
 
     // A transfer into this folder: a thin line along the bottom of the
     // header fills as it runs. The details are in the jobs bar below.
@@ -296,7 +301,7 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     fl->addWidget(m_filterAll);
     fl->addWidget(m_filterInfo);
     m_filterBar->hide();
-    layout->addWidget(m_filterBar);
+    body->addWidget(m_filterBar);
     // Hidden and ignored files or not: the walk again, with the same words.
     connect(m_filterAll, &QCheckBox::toggled, this, [this](bool all) {
         DirTab* t = tab();
@@ -352,7 +357,7 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     sbl->addWidget(m_searchAll);
     sbl->addWidget(m_searchInfo);
     m_searchBar->hide();
-    layout->addWidget(m_searchBar);
+    body->addWidget(m_searchBar);
     connect(m_searchEdit, &QLineEdit::returnPressed, this, &Panel::runSearch);
 
     auto* statusRow = new QHBoxLayout;
@@ -383,8 +388,8 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     auto* sbWrap = new QHBoxLayout;
     sbWrap->setContentsMargins(8, 4, 8, 2);
     sbWrap->addWidget(m_selectionBar);
-    layout->addLayout(sbWrap);
-    layout->addLayout(statusRow);
+    body->addLayout(sbWrap);
+    body->addLayout(statusRow);
     connect(m_view, &FileView::zoomStepRequested, this, &Panel::zoomBy);
     connect(m_view, &FileView::commandIdRequested, this, &Panel::commandIdRequested);
     connect(m_view, &FileView::fileDragging, this, &Panel::fileDragging);
