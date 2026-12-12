@@ -953,12 +953,12 @@ void MainWindow::updateFKeys()
         b->setKeys(keys);
         b->setVisible(!keys.isEmpty() || QLatin1String(button) != QLatin1String("all"));
     }
-    updateSelectionBars(target);
+    updateSelectionBars();
 }
 
-// Marked items in the active panel: what they are, and what can be done
-// with them, plugins included. Rebuilt only when that changes.
-void MainWindow::updateSelectionBars(const QString& target)
+// Marked items in the active panel: what they are, and what the plugins can
+// do with them (the rest is in the bottom bar). Rebuilt only when that changes.
+void MainWindow::updateSelectionBars()
 {
     for (Panel* p : {m_left, m_right}) {
         QFrame* bar = p->selectionBar();
@@ -977,15 +977,10 @@ void MainWindow::updateSelectionBars(const QString& target)
                 for (const PluginAction& action : plugin.actions)
                     if (!action.forFolder && pluginApplies(action, ctx))
                         plugins << plugin.id + QLatin1Char('/') + action.id;
-        const QString copyKey = keyHint(QStringLiteral("copy")), moveKey = keyHint(QStringLiteral("move"));
-        const QString trashKey = keyHint(QStringLiteral("move-to-trash"));
-        const QString copyToKey = keyHint(QStringLiteral("copy-to-an-open-tab-bookmark-or-folder"));
-        const QString moveToKey = keyHint(QStringLiteral("move-to-an-open-tab-bookmark-or-folder"));
-        const QString state = QStringLiteral("%1|%2|%3|%4|%5|%6|%7")
+        const QString state = QStringLiteral("%1|%2|%3|%4|%5")
                                   .arg(s.markedFiles).arg(s.markedDirs).arg(s.markedBytes)
                                   .arg(theme().serial)
-                                  .arg(target, plugins.join(QLatin1Char(',')),
-                                       QStringList{copyKey, moveKey, trashKey, copyToKey, moveToKey}.join(QLatin1Char(',')));
+                                  .arg(plugins.join(QLatin1Char(',')));
         if (bar->property("state").toString() == state && bar->isVisible())
             continue;
         bar->setProperty("state", state);
@@ -1019,27 +1014,8 @@ void MainWindow::updateSelectionBars(const QString& target)
             l->addWidget(b);
             return b;
         };
-        // …or anywhere else: open tabs, bookmarks, recent folders
-        auto elsewhere = [&](CopyJob::Mode mode, const QString& name, const QString& tip, const QString& key,
-                             const QString& accessible) {
-            auto* more = new QToolButton(bar);
-            more->setObjectName(name);
-            more->setText(QStringLiteral("▾"));
-            more->setToolTip(key.isEmpty() ? tip : QStringLiteral("%1 (%2)").arg(tip, key));
-            more->setAccessibleName(accessible);
-            more->setAutoRaise(true);
-            more->setFocusPolicy(Qt::NoFocus);
-            connect(more, &QToolButton::clicked, this, [this, mode, more] { copyOrMoveTo(mode, more); });
-            l->addWidget(more);
-        };
-        button(copyKey, tr("Copy to"), target, true, [this] { copyOrMove(CopyJob::Mode::Copy); })
-            ->setObjectName(QStringLiteral("selection-F5"));
-        elsewhere(CopyJob::Mode::Copy, QStringLiteral("selection-elsewhere"),
-                  tr("Copy to another tab, a bookmark or a recent folder"), copyToKey, tr("Copy elsewhere"));
-        button(moveKey, tr("Move"), QString(), false, [this] { copyOrMove(CopyJob::Mode::Move); })
-            ->setObjectName(QStringLiteral("selection-F6"));
-        elsewhere(CopyJob::Mode::Move, QStringLiteral("selection-move-elsewhere"),
-                  tr("Move to another tab, a bookmark or a recent folder"), moveToKey, tr("Move elsewhere"));
+        // Only what has no key of its own: copying, moving and trashing are
+        // in the bottom bar already.
         for (const Plugin& plugin : std::as_const(m_plugins)) {
             if (!plugin.error.isEmpty() || pluginTrust(plugin) != PluginTrust::On)
                 continue;
@@ -1063,8 +1039,6 @@ void MainWindow::updateSelectionBars(const QString& target)
                 }
             }
         }
-        button(trashKey, tr("Trash"), QString(), false, [this] { deleteSelected(false); })
-            ->setObjectName(QStringLiteral("selection-F8"));
         auto* unmark = new QToolButton(bar);
         unmark->setAccessibleName(tr("Unmark"));
         unmark->setToolTip(tr("Unmark all"));

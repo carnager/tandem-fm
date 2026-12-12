@@ -3032,22 +3032,6 @@ Enter: im Hintergrund   ·   Strg+Enter: im Terminal   ·   ↑↓: Verlauf</tra
         </translation>
     </message>
     <message>
-        <source>Copy to</source>
-        <translation>Kopieren nach</translation>
-    </message>
-    <message>
-        <source>Copy elsewhere</source>
-        <translation>Woandershin kopieren</translation>
-    </message>
-    <message>
-        <source>Move elsewhere</source>
-        <translation>Woandershin verschieben</translation>
-    </message>
-    <message>
-        <source>Move to another tab, a bookmark or a recent folder</source>
-        <translation>In einen anderen Tab, ein Lesezeichen oder einen letzten Ordner verschieben</translation>
-    </message>
-    <message>
         <source>Unmark</source>
         <translation>Markierung aufheben</translation>
     </message>
@@ -3798,10 +3782,6 @@ F3 lädt es herunter und öffnet es</translation>
     <message>
         <source>Modal keys on: letters are commands (%1 lists them)</source>
         <translation>Modale Tasten an: Buchstaben sind Befehle (%1 zeigt sie)</translation>
-    </message>
-    <message>
-        <source>Copy to another tab, a bookmark or a recent folder</source>
-        <translation>In einen anderen Tab, ein Lesezeichen oder einen letzten Ordner kopieren</translation>
     </message>
     <message>
         <source>No bookmarks yet: %1 bookmarks the shown folder</source>

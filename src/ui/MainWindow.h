@@ -67,7 +67,7 @@ private:
     void scheduleFKeyUpdate();
     void updateFKeys();
     void updateTransfers();
-    void updateSelectionBars(const QString& target);
+    void updateSelectionBars();
 
     // target: a folder chosen elsewhere (the picker); ask: still show the
     // destination dialog with it filled in; now: start without queueing.

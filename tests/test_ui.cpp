@@ -1217,8 +1217,9 @@ private slots:
         QTRY_VERIFY(!popup->isVisible());
     }
 
-    // The selection bar's ▾ next to Move offers the same targets, and moves.
-    void moveToFromSelectionBar()
+    // Moving elsewhere offers the same targets, and moves. The selection bar
+    // doesn't repeat the bottom bar's Copy, Move and Trash.
+    void moveElsewhere()
     {
         writeFile(L("to-move.txt"), "m");
         m_left->navigate(L());
@@ -1240,10 +1241,15 @@ private slots:
         leftModel()->setMarkedNames({"to-move.txt"});
         QFrame* bar = m_left->selectionBar();
         QTRY_VERIFY(bar->isVisible());
-        QAbstractButton* more = nullptr;
-        QTRY_VERIFY((more = bar->findChild<QAbstractButton*>("selection-move-elsewhere")) != nullptr);
-        QCOMPARE(more->accessibleName(), QString("Move elsewhere"));
-        more->click();
+        for (auto* b : bar->findChildren<QAbstractButton*>())
+            for (const char* dup : {"Copy", "Move", "Trash"})
+                QVERIFY2(!b->accessibleName().startsWith(QLatin1String(dup)), qPrintable(b->accessibleName()));
+        QAction* moveTo = nullptr;
+        for (QAction* a : m_window->actions())
+            if (a->property("commandId").toString() == "move-to-an-open-tab-bookmark-or-folder")
+                moveTo = a;
+        QVERIFY(moveTo);
+        moveTo->trigger();
         FuzzyPopup* popup = nullptr;
         QTRY_VERIFY([&] {
             for (auto* p : m_window->findChildren<FuzzyPopup*>())
