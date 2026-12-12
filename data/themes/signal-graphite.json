@@ -1,0 +1,30 @@
+{
+  "name": "Signal Graphite",
+  "dark": true,
+  "colors": {
+    "window": "#14161a",
+    "base": "#14161a",
+    "header": "#20242b",
+    "border": "#2e333b",
+    "control": "#4a515c",
+    "text": "#eef1f5",
+    "dimText": "#a3aab4",
+    "accent": "#8fb4ff",
+    "accentText": "#0e1420",
+    "mark": "#f5b25c",
+    "markBg": "#33270f",
+    "error": "#ff8a8a",
+    "success": "#8fd6a0",
+    "gitModified": "#e6c07b",
+    "gitAdded": "#8fd6a0",
+    "gitUntracked": "#72d6c0"
+  },
+  "files": {
+    "image": "#f2a585",
+    "video": "#a3bcff",
+    "audio": "#72d6c0",
+    "archive": "#ef9a9a",
+    "executable": "#9fd68a",
+    "document": "#e6c07b"
+  }
+}

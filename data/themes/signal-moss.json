@@ -1,0 +1,30 @@
+{
+  "name": "Signal Moss",
+  "dark": true,
+  "colors": {
+    "window": "#111614",
+    "base": "#111614",
+    "header": "#1c2320",
+    "border": "#28322d",
+    "control": "#44514a",
+    "text": "#e9f0ec",
+    "dimText": "#9fada6",
+    "accent": "#7fdcb0",
+    "accentText": "#0b1a13",
+    "mark": "#f2b35e",
+    "markBg": "#33270f",
+    "error": "#ff8f8f",
+    "success": "#8fdca0",
+    "gitModified": "#e6c07b",
+    "gitAdded": "#8fdca0",
+    "gitUntracked": "#8fd9e0"
+  },
+  "files": {
+    "image": "#f0a585",
+    "video": "#a8b9ff",
+    "audio": "#8fd9e0",
+    "archive": "#ef9a9a",
+    "executable": "#c5e07a",
+    "document": "#e6c07b"
+  }
+}
