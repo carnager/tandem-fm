@@ -169,6 +169,7 @@ ViewerWindow::ViewerWindow(const QStringList& files, int index, QWidget* parent,
                                 .arg(embedded ? QStringLiteral("transparent") : QStringLiteral("@header"),
                                      embedded ? QString() : QStringLiteral("border-bottom: 1px solid @border;")));
     auto* tl = new QHBoxLayout(top);
+    m_topLayout = tl;
     tl->setContentsMargins(10, 5, 8, 5);
     tl->setSpacing(4);
     m_titleIcon = new QLabel(top);
@@ -224,6 +225,8 @@ ViewerWindow::ViewerWindow(const QStringList& files, int index, QWidget* parent,
     m_infoButton = makeButton(tr("Info"), tr("Details: type, dates, permissions, owner, checksum… (I)"));
     if (embedded) {
         // Two views are enough here: the content, or everything about the file.
+        for (QToolButton* b : {m_textButton, m_hexButton, m_imageButton, m_infoButton})
+            b->hide();
         m_segment = new QWidget(top);
         m_segment->setObjectName(QStringLiteral("segment"));
         m_segment->setAttribute(Qt::WA_StyledBackground);
@@ -450,6 +453,7 @@ ViewerWindow::ViewerWindow(const QStringList& files, int index, QWidget* parent,
     m_statusRow = statusRow;
     setThemeStyle(statusRow, QStringLiteral("background: @window; color: @dimText;"));
     auto* sr = new QHBoxLayout(statusRow);
+    m_statusLayout = sr;
     sr->setContentsMargins(0, 0, embedded ? 14 : 10, 0);
     sr->setSpacing(6);
     sr->addWidget(m_status, 1);
@@ -546,7 +550,27 @@ void ViewerWindow::updateSheet()
 void ViewerWindow::resizeEvent(QResizeEvent* e)
 {
     QWidget::resizeEvent(e);
+    foldRows();
     setTitle(m_titleText, QIcon());
+}
+
+// The preview column can be narrow: there the Preview/Details switch goes
+// under the title, and "Wrap lines" under the status, instead of holding the
+// column wide.
+void ViewerWindow::foldRows()
+{
+    if (!m_embedded || !m_segment)
+        return;
+    auto fold = [this](QBoxLayout* row, QWidget* side, int room) {
+        const QMargins m = row->contentsMargins();
+        const int narrowest = qMax(side->minimumSizeHint().width(), 60) + m.left() + m.right();
+        row->parentWidget()->setMinimumWidth(narrowest);  // not the side by side width
+        const bool narrow = width() < side->sizeHint().width() + room + m.left() + m.right();
+        row->setDirection(narrow ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+        row->setAlignment(side, narrow ? Qt::AlignLeft : (side == m_segment ? Qt::AlignTop : Qt::AlignVCenter));
+    };
+    fold(m_topLayout, m_segment, 140);
+    fold(m_statusLayout, m_wrapButton, 120);
 }
 
 bool ViewerWindow::eventFilter(QObject* obj, QEvent* e)
@@ -794,8 +818,10 @@ void ViewerWindow::openIndex(int index)
                                      : QStringLiteral("%1   (%2/%3)").arg(m_path).arg(index + 1).arg(m_files.size()),
                  QIcon());
     }
-    m_textButton->show();
-    m_hexButton->show();
+    if (!m_embedded) {
+        m_textButton->show();
+        m_hexButton->show();
+    }
     showMessage(tr("Loading…"));
 
     const quint64 gen = m_gen;
@@ -1339,15 +1365,16 @@ void ViewerWindow::updateModeButtons()
     m_hexButton->setChecked(m_mode == Mode::Hex);
     m_imageButton->setChecked(m_mode == Mode::Image);
     m_infoButton->setChecked(m_mode == Mode::Info);
-    m_infoButton->setVisible(!m_path.isEmpty());
-    m_imageButton->setVisible(hasRichView(m_kind));
+    if (!m_embedded)
+        m_infoButton->setVisible(!m_path.isEmpty());
     m_imageButton->setText(richViewLabel(m_kind));
-    m_textButton->setVisible(m_cache != nullptr);
-    m_hexButton->setVisible(m_cache != nullptr);
+    if (!m_embedded) {  // the inspector has its own two-way switch; never shown there, not even briefly
+        m_imageButton->setVisible(hasRichView(m_kind));
+        m_textButton->setVisible(m_cache != nullptr);
+        m_hexButton->setVisible(m_cache != nullptr);
+    }
     m_wrapButton->setVisible(m_mode == Mode::Text);
-    if (m_embedded) {  // the inspector has its own two-way switch
-        for (QToolButton* b : {m_textButton, m_hexButton, m_imageButton, m_infoButton})
-            b->hide();
+    if (m_embedded) {
         m_segment->setVisible(!m_path.isEmpty());
         m_segPreview->setChecked(m_mode != Mode::Info);
         m_segDetails->setChecked(m_mode == Mode::Info);

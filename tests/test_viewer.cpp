@@ -7,6 +7,7 @@
 #include "ui/viewer/MediaControls.h"
 #include "ui/viewer/ViewerWindow.h"
 
+#include <QCheckBox>
 #include <QApplication>
 #include <QClipboard>
 #include <QLabel>
@@ -84,6 +85,38 @@ private slots:
         for (int i = 0; i < 100; ++i)
             big += "tail " + QByteArray::number(i) + "\n";
         writeFile(P("big.log"), big);
+    }
+
+    // The preview column can be narrow: its switch and "Wrap lines" go
+    // under the title and the status line instead of holding it wide.
+    void embeddedPreviewFolds()
+    {
+        QWidget host;
+        host.resize(500, 520);
+        ViewerWindow w({P("hello.cpp")}, 0, &host, true);
+        QSignalSpy spy(&w, &ViewerWindow::loaded);
+        w.setGeometry(0, 0, 420, 500);
+        host.show();
+        if (spy.isEmpty())
+            spy.wait(3000);
+        auto* segment = w.findChild<QWidget*>(QStringLiteral("segment"));
+        auto* wrap = w.findChild<QCheckBox*>();
+        QVERIFY(segment && wrap);
+        w.setShowInfo(false);
+        QTRY_VERIFY(segment->isVisible() && wrap->isVisible());
+        QTRY_COMPARE(segment->mapTo(&w, QPoint()).y(), 8);  // beside the title
+        const int wideWrapY = wrap->mapTo(&w, QPoint()).y();
+        if (qEnvironmentVariableIsSet("TANDEM_SHOTS"))
+            w.grab().save(qEnvironmentVariable("TANDEM_SHOTS") + QStringLiteral("/wide.png"));
+
+        QVERIFY(w.minimumSizeHint().width() <= 200);
+        w.setGeometry(0, 0, 190, 500);
+        QTRY_VERIFY(segment->mapTo(&w, QPoint()).y() > 30);  // under it
+        QVERIFY(wrap->mapTo(&w, QPoint()).y() > wideWrapY);
+        QVERIFY(segment->geometry().right() < w.width());
+        QTRY_VERIFY(segment->geometry().bottom() < segment->parentWidget()->height());  // the bar grew for it
+        if (qEnvironmentVariableIsSet("TANDEM_SHOTS"))
+            w.grab().save(qEnvironmentVariable("TANDEM_SHOTS") + QStringLiteral("/narrow.png"));
     }
 
     void smallTextIsHighlighted()
