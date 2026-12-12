@@ -115,8 +115,10 @@ protected:
             const bool open = i == currentIndex();
             const bool hover = r.contains(mapFromGlobal(QCursor::pos())) && underMouse();
             const auto [n, label] = parts(tabText(i));
-            p.setPen(QPen(open && panelActive ? t.text : hover ? t.dimText : t.control, 2));
-            p.setBrush(hover && !open ? t.header : Qt::transparent);
+            // The same frame on every tab, the number tells which is open; lit
+            // under the mouse, as the keys in the bottom bar are.
+            p.setPen(QPen(hover ? t.text : t.control, 2));
+            p.setBrush(Qt::NoBrush);
             p.drawRect(QRectF(r).adjusted(1, 1, -1, -1));
             int x = r.left();
             if (const int nw = numberWidth(n)) {
@@ -283,7 +285,7 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
         setThemeStyle(plus, QStringLiteral(
             "QToolButton { color: @dimText; background: transparent; border: 2px solid @control; border-radius: 0;"
             "  padding: 0; margin: 0; font-weight: 700; }"
-            "QToolButton:hover { color: @text; border-color: @dimText; background: @header; }"));
+            "QToolButton:hover { color: @text; border-color: @text; }"));
         connect(plus, &QToolButton::clicked, this, [this] {
             addTab(path());
             if (m_tabs.size() > 0)
