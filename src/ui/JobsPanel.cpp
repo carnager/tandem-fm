@@ -9,6 +9,8 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMenu>
+#include <QPainter>
+#include <QPointer>
 #include <QProgressBar>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -19,11 +21,17 @@ namespace tandem {
 
 namespace {
 
+// Square framed buttons, lit under the mouse, as the keys in the bottom bar.
+const char* kButtonStyle =
+    "QToolButton { color: @text; background: transparent; border: 2px solid @control; border-radius: 0;"
+    "  padding: 2px 6px; font-weight: 700; }"
+    "QToolButton:hover { border-color: @text; }";
+
 QToolButton* rowButton(QWidget* parent)
 {
     auto* b = new QToolButton(parent);
-    b->setAutoRaise(true);
     b->setFocusPolicy(Qt::NoFocus);
+    setThemeStyle(b, QLatin1String(kButtonStyle));
     return b;
 }
 
@@ -37,25 +45,30 @@ bool needsAttention(Job* job)
 
 JobRow::JobRow(Job* job, JobManager* manager, QWidget* parent) : QWidget(parent), m_job(job), m_manager(manager)
 {
+    setObjectName(QStringLiteral("jobRow"));
+    setAttribute(Qt::WA_StyledBackground);
+    setThemeStyle(this, QStringLiteral("#jobRow { border-top: 1px solid @border; }"));  // one from the next
     auto* outer = new QVBoxLayout(this);
-    outer->setContentsMargins(10, 2, 4, 6);
-    outer->setSpacing(2);
+    outer->setContentsMargins(10, 10, 10, 10);
+    outer->setSpacing(7);
     auto* line = new QHBoxLayout;
-    line->setSpacing(4);
+    line->setSpacing(6);
+    QFont bold = font();
+    bold.setWeight(QFont::Bold);
+    QFont digits = bold;
+    digits.setFeature("tnum", 1);  // digits of one width: no jitter while counting
+    m_cell = new QLabel(this);
+    m_cell->setFont(digits);
+    m_cell->setAlignment(Qt::AlignCenter);
+    m_cell->setMinimumWidth(QFontMetrics(digits).horizontalAdvance(QStringLiteral("100 %")) + 16);
+    line->addWidget(m_cell);
+    line->addSpacing(4);
     m_label = new QLabel(this);
-    m_label->setTextFormat(Qt::RichText);
+    m_label->setFont(bold);
+    m_label->setTextFormat(Qt::PlainText);
     m_label->setMinimumWidth(100);
     m_label->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);  // long paths are shortened, not widening
     line->addWidget(m_label, 1);
-    m_numbers = new QLabel(this);
-    m_numbers->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    QFont digits = m_numbers->font();
-    digits.setFeature("tnum", 1);  // digits of one width: no jitter while counting
-    m_numbers->setFont(digits);
-    m_numbers->hide();
-    line->addSpacing(12);
-    line->addWidget(m_numbers);
-    line->addSpacing(6);
 
     m_startNow = rowButton(this);
     m_startNow->setIcon(IconCache::themed("media-skip-forward", "go-next"));
@@ -80,9 +93,25 @@ JobRow::JobRow(Job* job, JobManager* manager, QWidget* parent) : QWidget(parent)
 
     m_bar = new QProgressBar(this);
     m_bar->setTextVisible(false);
-    m_bar->setFixedHeight(3);
+    m_bar->setFixedHeight(6);
     m_bar->setRange(0, 1000);
     outer->addWidget(m_bar);
+
+    // The numbers first, they change; then, dimmer, the file it is on.
+    auto* facts = new QHBoxLayout;
+    facts->setSpacing(14);
+    m_numbers = new QLabel(this);
+    QFont tnum = font();
+    tnum.setFeature("tnum", 1);
+    m_numbers->setFont(tnum);
+    m_numbers->hide();
+    facts->addWidget(m_numbers);
+    m_detail = new QLabel(this);
+    m_detail->setTextFormat(Qt::PlainText);
+    m_detail->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    setThemeStyle(m_detail, QStringLiteral("color: @dimText;"));
+    facts->addWidget(m_detail, 1);
+    outer->addLayout(facts);
 
     setContextMenuPolicy(Qt::CustomContextMenu);
     connect(this, &QWidget::customContextMenuRequested, this, [this](const QPoint& pos) {
@@ -106,26 +135,19 @@ JobRow::JobRow(Job* job, JobManager* manager, QWidget* parent) : QWidget(parent)
 
 void JobRow::showTexts()
 {
-    // The title gets what it needs, but leaves the details at least half.
-    QFont bold = m_label->font();
-    bold.setWeight(QFont::DemiBold);
-    const QFontMetrics bfm(bold), fm(m_label->font());
-    const QString gap = QStringLiteral("   ");
-    const int width = qMax(60, m_label->width() - 4);
-    const int detailWidth = m_detailText.isEmpty() ? 0 : fm.horizontalAdvance(gap + m_detailText);
-    const QString title =
-        bfm.elidedText(m_titleText, Qt::ElideMiddle, m_detailText.isEmpty() ? width : qMax(width / 2, width - detailWidth));
-    const QString detail = fm.elidedText(m_detailText, Qt::ElideMiddle,
-                                         width - bfm.horizontalAdvance(title) - fm.horizontalAdvance(gap));
-    m_label->setText(QStringLiteral("<span style=\"font-weight:600\">%1</span>&nbsp;&nbsp;&nbsp;"
-                                    "<span style=\"color:%2\">%3</span>")
-                         .arg(title.toHtmlEscaped(), theme().dimText.name(), detail.toHtmlEscaped()));
+    m_label->setText(m_label->fontMetrics().elidedText(m_titleText, Qt::ElideMiddle, qMax(40, m_label->width())));
+    m_detail->setText(m_detail->fontMetrics().elidedText(m_detailText, Qt::ElideMiddle, qMax(40, m_detail->width())));
 }
 
 void JobRow::resizeEvent(QResizeEvent* e)
 {
     QWidget::resizeEvent(e);
     showTexts();
+}
+
+QString JobRow::cellText() const
+{
+    return m_cell->text();
 }
 
 QString JobRow::text() const
@@ -144,8 +166,7 @@ void JobRow::refresh()
         m_lastMs = now;
     }
 
-    // Left: what, where to, and how it's going in words. Right, by the
-    // buttons: the numbers.
+    // Above: what. Below the bar: the numbers, then in words how it goes.
     QString detail;
     QStringList numbers;
     const QString current = s.current.isEmpty() ? QString() : baseName(s.current);
@@ -192,11 +213,11 @@ void JobRow::refresh()
     }
     m_titleText = m_job->title();
     m_detailText = detail;
-    showTexts();
-    // Only grows, so the buttons don't move as the numbers change.
+    // Only grows, so the file after them doesn't move as they change.
     m_numbers->setText(numbers.join(QStringLiteral("  ·  ")));
     m_numbers->setMinimumWidth(qMax(m_numbers->minimumWidth(), m_numbers->sizeHint().width()));
     m_numbers->setVisible(!numbers.isEmpty());
+    showTexts();
     m_label->setToolTip(s.errorCount ? m_job->errors().join(QLatin1Char('\n')) : m_job->title());
 
     int permille = 0;
@@ -216,12 +237,24 @@ void JobRow::refresh()
         m_bar->setRange(0, 1000);
         m_bar->setValue(permille);
     }
-    const int attention = needsAttention(m_job) ? 1 : 0;
-    if (attention != m_attention) {
-        m_attention = attention;
-        setThemeStyle(m_bar, QStringLiteral("QProgressBar { background: @border; border: none; border-radius: 1px; }"
-                                            "QProgressBar::chunk { background: %1; border-radius: 1px; }")
-                                 .arg(attention ? QStringLiteral("@error") : QStringLiteral("@accent")));
+    // The cell says how far, in the accent while it runs; grey while it
+    // waits (queued, paused, counting); red when it needs you.
+    const bool counting = (s.state == Job::State::Scanning || s.state == Job::State::Pending) && !m_job->isFinished();
+    if (needsAttention(m_job))
+        m_cell->setText(QStringLiteral("!"));
+    else if (counting || s.state == Job::State::Queued)
+        m_cell->setText(QStringLiteral("…"));
+    else
+        m_cell->setText(QStringLiteral("%1 %").arg(permille / 10));
+    const int look = needsAttention(m_job) ? 2 : (s.paused || counting || s.state == Job::State::Queued) ? 1 : 0;
+    if (look != m_look) {
+        m_look = look;
+        const QString fill = look == 2 ? QStringLiteral("@error") : look == 1 ? QStringLiteral("@control") : QStringLiteral("@accent");
+        const QString ink = look == 1 ? QStringLiteral("@text") : QStringLiteral("@accentText");
+        setThemeStyle(m_cell, QStringLiteral("QLabel { background: %1; color: %2; padding: 3px 8px; }").arg(fill, ink));
+        setThemeStyle(m_bar, QStringLiteral("QProgressBar { background: @border; border: none; border-radius: 0; }"
+                                            "QProgressBar::chunk { background: %1; border-radius: 0; }")
+                                 .arg(look == 1 ? QStringLiteral("@dimText") : fill));
     }
 
     m_pause->setVisible(!m_job->isFinished());
@@ -233,23 +266,82 @@ void JobRow::refresh()
     m_close->setAccessibleName(m_job->isFinished() ? tr("Dismiss") : tr("Cancel"));
 }
 
+// -------------------------------------------------------------- JobsButton
+
+JobsButton::JobsButton(QWidget* parent) : QAbstractButton(parent)
+{
+    setFocusPolicy(Qt::NoFocus);
+    setAttribute(Qt::WA_Hover);
+    hide();
+}
+
+void JobsButton::setStatus(const QString& cell, const QString& label, int look)
+{
+    if (cell == m_cell && label == m_label && look == m_look)
+        return;
+    const bool resized = label != m_label;
+    m_cell = cell;
+    m_label = label;
+    m_look = look;
+    setText(label);
+    setAccessibleName(label);
+    if (resized)
+        updateGeometry();
+    update();
+}
+
+QSize JobsButton::sizeHint() const
+{
+    QFont bold = font();
+    bold.setWeight(QFont::Bold);
+    const QFontMetrics fm(bold);
+    const int cell = fm.horizontalAdvance(QStringLiteral("100 %")) + 16;
+    return {4 + cell + 10 + qMin(fm.horizontalAdvance(m_label), 260) + 12, fm.height() + 14};
+}
+
+void JobsButton::paintEvent(QPaintEvent*)
+{
+    const Theme& t = theme();
+    QPainter p(this);
+    const QRect r = rect();
+    p.setPen(QPen(m_look == 2 ? t.error : underMouse() || isDown() ? t.text : t.control, 2));
+    p.drawRect(QRectF(r).adjusted(1, 1, -1, -1));
+    QFont bold = font();
+    bold.setWeight(QFont::Bold);
+    QFont digits = bold;
+    digits.setFeature("tnum", 1);
+    const QFontMetrics fm(bold);
+    const QRect cell(r.left() + 3, r.top() + 3, fm.horizontalAdvance(QStringLiteral("100 %")) + 16, r.height() - 6);
+    p.fillRect(cell, m_look == 2 ? t.error : m_look == 1 ? t.control : t.accent);
+    p.setFont(digits);
+    p.setPen(m_look == 1 ? t.text : t.accentText);
+    p.drawText(cell, Qt::AlignCenter, m_cell);
+    p.setFont(bold);
+    p.setPen(t.text);
+    const QRect text(cell.right() + 11, r.top(), r.right() - cell.right() - 22, r.height());
+    p.drawText(text, Qt::AlignLeft | Qt::AlignVCenter, fm.elidedText(m_label, Qt::ElideMiddle, text.width()));
+}
+
 // --------------------------------------------------------------- JobsPanel
 
-JobsPanel::JobsPanel(JobManager* manager, QWidget* parent) : QWidget(parent), m_manager(manager)
+JobsPanel::JobsPanel(JobManager* manager, QWidget* window) : QFrame(window), m_manager(manager)
 {
-    setObjectName(QStringLiteral("jobsBar"));
-    setAttribute(Qt::WA_StyledBackground);
-    setThemeStyle(this, QStringLiteral("#jobsBar { background: @header; border: 1px solid @border; border-radius: 10px; }"));
+    setObjectName(QStringLiteral("jobsPanel"));
+    setThemeStyle(this, QStringLiteral("#jobsPanel { background: @header; border: 2px solid @control; border-radius: 0; }"));
     m_layout = new QVBoxLayout(this);
-    m_layout->setContentsMargins(4, 4, 4, 2);
+    m_layout->setContentsMargins(2, 2, 2, 2);
     m_layout->setSpacing(0);
 
-    m_listHeader = new QWidget(this);
-    auto* header = new QHBoxLayout(m_listHeader);
-    header->setContentsMargins(10, 0, 4, 2);
-    auto* title = new QLabel(tr("Operations"), m_listHeader);
+    auto* header = new QHBoxLayout;
+    header->setContentsMargins(10, 8, 10, 2);
+    auto* title = new QLabel(tr("Operations"), this);
+    QFont caps = sized(title->font(), TextSize::Small);
+    caps.setWeight(QFont::Bold);
+    caps.setCapitalization(QFont::AllUppercase);
+    caps.setLetterSpacing(QFont::PercentageSpacing, 106);
+    title->setFont(caps);
     setThemeStyle(title, QStringLiteral("color: @dimText;"));
-    m_pauseAll = rowButton(m_listHeader);
+    m_pauseAll = rowButton(this);
     m_pauseAll->setText(tr("Pause all"));
     m_pauseAll->setToolButtonStyle(Qt::ToolButtonTextOnly);
     connect(m_pauseAll, &QToolButton::clicked, this, [this] {
@@ -264,19 +356,15 @@ JobsPanel::JobsPanel(JobManager* manager, QWidget* parent) : QWidget(parent), m_
     header->addWidget(title);
     header->addStretch();
     header->addWidget(m_pauseAll);
-    m_layout->addWidget(m_listHeader);
-
-    m_mainLine = new QHBoxLayout;
-    m_mainLine->setSpacing(0);
-    m_more = rowButton(this);
-    m_more->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    connect(m_more, &QToolButton::clicked, this, [this] { setExpanded(!m_expanded); });
-    m_mainLine->addWidget(m_more, 0, Qt::AlignTop);
-    m_layout->addLayout(m_mainLine);
-    m_listHeader->hide();
-    m_more->hide();
+    m_layout->addLayout(header);
     hide();
 
+    m_button = new JobsButton(nullptr);  // MainWindow puts it in the bottom bar
+    m_button->setToolTip(tr("Operations: click for all of them"));
+    connect(m_button, &QAbstractButton::clicked, this, [this] { setExpanded(!isVisible()); });
+    connect(this, &QObject::destroyed, m_button, [b = QPointer<JobsButton>(m_button)] { delete b.data(); });
+
+    window->installEventFilter(this);  // follows the window's size
     m_timer.setInterval(100);
     connect(&m_timer, &QTimer::timeout, this, &JobsPanel::tick);
     connect(manager, &JobManager::jobAdded, this, &JobsPanel::onAdded);
@@ -284,14 +372,42 @@ JobsPanel::JobsPanel(JobManager* manager, QWidget* parent) : QWidget(parent), m_
     connect(manager, &JobManager::jobRemoved, this, &JobsPanel::onRemoved);
 }
 
+bool JobsPanel::isShowing() const
+{
+    return !m_button->isHidden();
+}
+
 void JobsPanel::setExpanded(bool on)
 {
-    m_expanded = on;
-    if (on && !m_rows.isEmpty())
-        show();  // asked for: no waiting
-    arrange();
-    if (!m_rows.isEmpty())
+    if (on && !m_rows.isEmpty()) {
+        m_button->show();  // asked for: no waiting
+        place();
+        show();
+        raise();
         tick();
+    } else {
+        hide();
+    }
+}
+
+// Above the entry, its right edge on the entry's.
+void JobsPanel::place()
+{
+    QWidget* w = parentWidget();
+    const int width = qMin(qRound(kWidth * interfaceScale()), w->width() - 20);
+    const int bottom = m_above && m_above->isVisible() ? m_above->mapTo(w, QPoint(0, 0)).y() : w->height() - 4;
+    const int right = m_button->isVisible() ? m_button->mapTo(w, QPoint(m_button->width(), 0)).x() : w->width() - 10;
+    setFixedWidth(width);
+    adjustSize();
+    const int h = qMin(sizeHint().height(), qMax(80, bottom - 16));
+    setGeometry(qBound(10, right - width, w->width() - width - 10), qMax(10, bottom - h - 6), width, h);
+}
+
+bool JobsPanel::eventFilter(QObject* obj, QEvent* e)
+{
+    if (obj == parentWidget() && e->type() == QEvent::Resize && isVisible())
+        place();
+    return QFrame::eventFilter(obj, e);
 }
 
 JobRow* JobsPanel::pickMain() const
@@ -318,41 +434,20 @@ JobRow* JobsPanel::pickMain() const
     return best;
 }
 
-void JobsPanel::arrange()
-{
-    m_main = pickMain();
-    for (JobRow* r : std::as_const(m_rows)) {
-        m_layout->removeWidget(r);
-        m_mainLine->removeWidget(r);
-    }
-    int at = 1;  // below the header
-    for (JobRow* r : std::as_const(m_rows)) {
-        if (r == m_main)
-            continue;
-        m_layout->insertWidget(at++, r);
-        r->setVisible(m_expanded);
-    }
-    if (m_main) {
-        m_mainLine->insertWidget(0, m_main, 1);
-        m_main->show();
-    }
-    const int others = int(m_rows.size()) - 1;
-    m_listHeader->setVisible(m_expanded && others > 0);
-    m_more->setVisible(others > 0);
-}
-
 void JobsPanel::onAdded(Job* job)
 {
     // The wait starts over when nothing else runs (done ones may linger).
-    if (isHidden() && std::all_of(m_rows.cbegin(), m_rows.cend(), [](JobRow* r) { return r->job()->isFinished(); }))
+    if (!isShowing() && std::all_of(m_rows.cbegin(), m_rows.cend(), [](JobRow* r) { return r->job()->isFinished(); }))
         m_since.start();
     auto* row = new JobRow(job, m_manager, this);
     m_rows.append(row);
+    m_layout->addWidget(row);
     row->refresh();
-    arrange();
     if (!m_timer.isActive())
         m_timer.start();
     tick();
+    if (isVisible())
+        place();
 }
 
 void JobsPanel::onFinished(Job* job)
@@ -374,22 +469,25 @@ void JobsPanel::onRemoved(Job* job)
             continue;
         JobRow* row = m_rows.takeAt(i);
         m_layout->removeWidget(row);
-        m_mainLine->removeWidget(row);
         row->hide();
         row->deleteLater();
         break;
     }
     if (m_rows.isEmpty()) {
         hide();
+        m_button->hide();
         m_timer.stop();
-        m_expanded = false;
+        m_main = nullptr;
+        return;
     }
-    arrange();
+    tick();
+    if (isVisible())
+        place();
 }
 
 void JobsPanel::tick()
 {
-    bool busy = false, attention = false, othersNeed = false, allPaused = true;
+    bool busy = false, attention = false, allPaused = true;
     int running = 0;
     for (JobRow* r : std::as_const(m_rows)) {
         Job* j = r->job();
@@ -399,27 +497,18 @@ void JobsPanel::tick()
             ++running;
             allPaused &= j->snapshot().paused;
         }
-        if (needsAttention(j)) {
-            attention = true;
-            othersNeed |= r != m_main;
-        }
+        attention |= needsAttention(j);
     }
     // Quick operations come and go without it; questions and problems show at once.
-    if (isHidden() && !m_rows.isEmpty() && (attention || (busy && m_since.elapsed() >= kShowDelay)))
-        show();
-    if (pickMain() != m_main)
-        arrange();
-    const int others = int(m_rows.size()) - 1;
-    if (others > 0) {
-        m_more->setText(m_expanded ? tr("Less") : plural(tr("%n more", nullptr, others), others));
-        m_more->setIcon(IconCache::themed(m_expanded ? "go-down" : "go-up"));
-        m_more->setToolTip(m_expanded ? tr("Hide the other operations") : tr("Show all operations"));
-        const int alert = othersNeed && !m_expanded ? 1 : 0;
-        if (alert != m_moreAlert) {
-            m_moreAlert = alert;
-            setThemeStyle(m_more, alert ? QStringLiteral("QToolButton { color: @error; }") : QString());
-        }
+    if (m_button->isHidden() && !m_rows.isEmpty() && (attention || (busy && m_since.elapsed() >= kShowDelay)))
+        m_button->show();
+    m_main = pickMain();
+    if (m_main) {
+        const int others = int(m_rows.size()) - 1;
+        const QString label = m_main->job()->title() + (others > 0 ? QStringLiteral("   +%1").arg(others) : QString());
+        m_button->setStatus(m_main->cellText(), label, attention ? 2 : m_main->look());
     }
+    m_pauseAll->setVisible(m_rows.size() > 1);
     m_pauseAll->setText(running && allPaused ? tr("Resume all") : tr("Pause all"));
 }
 

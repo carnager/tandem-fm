@@ -26,6 +26,7 @@ public:
     {
         m_boxed = boxed;
         m_primary = primary;
+        updateGeometry();
         update();
     }
     QString keys() const { return m_keys.join(QLatin1Char('+')); }
@@ -51,6 +52,11 @@ public:
     QSize sizeHint() const override
     {
         const QFontMetrics fm(font());
+        if (!m_boxed) {
+            const QFontMetrics lfm(labelFont());
+            const int detail = m_detail.isEmpty() ? 0 : fm.horizontalAdvance(QLatin1Char(' ') + m_detail);
+            return {blockKeyWidth() + lfm.horizontalAdvance(m_label) + detail + 22, lfm.height() + 14};
+        }
         const int cw = capsWidth();
         return {cw + (cw > 0 ? 5 : 0) + fm.horizontalAdvance(text()) + 24, fm.height() + 16};
     }
@@ -68,10 +74,10 @@ protected:
             p.setPen(QPen(m_primary ? t.accent : t.control, 1));
             p.setBrush(bg);
             p.drawRoundedRect(QRectF(rect()).adjusted(1.5, 1.5, -1.5, -1.5), 8, 8);
-        } else if (isDown() || underMouse()) {
-            p.setPen(QPen(t.border, 1));
-            p.setBrush(isDown() ? t.cursorActive : t.header);
-            p.drawRoundedRect(QRectF(rect()).adjusted(1.5, 1.5, -1.5, -1.5), 8, 8);
+        } else {
+            // The bottom bar: a framed block, the key in a solid accent cell at its start.
+            paintBlock(p);
+            return;
         }
         const QFontMetrics fm(font());
         QFont kf = sized(font(), TextSize::Badge);
@@ -101,6 +107,54 @@ protected:
     }
 
 private:
+    QString keyText() const { return m_keys.join(QLatin1Char(' ')); }
+    QFont labelFont() const  // in the bottom bar: short, bold, in capitals
+    {
+        QFont f = font();
+        f.setWeight(QFont::Bold);
+        f.setCapitalization(QFont::AllUppercase);
+        f.setLetterSpacing(QFont::PercentageSpacing, 104);
+        return f;
+    }
+    QFont keyFont() const
+    {
+        QFont kf = sized(font(), TextSize::Badge);
+        kf.setWeight(QFont::Bold);
+        return kf;
+    }
+    int blockKeyWidth() const
+    {
+        const QString k = keyText();
+        return k.isEmpty() ? 0 : QFontMetrics(keyFont()).horizontalAdvance(k) + 16;
+    }
+    void paintBlock(QPainter& p)
+    {
+        const Theme& t = theme();
+        const QRectF frame = QRectF(rect()).adjusted(1, 2, -1, -2);
+        p.setPen(QPen(underMouse() || isDown() ? t.text : t.control, 2));
+        p.setBrush(isDown() ? t.cursorActive : underMouse() ? t.header : Qt::transparent);
+        p.drawRect(frame);
+        int x = int(frame.left());
+        if (const int kw = blockKeyWidth()) {
+            const QRectF cell(frame.left(), frame.top(), kw, frame.height());
+            p.fillRect(cell, t.accent);
+            p.setFont(keyFont());
+            p.setPen(t.accentText);
+            p.drawText(cell, Qt::AlignCenter, keyText());
+            x = int(cell.right());
+        }
+        x += 10;
+        const QFontMetrics fm(labelFont());
+        p.setFont(labelFont());
+        p.setPen(t.text);
+        p.drawText(QRect(x, 0, width() - x, height()), Qt::AlignLeft | Qt::AlignVCenter, m_label);
+        if (!m_detail.isEmpty()) {  // a folder's name: as it is spelled
+            x += fm.horizontalAdvance(m_label);
+            p.setFont(font());
+            p.setPen(t.dimText);
+            p.drawText(QRect(x, 0, width() - x, height()), Qt::AlignLeft | Qt::AlignVCenter, QLatin1Char(' ') + m_detail);
+        }
+    }
     QString text() const { return m_detail.isEmpty() ? m_label : m_label + QLatin1Char(' ') + m_detail; }
     int capsWidth() const
     {

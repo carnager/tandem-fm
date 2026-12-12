@@ -1,0 +1,30 @@
+{
+  "name": "Signal Parchment",
+  "dark": false,
+  "colors": {
+    "window": "#f5f1e8",
+    "base": "#f5f1e8",
+    "header": "#ebe5d8",
+    "border": "#dcd4c5",
+    "control": "#9a917f",
+    "text": "#1d1a15",
+    "dimText": "#645c50",
+    "accent": "#a84f0c",
+    "accentText": "#fffaf0",
+    "mark": "#2846c8",
+    "markBg": "#dfe5fb",
+    "error": "#b3261e",
+    "success": "#3f6e1a",
+    "gitModified": "#8a5a00",
+    "gitAdded": "#3f6e1a",
+    "gitUntracked": "#0f6e5e"
+  },
+  "files": {
+    "image": "#a8481f",
+    "video": "#2f4fb8",
+    "audio": "#0f6e5e",
+    "archive": "#a3242c",
+    "executable": "#4a6e14",
+    "document": "#7a5200"
+  }
+}

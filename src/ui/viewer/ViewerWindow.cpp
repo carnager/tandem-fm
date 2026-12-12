@@ -67,6 +67,66 @@ namespace tandem {
 
 namespace {
 
+// Buttons in a row that wraps onto more lines when narrow, instead of holding
+// the preview column wide.
+class FlowLayout : public QLayout {
+public:
+    explicit FlowLayout(QWidget* parent, int spacing) : QLayout(parent) { setSpacing(spacing); }
+    ~FlowLayout() override
+    {
+        while (QLayoutItem* item = takeAt(0))
+            delete item;
+    }
+    void addItem(QLayoutItem* item) override { m_items.append(item); }
+    int count() const override { return int(m_items.size()); }
+    QLayoutItem* itemAt(int i) const override { return m_items.value(i); }
+    QLayoutItem* takeAt(int i) override { return i >= 0 && i < m_items.size() ? m_items.takeAt(i) : nullptr; }
+    Qt::Orientations expandingDirections() const override { return {}; }
+    bool hasHeightForWidth() const override { return true; }
+    int heightForWidth(int width) const override { return arrange(QRect(0, 0, width, 0), false); }
+    QSize sizeHint() const override
+    {
+        QSize s;  // all on one line
+        for (QLayoutItem* item : m_items)
+            s = QSize(s.width() + item->sizeHint().width() + spacing(), qMax(s.height(), item->sizeHint().height()));
+        return s;
+    }
+    QSize minimumSize() const override  // the widest button
+    {
+        QSize s;
+        for (QLayoutItem* item : m_items)
+            s = s.expandedTo(item->minimumSize());
+        return s;
+    }
+    void setGeometry(const QRect& r) override
+    {
+        QLayout::setGeometry(r);
+        arrange(r, true);
+    }
+
+private:
+    int arrange(const QRect& r, bool place) const
+    {
+        int x = r.x(), y = r.y(), line = 0;
+        for (QLayoutItem* item : m_items) {
+            if (item->isEmpty())
+                continue;
+            const QSize s = item->sizeHint();
+            if (x > r.x() && x + s.width() > r.right() + 1) {  // next line
+                x = r.x();
+                y += line + spacing();
+                line = 0;
+            }
+            if (place)
+                item->setGeometry(QRect(QPoint(x, y), s));
+            x += s.width() + spacing();
+            line = qMax(line, s.height());
+        }
+        return y + line - r.y();
+    }
+    QList<QLayoutItem*> m_items;
+};
+
 struct Head {
     int error = 0;
     qint64 size = 0;
@@ -169,6 +229,7 @@ ViewerWindow::ViewerWindow(const QStringList& files, int index, QWidget* parent,
                                 .arg(embedded ? QStringLiteral("transparent") : QStringLiteral("@header"),
                                      embedded ? QString() : QStringLiteral("border-bottom: 1px solid @border;")));
     auto* tl = new QHBoxLayout(top);
+    m_topLayout = tl;
     tl->setContentsMargins(10, 5, 8, 5);
     tl->setSpacing(4);
     m_titleIcon = new QLabel(top);
@@ -224,6 +285,8 @@ ViewerWindow::ViewerWindow(const QStringList& files, int index, QWidget* parent,
     m_infoButton = makeButton(tr("Info"), tr("Details: type, dates, permissions, owner, checksum… (I)"));
     if (embedded) {
         // Two views are enough here: the content, or everything about the file.
+        for (QToolButton* b : {m_textButton, m_hexButton, m_imageButton, m_infoButton})
+            b->hide();
         m_segment = new QWidget(top);
         m_segment->setObjectName(QStringLiteral("segment"));
         m_segment->setAttribute(Qt::WA_StyledBackground);
@@ -382,9 +445,8 @@ ViewerWindow::ViewerWindow(const QStringList& files, int index, QWidget* parent,
         m_factsGrid->setColumnStretch(1, 1);
         el->addWidget(m_factsBox);
         m_actionsBox = new QWidget(m_extras);
-        auto* al = new QHBoxLayout(m_actionsBox);
+        auto* al = new FlowLayout(m_actionsBox, 6);
         al->setContentsMargins(0, 0, 0, 0);
-        al->setSpacing(6);
         el->addWidget(m_actionsBox);
         QStringList keys;
         if (const QString k = Keymap::instance().keyText(QStringLiteral("preview")); !k.isEmpty())
@@ -450,6 +512,7 @@ ViewerWindow::ViewerWindow(const QStringList& files, int index, QWidget* parent,
     m_statusRow = statusRow;
     setThemeStyle(statusRow, QStringLiteral("background: @window; color: @dimText;"));
     auto* sr = new QHBoxLayout(statusRow);
+    m_statusLayout = sr;
     sr->setContentsMargins(0, 0, embedded ? 14 : 10, 0);
     sr->setSpacing(6);
     sr->addWidget(m_status, 1);
@@ -546,7 +609,27 @@ void ViewerWindow::updateSheet()
 void ViewerWindow::resizeEvent(QResizeEvent* e)
 {
     QWidget::resizeEvent(e);
+    foldRows();
     setTitle(m_titleText, QIcon());
+}
+
+// The preview column can be narrow: there the Preview/Details switch goes
+// under the title, and "Wrap lines" under the status, instead of holding the
+// column wide.
+void ViewerWindow::foldRows()
+{
+    if (!m_embedded || !m_segment)
+        return;
+    auto fold = [this](QBoxLayout* row, QWidget* side, int room) {
+        const QMargins m = row->contentsMargins();
+        const int narrowest = qMax(side->minimumSizeHint().width(), 60) + m.left() + m.right();
+        row->parentWidget()->setMinimumWidth(narrowest);  // not the side by side width
+        const bool narrow = width() < side->sizeHint().width() + room + m.left() + m.right();
+        row->setDirection(narrow ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+        row->setAlignment(side, narrow ? Qt::AlignLeft : (side == m_segment ? Qt::AlignTop : Qt::AlignVCenter));
+    };
+    fold(m_topLayout, m_segment, 140);
+    fold(m_statusLayout, m_wrapButton, 120);
 }
 
 bool ViewerWindow::eventFilter(QObject* obj, QEvent* e)
@@ -794,8 +877,10 @@ void ViewerWindow::openIndex(int index)
                                      : QStringLiteral("%1   (%2/%3)").arg(m_path).arg(index + 1).arg(m_files.size()),
                  QIcon());
     }
-    m_textButton->show();
-    m_hexButton->show();
+    if (!m_embedded) {
+        m_textButton->show();
+        m_hexButton->show();
+    }
     showMessage(tr("Loading…"));
 
     const quint64 gen = m_gen;
@@ -1040,7 +1125,7 @@ void ViewerWindow::setActions(const QList<ViewerAction>& actions)
 {
     if (!m_actionsBox)
         return;
-    auto* l = static_cast<QHBoxLayout*>(m_actionsBox->layout());
+    QLayout* l = m_actionsBox->layout();
     while (QLayoutItem* item = l->takeAt(0)) {
         if (QWidget* w = item->widget()) {
             w->hide();
@@ -1055,7 +1140,6 @@ void ViewerWindow::setActions(const QList<ViewerAction>& actions)
         connect(b, &QAbstractButton::clicked, this, [b, run] { run(b); });
         l->addWidget(b);
     }
-    l->addStretch(1);
     m_actionsBox->setVisible(!actions.isEmpty());
 }
 
@@ -1339,15 +1423,16 @@ void ViewerWindow::updateModeButtons()
     m_hexButton->setChecked(m_mode == Mode::Hex);
     m_imageButton->setChecked(m_mode == Mode::Image);
     m_infoButton->setChecked(m_mode == Mode::Info);
-    m_infoButton->setVisible(!m_path.isEmpty());
-    m_imageButton->setVisible(hasRichView(m_kind));
+    if (!m_embedded)
+        m_infoButton->setVisible(!m_path.isEmpty());
     m_imageButton->setText(richViewLabel(m_kind));
-    m_textButton->setVisible(m_cache != nullptr);
-    m_hexButton->setVisible(m_cache != nullptr);
+    if (!m_embedded) {  // the inspector has its own two-way switch; never shown there, not even briefly
+        m_imageButton->setVisible(hasRichView(m_kind));
+        m_textButton->setVisible(m_cache != nullptr);
+        m_hexButton->setVisible(m_cache != nullptr);
+    }
     m_wrapButton->setVisible(m_mode == Mode::Text);
-    if (m_embedded) {  // the inspector has its own two-way switch
-        for (QToolButton* b : {m_textButton, m_hexButton, m_imageButton, m_infoButton})
-            b->hide();
+    if (m_embedded) {
         m_segment->setVisible(!m_path.isEmpty());
         m_segPreview->setChecked(m_mode != Mode::Info);
         m_segDetails->setChecked(m_mode == Mode::Info);

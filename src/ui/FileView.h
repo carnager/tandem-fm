@@ -39,6 +39,10 @@ public:
     // The filter or quick search drives this list: its cursor shows as focused.
     void setTypingFor(bool on);
     bool isActive() const { return m_active; }
+    // The cursor of the list the keys go to is a solid bar in the accent colour.
+    bool solidCursor(int row) const;
+    // Which column the "colour by type" setting paints.
+    static bool coloredByType(int column, bool typeColumnHidden);
     int currentRow() const { return currentIndex().row(); }
     void setVimKeys(bool on) { m_vim = on; if (!on) setVisual(0); }
     bool vimKeys() const { return m_vim; }
@@ -51,10 +55,12 @@ public:
     QString dropText() const { return m_dropText; }  // for tests
     static void setInactiveDim(double amount);
     static double inactiveDim();
+    static void setHighlightActiveHeader(bool on);
+    static bool highlightActiveHeader();
+    void updateHeaderStyle();
     // Zoom of the file lists, in percent (both panels alike).
     static constexpr int kMinZoom = 80, kMaxZoom = 180, kZoomStep = 10;
-    static constexpr int kRowInset = 6;      // rows are bars this far in from the edges
-    static constexpr double kRowRadius = 7;
+    static constexpr int kRowInset = 0;      // rows span the list, lines between them
     static void setListZoom(int percent);
     static int listZoom();
     static QFont zoomed(QFont f);  // a list font at the current zoom
@@ -116,6 +122,7 @@ signals:
 
 protected:
     bool event(QEvent* e) override;
+    void updateGeometries() override;
     void keyPressEvent(QKeyEvent* e) override;
     bool modalKey(QKeyEvent* e);
     void runModalAction(const QString& action);
@@ -138,6 +145,7 @@ protected:
     void resizeEvent(QResizeEvent* e) override;
 
 private:
+    QWidget* m_headerCap = nullptr;  // above the scroll bar, beside the column header
     friend class ThumbGrid;
     void moveCursorBy(int delta);
     // Shift with a page or Home/End key: marks (or, from a marked file,

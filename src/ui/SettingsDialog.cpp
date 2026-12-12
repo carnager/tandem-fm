@@ -907,7 +907,7 @@ QWidget* SettingsDialog::appearancePage()
              tr("Each folder keeps its own sort order and list or thumbnail view. Unconfigured folders use the "
                 "panel's default."),
              true);
-    auto* colors = new QCheckBox(tr("Color file names by type"), this);
+    auto* colors = new QCheckBox(tr("Color files by type"), this);
     colors->setObjectName(QStringLiteral("fileColors"));
     colors->setChecked(fileColorsEnabled());
     connect(colors, &QCheckBox::toggled, this, [this](bool on) {
@@ -916,8 +916,8 @@ QWidget* SettingsDialog::appearancePage()
         m_window->repaintFileViews();
     });
     page.add(QString(), colors,
-             tr("Programs, pictures, videos, music, archives and documents, in colours that suit the theme. Own "
-                "rules go in a theme's \"files\" section."),
+             tr("Programs, pictures, videos, music, archives and documents, in colours that suit the theme: the type "
+                "column, or the names when it is hidden. Own rules go in a theme's \"files\" section."),
              true);
     page.add(tr("Dates"),
              segments(this, {{QStringLiteral("relative"), tr("Relative (2 h ago, Yesterday)")},
@@ -940,6 +940,17 @@ QWidget* SettingsDialog::appearancePage()
                           m_window->repaintFileViews();
                       }),
              tr("Makes it easier to see which panel the keys go to."));
+    auto* activeHeader = new QCheckBox(tr("Highlight the active panel's header"), this);
+    activeHeader->setObjectName(QStringLiteral("activeHeader"));
+    activeHeader->setChecked(FileView::highlightActiveHeader());
+    connect(activeHeader, &QCheckBox::toggled, this, [this](bool on) {
+        QSettings().setValue(QStringLiteral("view/highlightActiveHeader"), on);
+        FileView::setHighlightActiveHeader(on);
+        m_window->updatePanelHeaders();
+    });
+    page.add(QString(), activeHeader,
+             tr("When off, both panels use the quiet path and column headers; only the border shows which panel is active."),
+             true);
 
     page.section(tr("Window & preview"));
     page.add(withKey(tr("Preview"), "preview"),

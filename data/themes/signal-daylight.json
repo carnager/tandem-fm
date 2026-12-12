@@ -1,0 +1,30 @@
+{
+  "name": "Signal Daylight",
+  "dark": false,
+  "colors": {
+    "window": "#f7f8fa",
+    "base": "#f7f8fa",
+    "header": "#e3e6eb",
+    "border": "#d9dde3",
+    "control": "#9aa1ac",
+    "text": "#171a20",
+    "dimText": "#5d646f",
+    "accent": "#2f5fd0",
+    "accentText": "#ffffff",
+    "mark": "#b8430f",
+    "markBg": "#fde8dc",
+    "error": "#c0261b",
+    "success": "#18794a",
+    "gitModified": "#9a6700",
+    "gitAdded": "#18794a",
+    "gitUntracked": "#0f7a68"
+  },
+  "files": {
+    "image": "#b5532a",
+    "video": "#3557c4",
+    "audio": "#0f7a68",
+    "archive": "#b4232c",
+    "executable": "#3d7a12",
+    "document": "#8a5a00"
+  }
+}

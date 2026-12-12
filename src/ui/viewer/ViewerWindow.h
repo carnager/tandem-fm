@@ -9,6 +9,7 @@
 #include <functional>
 #include <memory>
 
+class QBoxLayout;
 class QFrame;
 class QGridLayout;
 class QCheckBox;
@@ -188,6 +189,9 @@ private:
     QGridLayout* m_factsGrid = nullptr;
     QWidget* m_actionsBox = nullptr;
     QWidget* m_statusRow = nullptr;
+    QBoxLayout* m_topLayout = nullptr;     // embedded: fold under the title when narrow
+    QBoxLayout* m_statusLayout = nullptr;  // (see foldRows)
+    void foldRows();
     void updateSheet();
     QString m_titleText;
     void setTitle(const QString& text, const QIcon& icon);

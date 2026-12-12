@@ -1,0 +1,30 @@
+{
+  "name": "Signal Ember",
+  "dark": true,
+  "colors": {
+    "window": "#17140f",
+    "base": "#17140f",
+    "header": "#221e18",
+    "border": "#352f26",
+    "control": "#574e41",
+    "text": "#f4ecdd",
+    "dimText": "#ada290",
+    "accent": "#f2b45a",
+    "accentText": "#1c1408",
+    "mark": "#ff8f70",
+    "markBg": "#3a1a10",
+    "error": "#ff8a7a",
+    "success": "#a8cf8a",
+    "gitModified": "#e8c26a",
+    "gitAdded": "#a8cf8a",
+    "gitUntracked": "#86d3b8"
+  },
+  "files": {
+    "image": "#f0a07a",
+    "video": "#a7b8f5",
+    "audio": "#86d3b8",
+    "archive": "#e98a8a",
+    "executable": "#b5d38a",
+    "document": "#e8c26a"
+  }
+}

@@ -67,7 +67,7 @@ private:
     void scheduleFKeyUpdate();
     void updateFKeys();
     void updateTransfers();
-    void updateSelectionBars(const QString& target);
+    void updateSelectionBars();
 
     // target: a folder chosen elsewhere (the picker); ask: still show the
     // destination dialog with it filled in; now: start without queueing.
@@ -183,6 +183,7 @@ private:
     void updateQuickView();
     void setIconTheme(const QString& id);
     void repaintFileViews();  // after a change in how files are drawn
+    void updatePanelHeaders();  // after a change in how active panel headers are styled
 
     void loadSettings(const QStringList& startPaths);
     void saveSettings();

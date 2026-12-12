@@ -30,7 +30,7 @@ class Panel : public QFrame {
     Q_OBJECT
 public:
     static constexpr int kCardInset = 3;      // room for the active panel's glow
-    static constexpr double kCardRadius = 12;
+    static constexpr double kCardRadius = 0;
     explicit Panel(QWidget* parent = nullptr);
 
     QWidget* starButton() const;  // the key popup opens under it
@@ -47,6 +47,7 @@ public:
     bool hasSelectionOverride() const { return !m_override.isEmpty(); }
     bool isActive() const { return m_active; }
     void setActive(bool active);
+    void updateActiveStyle();
 
     void navigate(const QString& path, const QString& focus = {});
     void refresh();
@@ -172,7 +173,7 @@ private:
     void updateHeader();
     void updateStar();  // ☆ or ★ and the key, for this folder
     void updateStatus();
-    void updateActiveStyle();
+    void updateMountIcon();
     void applyDefaultColumns();
     void applyColumnLayout();  // m_columnLayout, over the defaults
     void syncSortIndicator();
@@ -194,6 +195,7 @@ private:
     SortSpec m_sort;
 
     QTabBar* m_tabBar;
+    QWidget* m_tabRow;  // the strip the tabs sit on
     QWidget* m_header;
     QToolButton* m_mountButton;
     QToolButton* m_star;

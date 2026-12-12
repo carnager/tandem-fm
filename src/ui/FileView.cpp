@@ -54,12 +54,14 @@ void FileDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QMo
         fg = t.dimText;
     else if (e->brokenLink)
         fg = t.error;
-    else if (col == FileModel::ColName || col == FileModel::ColExt)
+    else if (FileView::coloredByType(col, m_view->isColumnHidden(FileModel::ColExt)))
         if (const auto c = fileColor(*e))
             fg = *c;
 
-    // The panel that isn't active fades into its background, if wished.
     const auto* view = qobject_cast<const FileView*>(opt.widget);
+    const auto* list = qobject_cast<const FileView*>(m_view);
+    const bool solid = list && list->solidCursor(idx.row());
+    // The panel that isn't active fades into its background, if wished.
     const double fade = view ? view->fade() : 0.0;
     p->save();
     if (fade > 0)
@@ -67,8 +69,9 @@ void FileDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QMo
 
     // Text and icons sit inside the rounded row bar (see drawRow).
     const bool lastColumn = opt.rect.right() >= m_view->viewport()->width() - 2;
-    QRect r = opt.rect.adjusted(col == FileModel::ColName ? FileView::kRowInset + 10 : 6, 0,
-                                lastColumn ? -(FileView::kRowInset + 10) : -6, 0);
+    const bool firstColumn = opt.rect.left() <= 0;
+    QRect r = opt.rect.adjusted(col == FileModel::ColName || firstColumn ? FileView::kRowInset + 10 : 8, 0,
+                                lastColumn ? -(FileView::kRowInset + 10) : -8, 0);
     if (col == FileModel::ColName) {
         const int iconSize = qRound(16 * FileView::listZoom() / 100.0 * interfaceScale());
         const QIcon ic = idx.data(Qt::DecorationRole).value<QIcon>();
@@ -125,9 +128,22 @@ void FileDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QMo
     const bool secondary = col != FileModel::ColName && col != FileModel::ColExt;
     if (secondary && !e->marked)
         fg = t.dimText;
+    QString text = idx.data(Qt::DisplayRole).toString();
+    // The type column: the extension, or what the entry is.
+    if (col == FileModel::ColExt) {
+        f.setWeight(QFont::Bold);
+        f.setCapitalization(QFont::AllUppercase);
+        p->setFont(f);
+        if (e->isDir && !e->isParent) {
+            text = FileView::tr("dir");
+            if (!e->marked)
+                fg = t.accent;
+        }
+    }
+    if (solid)
+        fg = t.accentText;  // on the accent bar
     p->setPen(fg);
 
-    QString text = idx.data(Qt::DisplayRole).toString();
     const QFontMetrics fm(f);
     const auto faded = [](QColor c) {
         c.setAlphaF(c.alphaF() * 0.62);
@@ -176,6 +192,7 @@ void FileDelegate::paint(QPainter* p, const QStyleOptionViewItem& opt, const QMo
 
 namespace {
 double g_inactiveDim = 0.0;
+bool g_highlightActiveHeader = true;
 bool g_dropMoves = false;
 bool g_dropSameDriveOnly = true;
 int g_listZoom = 100;
@@ -258,7 +275,8 @@ void FileView::measureFitted(int first, int last)
     if (!m)
         return;
     QFont f = zoomed(theme().listFont);
-    f.setWeight(QFont::Bold);  // marked rows
+    f.setWeight(QFont::Bold);  // as the type column draws it
+    f.setCapitalization(QFont::AllUppercase);
     const QFontMetrics fm(f);
     QFont nf = zoomed(theme().numberFont);
     nf.setWeight(QFont::Bold);
@@ -278,7 +296,7 @@ void FileView::measureFitted(int first, int last)
         if (!e)
             continue;
         if (m_extWidth < mostExt) {
-            const QString ext = FileModel::displayExt(*e);
+            const QString ext = e->isDir && !e->isParent ? tr("dir") : FileModel::displayExt(*e);
             if (!ext.isEmpty() && !seen.contains(ext)) {
                 seen.insert(ext);
                 m_extWidth = std::max(m_extWidth, fm.horizontalAdvance(ext) + 24);
@@ -356,6 +374,16 @@ void FileView::setInactiveDim(double amount)
 double FileView::inactiveDim()
 {
     return g_inactiveDim;
+}
+
+void FileView::setHighlightActiveHeader(bool on)
+{
+    g_highlightActiveHeader = on;
+}
+
+bool FileView::highlightActiveHeader()
+{
+    return g_highlightActiveHeader;
 }
 
 QWidget* FileDelegate::createEditor(QWidget* parent, const QStyleOptionViewItem&, const QModelIndex&) const
@@ -458,13 +486,17 @@ FileView::FileView(QWidget* parent) : QTreeView(parent)
     h->setContextMenuPolicy(Qt::CustomContextMenu);
     h->setToolTip(tr("Click: sort   ·   right-click: choose the columns"));
     connect(h, &QHeaderView::customContextMenuRequested, this, &FileView::showHeaderMenu);
-    setThemeStyle(h, QStringLiteral(
-        "QHeaderView { background: @base; border: none; border-bottom: 1px solid @border; }"
-        "QHeaderView::section { background: @base; color: @dimText; border: none; padding: 5px 6px 6px 6px; }"
-        "QHeaderView::section:first { padding-left: 16px; }"
-        "QHeaderView::section:last { padding-right: 16px; }"
-        "QHeaderView::section:hover { color: @text; }"));
+    // The scroll bar runs up beside the column header; a piece in the
+    // header's colour above it carries the header to the edge.
+    m_headerCap = new QWidget(this);
+    m_headerCap->setAttribute(Qt::WA_StyledBackground);
+    addScrollBarWidget(m_headerCap, Qt::AlignTop);
+    updateHeaderStyle();
+    connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, this, &FileView::updateHeaderStyle);  // the arrow's colour
+    // Column names as small capitals, a little spaced: labels, not content.
     QFont small = sized(h->font(), TextSize::Small);
+    small.setCapitalization(QFont::AllUppercase);
+    small.setLetterSpacing(QFont::PercentageSpacing, 106);
     h->setFont(small);
 }
 
@@ -478,7 +510,55 @@ void FileView::setActive(bool active)
     if (m_active == active)
         return;
     m_active = active;
+    updateHeaderStyle();
     viewport()->update();
+}
+
+// The active list's column header is a bar in the text colour (unless turned
+// off in Appearance), the other's a quiet one; lines between the columns run on
+// down through the rows.
+void FileView::updateHeaderStyle()
+{
+    const bool lit = m_active && g_highlightActiveHeader;
+    setThemeStyle(header(), lit ? QStringLiteral(
+        "QHeaderView { background: @text; border: none; }"
+        "QHeaderView::section { background: @text; color: @base; border: none; border-left: 1px solid @dimText;"
+        "  padding: 5px 8px 6px 8px; font-weight: 700; }"
+        "QHeaderView::section:first { border-left: none; padding-left: 10px; }"
+        "QHeaderView::section:last { padding-right: 10px; }")
+                                : QStringLiteral(
+        "QHeaderView { background: @header; border: none; border-bottom: 1px solid @border; }"
+        "QHeaderView::section { background: @header; color: @dimText; border: none; border-left: 1px solid @border;"
+        "  padding: 5px 8px 6px 8px; font-weight: 700; }"
+        "QHeaderView::section:first { border-left: none; padding-left: 10px; }"
+        "QHeaderView::section:last { padding-right: 10px; }"
+        "QHeaderView::section:hover { color: @text; }"));
+    setThemeStyle(m_headerCap, lit ? QStringLiteral("QWidget { background: @text; }")
+                                   : QStringLiteral("QWidget { background: @header; border-bottom: 1px solid @border; }"));
+    QPalette pal = header()->palette();  // the sort arrow takes its colour from here
+    const QColor arrow = lit ? theme().base : theme().dimText;
+    for (auto role : {QPalette::ButtonText, QPalette::WindowText, QPalette::Text})
+        pal.setColor(role, arrow);
+    header()->setPalette(pal);
+}
+
+void FileView::updateGeometries()
+{
+    QTreeView::updateGeometries();
+    if (m_headerCap)
+        m_headerCap->setFixedHeight(header()->isHidden() ? 0 : header()->height());
+}
+
+// The type column carries the colour; names stay plain and easy to read,
+// unless there is no type column to show it.
+bool FileView::coloredByType(int column, bool typeColumnHidden)
+{
+    return column == FileModel::ColExt || (column == FileModel::ColName && typeColumnHidden);
+}
+
+bool FileView::solidCursor(int row) const
+{
+    return m_active && (hasFocus() || m_typingFor) && row == currentIndex().row();
 }
 
 void FileView::setTypingFor(bool on)
@@ -890,42 +970,44 @@ void FileView::drawRow(QPainter* p, const QStyleOptionViewItem& opt, const QMode
     const Theme& t = theme();
     const FileModel* m = fileModel();
     const FileEntry* e = m ? m->entry(idx.row()) : nullptr;
-    // Rows are rounded bars a little in from the edges: zebra, marks, the
-    // drop target and the cursor alike.
-    const QRectF r = QRectF(kRowInset, opt.rect.top(), viewport()->width() - 2 * kRowInset, opt.rect.height())
-                         .adjusted(0.5, 0.5, -0.5, -0.5);
-    auto withAlpha = [](QColor c, double a) {
-        c.setAlphaF(a);
-        return c;
-    };
+    // Rows span the list, a line under each and lines between the columns:
+    // a table, easy to follow across.
+    const QRect r(0, opt.rect.top(), viewport()->width(), opt.rect.height());
+    const bool current = idx.row() == currentIndex().row();
+    const bool solid = solidCursor(idx.row());
     p->save();
-    p->setRenderHint(QPainter::Antialiasing);
     p->setPen(Qt::NoPen);
-    if (idx.row() % 2) {
-        p->setBrush(t.altBase);
-        p->drawRoundedRect(r, kRowRadius, kRowRadius);
+    if (e && e->marked)
+        p->fillRect(r, t.markBg);
+    if (idx.row() == m_dropRow)
+        p->fillRect(r, t.dropTarget);
+    if (solid) {
+        p->fillRect(r, t.accent);
+    } else if (current && m_active) {
+        QColor c = t.accent;  // the keys are elsewhere for now (path bar, a popup)
+        c.setAlphaF(0.25);
+        p->fillRect(r, c);
     }
-    if (e && e->marked) {
-        p->setBrush(t.markBg);
-        p->drawRoundedRect(r, kRowRadius, kRowRadius);
-    }
-    if (idx.row() == m_dropRow) {
-        p->setBrush(t.dropTarget);
-        p->drawRoundedRect(r, kRowRadius, kRowRadius);
-    }
-    if (idx.row() == currentIndex().row()) {
-        // The panel's edge already says where the keys go: the row is only tinted.
-        if (m_active && (hasFocus() || m_typingFor)) {
-            p->setPen(Qt::NoPen);
-            p->setBrush(withAlpha(t.accent, t.dark ? 0.22 : 0.16));
-        } else if (m_active) {
-            p->setPen(Qt::NoPen);
-            p->setBrush(withAlpha(t.accent, 0.10));
-        } else {
-            p->setPen(QPen(t.cursorInactive, 1));
-            p->setBrush(Qt::NoBrush);
+    p->setPen(t.border);
+    p->drawLine(r.left(), r.bottom(), r.right(), r.bottom());
+    if (!solid) {
+        const QHeaderView* h = header();
+        bool first = true;
+        for (int section = 0; section < h->count(); ++section) {
+            const int col = h->logicalIndex(section);
+            if (h->isSectionHidden(col))
+                continue;
+            if (!first) {
+                const int x = h->sectionViewportPosition(col);
+                p->drawLine(x, r.top(), x, r.bottom());
+            }
+            first = false;
         }
-        p->drawRoundedRect(r, kRowRadius, kRowRadius);
+    }
+    if (current && !m_active) {
+        p->setPen(QPen(t.dimText, 1, Qt::DashLine));
+        p->setBrush(Qt::NoBrush);
+        p->drawRect(r.adjusted(1, 0, -2, -1));
     }
     p->restore();
 

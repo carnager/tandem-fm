@@ -16,8 +16,9 @@ saved. Only the colours you want to change are needed:
 "Copy to edit" in Settings writes the current theme with every colour as a
 starting point. A file named like a shipped theme (`nord.json`) replaces it.
 
-With *Color file names by type* switched on (Settings → Appearance), the
-`files` section colours names: kinds (`executable`, `image`, `video`,
+With *Color files by type* switched on (Settings → Appearance), the
+`files` section colours the type column (or the names, while that column
+is hidden): kinds (`executable`, `image`, `video`,
 `audio`, `archive`, `document`, `folder`), name patterns and MIME types,
 which come first:
 

@@ -72,6 +72,87 @@ public:
     }
 
 protected:
+    // Tabs drawn like the keys in the bottom bar: a square block, the tab's
+    // number (its key) in a cell of its own, then the folder.
+    static QFont numberFont(const QFont& base)
+    {
+        QFont f = sized(base, TextSize::Badge);
+        f.setWeight(QFont::Bold);
+        return f;
+    }
+    static QFont labelFont(const QFont& base)
+    {
+        QFont f = base;
+        f.setWeight(QFont::Bold);
+        return f;
+    }
+    static std::pair<QString, QString> parts(const QString& text)  // "3  Music" → 3, Music
+    {
+        const int gap = int(text.indexOf(QStringLiteral("  ")));
+        return gap < 0 ? std::pair{QString(), text} : std::pair{text.left(gap), text.mid(gap + 2)};
+    }
+    static constexpr int kGap = 5;
+    int numberWidth(const QString& n) const { return n.isEmpty() ? 0 : QFontMetrics(numberFont(font())).horizontalAdvance(n) + 18; }
+    QSize tabSizeHint(int index) const override
+    {
+        const auto [n, label] = parts(tabText(index));
+        const QFontMetrics fm(labelFont(font()));
+        const int icon = tabIcon(index).isNull() ? 0 : iconSize().width() + 6;
+        // number cell, 10 before the name, the name, 10 after it, the gap to the next block
+        const int w = 3 + numberWidth(n) + 10 + icon + qMin(fm.horizontalAdvance(label) + 2, 200) + 10 + kGap;  // + 2: rounding
+        return {w, fm.height() + 12};
+    }
+    QSize minimumTabSizeHint(int index) const override { return tabSizeHint(index); }  // scrolls when tight
+    void paintEvent(QPaintEvent*) override
+    {
+        const Theme& t = theme();
+        const bool panelActive = property("panelActive").toBool();
+        QPainter p(this);
+        for (int i = 0; i < count(); ++i) {
+            const QRect r = tabRect(i).adjusted(0, 1, -kGap, -1);  // a gap between the blocks
+            if (!r.intersects(rect()))
+                continue;
+            const bool open = i == currentIndex();
+            const bool hover = r.contains(mapFromGlobal(QCursor::pos())) && underMouse();
+            const auto [n, label] = parts(tabText(i));
+            // The same frame on every tab, the number tells which is open; lit
+            // under the mouse, as the keys in the bottom bar are.
+            p.setPen(QPen(hover ? t.text : t.control, 2));
+            p.setBrush(Qt::NoBrush);
+            p.drawRect(QRectF(r).adjusted(1, 1, -1, -1));
+            int x = r.left();
+            if (const int nw = numberWidth(n)) {
+                const QRect cell(r.left() + 3, r.top() + 3, nw, r.height() - 6);  // inside the frame
+                p.fillRect(cell, open ? (panelActive ? t.accent : t.control) : t.border);
+                p.setFont(numberFont(font()));
+                p.setPen(open ? (panelActive ? t.accentText : t.text) : t.dimText);
+                p.drawText(cell, Qt::AlignCenter, n);
+                x = cell.right() + 1;
+            }
+            x += 10;
+            if (const QIcon ic = tabIcon(i); !ic.isNull()) {
+                const QSize s = iconSize();
+                ic.paint(&p, QRect(x, r.top() + (r.height() - s.height()) / 2, s.width(), s.height()));
+                x += s.width() + 6;
+            }
+            const QFont lf = labelFont(font());
+            p.setFont(lf);
+            p.setPen(open || hover ? t.text : t.dimText);
+            const QRect text(x, r.top(), r.right() + 1 - x - 10, r.height());
+            p.drawText(text, Qt::AlignLeft | Qt::AlignVCenter,
+                       QFontMetrics(lf).elidedText(label, Qt::ElideMiddle, text.width()));
+        }
+    }
+    void mouseMoveEvent(QMouseEvent* e) override
+    {
+        QTabBar::mouseMoveEvent(e);
+        update();  // the block under the mouse
+    }
+    void leaveEvent(QEvent* e) override
+    {
+        QTabBar::leaveEvent(e);
+        update();
+    }
     void mouseReleaseEvent(QMouseEvent* e) override
     {
         if (e->button() == Qt::MiddleButton && middleClicked) {
@@ -91,6 +172,20 @@ protected:
         QTabBar::tabRemoved(index);
         setUsesScrollButtons(count() > 1);
     }
+};
+// The button for a new tab: a square block as tall as a tab's.
+class NewTabButton : public QToolButton {
+public:
+    NewTabButton(QTabBar* bar, QWidget* parent) : QToolButton(parent), m_bar(bar) {}
+    QSize sizeHint() const override
+    {
+        const int h = m_bar->sizeHint().height() - 2;  // tabs are inset by 1 above and below
+        return {h, h};
+    }
+    QSize minimumSizeHint() const override { return sizeHint(); }
+
+private:
+    QTabBar* m_bar;
 };
 }  // namespace
 
@@ -123,12 +218,16 @@ protected:
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
         const QRectF bar(0, (height() - 5) / 2.0, kBar, 5);
+        const bool onAccent = property("onAccent").toBool();  // on the active panel's bar
+        QColor track = onAccent ? t.accentText : t.border;
+        if (onAccent)
+            track.setAlphaF(0.3);
         p.setPen(Qt::NoPen);
-        p.setBrush(t.border);
+        p.setBrush(track);
         p.drawRoundedRect(bar, 2.5, 2.5);
-        p.setBrush(m_used > 0.9 ? t.mark : t.dimText);  // nearly full: warn
+        p.setBrush(onAccent ? t.accentText : m_used > 0.9 ? t.mark : t.dimText);  // nearly full: warn
         p.drawRoundedRect(QRectF(bar.left(), bar.top(), bar.width() * qBound(0.04, m_used, 1.0), bar.height()), 2.5, 2.5);
-        p.setPen(t.dimText);
+        p.setPen(onAccent ? t.accentText : t.dimText);
         p.drawText(QRect(kBar + 8, 0, width() - kBar - 8, height()), Qt::AlignLeft | Qt::AlignVCenter, m_text);
     }
 
@@ -144,7 +243,7 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
 {
     setContentsMargins(0, 0, 0, 0);
     auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(kCardInset + 1, kCardInset + 4, kCardInset + 1, kCardInset + 1);
+    layout->setContentsMargins(kCardInset, kCardInset, kCardInset, kCardInset);
     layout->setSpacing(0);
 
     m_tabBar = new TabStrip(this);
@@ -157,23 +256,26 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     m_tabBar->setFocusPolicy(Qt::NoFocus);
     m_tabBar->setElideMode(Qt::ElideMiddle);
     m_tabBar->setIconSize(QSize(12, 12));  // the pin of a pinned tab
+    m_tabBar->setMouseTracking(true);  // TabStrip lights the block under the mouse
     m_tabBar->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(m_tabBar, &QWidget::customContextMenuRequested, this, &Panel::showTabMenu);
     connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, this, &Panel::updateTabTitles);  // the pin's colour
-    setThemeStyle(m_tabBar, QStringLiteral(
-        "QTabBar { background: transparent; }"
-        "QTabBar::tab { background: transparent; color: @dimText; padding: 4px 12px; margin: 6px 2px 0 2px;"
-        "  border: none; border-radius: 8px; max-width: 220px; }"
-        "QTabBar::tab:first, QTabBar::tab:only-one { margin-left: 8px; }"
-        "QTabBar::tab:selected { color: @text; background: @altBase; }"
-        "QTabBar::tab:hover:!selected { color: @text; }"));
-    {  // always there: the tabs, and a button for one more
+    // Inside the card's frame (3px on the active panel).
+    auto* body = new QVBoxLayout;
+    body->setContentsMargins(3, 3, 3, 3);
+    body->setSpacing(0);
+    layout->addLayout(body, 1);
+    {  // always there: a strip across the panel with the tabs, and a button for one more
         auto* row = new QWidget(this);
+        m_tabRow = row;
+        row->setObjectName(QStringLiteral("tabRow"));
+        row->setAttribute(Qt::WA_StyledBackground);
         auto* rl = new QHBoxLayout(row);
-        rl->setContentsMargins(0, 0, 6, 0);
-        rl->setSpacing(2);
+        rl->setContentsMargins(6, 6, 6, 4);
+        rl->setSpacing(0);
         rl->addWidget(m_tabBar);
-        auto* plus = new QToolButton(row);
+        auto* plus = new NewTabButton(m_tabBar, row);
+        plus->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
         plus->setObjectName(QStringLiteral("newTab"));
         plus->setText(QStringLiteral("+"));
         plus->setToolTip(tr("New tab with this folder"));  // Ctrl+T takes the one under the cursor
@@ -181,8 +283,9 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
         plus->setAutoRaise(true);
         plus->setFocusPolicy(Qt::NoFocus);
         setThemeStyle(plus, QStringLiteral(
-            "QToolButton { color: @dimText; border: none; border-radius: 7px; padding: 1px 8px; margin-top: 6px; }"
-            "QToolButton:hover { color: @text; background: @altBase; }"));
+            "QToolButton { color: @dimText; background: transparent; border: 2px solid @control; border-radius: 0;"
+            "  padding: 0; margin: 0; font-weight: 700; }"
+            "QToolButton:hover { color: @text; border-color: @text; }"));
         connect(plus, &QToolButton::clicked, this, [this] {
             addTab(path());
             if (m_tabs.size() > 0)
@@ -190,20 +293,23 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
         });
         rl->addWidget(plus);
         rl->addStretch(1);
-        layout->addWidget(row);
+        body->addWidget(row);
     }
 
     m_header = new QWidget(this);
     m_header->setObjectName(QStringLiteral("panelHeader"));
     m_header->setAttribute(Qt::WA_StyledBackground);
     auto* hl = new QHBoxLayout(m_header);
-    hl->setContentsMargins(6, 4, 10, 4);
+    hl->setContentsMargins(8, 6, 12, 6);
     hl->setSpacing(6);
     m_mountButton = new QToolButton(m_header);
     m_mountButton->setIcon(IconCache::glyph("drive-harddisk", "folder", theme().text));
     m_mountButton->setAutoRaise(true);
     m_mountButton->setFocusPolicy(Qt::NoFocus);
     m_pathBar = new PathBar(m_header);
+    QFont pathFont = sized(m_pathBar->font(), TextSize::Larger);  // where you are, first thing to read
+    pathFont.setWeight(QFont::Bold);
+    m_pathBar->setFont(pathFont);
     // ☆: bookmark this folder; ★ and its key: change the key or remove it.
     m_star = new QToolButton(m_header);
     m_star->setObjectName(QStringLiteral("star"));
@@ -249,11 +355,11 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     hl->addWidget(m_placeLabel);
     hl->addWidget(m_branchLabel);
     hl->addWidget(m_freeLabel);
-    layout->addWidget(m_header);
+    body->addWidget(m_header);
 
     m_view = new FileView(this);
     m_view->setInArchiveCheck([this] { return inArchive(); });
-    layout->addWidget(m_view, 1);
+    body->addWidget(m_view, 1);
 
     // A transfer into this folder: a thin line along the bottom of the
     // header fills as it runs. The details are in the jobs bar below.
@@ -290,7 +396,7 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     fl->addWidget(m_filterAll);
     fl->addWidget(m_filterInfo);
     m_filterBar->hide();
-    layout->addWidget(m_filterBar);
+    body->addWidget(m_filterBar);
     // Hidden and ignored files or not: the walk again, with the same words.
     connect(m_filterAll, &QCheckBox::toggled, this, [this](bool all) {
         DirTab* t = tab();
@@ -346,7 +452,7 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     sbl->addWidget(m_searchAll);
     sbl->addWidget(m_searchInfo);
     m_searchBar->hide();
-    layout->addWidget(m_searchBar);
+    body->addWidget(m_searchBar);
     connect(m_searchEdit, &QLineEdit::returnPressed, this, &Panel::runSearch);
 
     auto* statusRow = new QHBoxLayout;
@@ -377,8 +483,8 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     auto* sbWrap = new QHBoxLayout;
     sbWrap->setContentsMargins(8, 4, 8, 2);
     sbWrap->addWidget(m_selectionBar);
-    layout->addLayout(sbWrap);
-    layout->addLayout(statusRow);
+    body->addLayout(sbWrap);
+    body->addLayout(statusRow);
     connect(m_view, &FileView::zoomStepRequested, this, &Panel::zoomBy);
     connect(m_view, &FileView::commandIdRequested, this, &Panel::commandIdRequested);
     connect(m_view, &FileView::fileDragging, this, &Panel::fileDragging);
@@ -947,12 +1053,13 @@ void Panel::applyDefaultColumns()
     m_view->setColumnWidth(FileModel::ColCreated, dateWidth + 24);
     m_view->setColumnWidth(FileModel::ColAccessed, dateWidth + 24);
     m_view->setColumnWidth(FileModel::ColLinkTarget, list.horizontalAdvance(QStringLiteral("../some/where/else")) + 24);
-    // Extensions show in the name; attributes in the info view. Both can be
+    // The type leads each row; attributes are in the info view, and can be
     // switched back on from the column header's menu, like the ones after them.
     for (int c = 0; c < FileModel::ColCount; ++c) {
         h->moveSection(h->visualIndex(c), c);
-        h->setSectionHidden(c, c == FileModel::ColExt || c >= FileModel::ColAttr);
+        h->setSectionHidden(c, c >= FileModel::ColAttr);
     }
+    h->moveSection(h->visualIndex(FileModel::ColExt), 0);
 }
 
 namespace {
@@ -1023,6 +1130,7 @@ void Panel::applyColumnLayout()
             m_view->setColumnWidth(c, width);
         h->setSectionHidden(c, hidden && c != FileModel::ColName);
     }
+    h->moveSection(h->visualIndex(FileModel::ColExt), 0);  // the type always leads
 }
 
 QStringList Panel::columnLayoutFromHeaderState(const QByteArray& state)
@@ -1656,49 +1764,63 @@ void Panel::setActive(bool active)
 
 void Panel::updateActiveStyle()
 {
-    setThemeStyle(m_header, m_active ? QStringLiteral(
-        "#panelHeader { background: transparent; }"
+    // The open tab's number lights up in the active panel (see TabStrip).
+    setThemeStyle(m_tabRow, QStringLiteral("#tabRow { background: transparent; }"));
+    m_tabBar->setProperty("panelActive", m_active);
+    m_tabBar->update();
+    // The active panel's path sits on a bar in the accent colour (unless turned
+    // off in Appearance): which panel the keys go to is plain from across the room.
+    const bool lit = m_active && FileView::highlightActiveHeader();
+    setThemeStyle(m_header, lit ? QStringLiteral(
+        "#panelHeader { background: @accent; }"
+        "QLineEdit { background: transparent; color: @accentText; font-weight: 600; }"
+        "QToolButton#crumb { color: @accentText; border: 1px solid transparent; padding: 1px 3px; border-radius: 0; font-weight: 700; }"
+        "QToolButton#crumb::menu-indicator { image: none; width: 0px; }"
+        "QToolButton#crumb:hover { border-color: @accentText; }"
+        "QLabel { color: @accentText; }"
+        "QLabel#branch, QLabel#place { color: @accentText; border: 1px solid @accentText; border-radius: 3px; padding: 1px 7px; }"
+        "QToolButton#searchChip { color: @accent; background: @accentText; border: none; border-radius: 3px; padding: 1px 8px; }"
+        "QToolButton#star { color: @accentText; border: none; padding: 1px 6px; border-radius: 3px; }"
+        "QToolButton#star:hover { border: 1px solid @accentText; }"
+        "QToolButton#star[on=\"true\"] { color: @accentText; }")
+                                : QStringLiteral(
+        "#panelHeader { background: @header; }"
         "QLineEdit { background: transparent; color: @text; font-weight: 600; }"
-        "QToolButton#crumb { color: @text; border: none; padding: 1px 4px; border-radius: 4px; }"
+        "QToolButton#crumb { color: @text; border: 1px solid transparent; padding: 1px 3px; border-radius: 0; font-weight: 700; }"
         "QToolButton#crumb::menu-indicator { image: none; width: 0px; }"
-        "QToolButton#crumb:hover { background: @border; }"
+        "QToolButton#crumb:hover { border-color: @control; }"
         "QLabel { color: @dimText; }"
-        "QLabel#branch, QLabel#place { color: @text; background: @altBase; border-radius: 10px; padding: 2px 9px; }"
-        "QToolButton#searchChip { color: @accentText; background: @accent; border: none; border-radius: 9px; padding: 1px 8px; }"
-        "QToolButton#star { color: @dimText; border: none; padding: 1px 6px; border-radius: 4px; }"
-        "QToolButton#star:hover { background: @border; color: @text; }"
-        "QToolButton#star[on=\"true\"] { color: @accent; }")
-                                           : QStringLiteral(
-        "#panelHeader { background: transparent; }"
-        "QLineEdit { background: transparent; color: @dimText; font-weight: 600; }"
-        "QToolButton#crumb { color: @dimText; border: none; padding: 1px 4px; border-radius: 4px; }"
-        "QToolButton#crumb::menu-indicator { image: none; width: 0px; }"
-        "QToolButton#crumb:hover { background: @border; color: @text; }"
-        "QLabel { color: @dimText; }"
-        "QLabel#branch, QLabel#place { color: @dimText; background: @altBase; border-radius: 10px; padding: 2px 9px; }"
-        "QToolButton#searchChip { color: @text; background: @border; border: none; border-radius: 9px; padding: 1px 8px; }"
-        "QToolButton#star { color: @dimText; border: none; padding: 1px 6px; border-radius: 4px; }"
-        "QToolButton#star:hover { background: @border; color: @text; }"
+        "QLabel#branch, QLabel#place { color: @dimText; border: 1px solid @control; border-radius: 3px; padding: 1px 7px; }"
+        "QToolButton#searchChip { color: @text; background: @border; border: none; border-radius: 3px; padding: 1px 8px; }"
+        "QToolButton#star { color: @dimText; border: none; padding: 1px 6px; border-radius: 3px; }"
+        "QToolButton#star:hover { color: @text; }"
         "QToolButton#star[on=\"true\"] { color: @accent; }"));
+    m_freeLabel->setProperty("onAccent", lit);
+    m_freeLabel->update();
+    m_view->updateHeaderStyle();
+    updateMountIcon();
 }
 
-// A card; the active one has an accent edge and a soft glow around it.
+// What the folder is on (drive, server, archive), in the header's text colour.
+void Panel::updateMountIcon()
+{
+    DirTab* t = tab();
+    const QColor c = (m_active && FileView::highlightActiveHeader()) ? theme().accentText : theme().text;
+    m_mountButton->setIcon(t && t->inArchive()  ? IconCache::glyph("package-x-generic", "application-x-archive", c)
+                           : t && t->isRemote() ? IconCache::glyph("network-server", "folder-remote", c)
+                                                : IconCache::glyph("drive-harddisk", "folder", c));
+}
+
+// A card under the tabs: the active one framed in the accent, the other in
+// a quiet line.
 void Panel::paintEvent(QPaintEvent*)
 {
     const Theme& t = theme();
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
-    const QRectF card = QRectF(rect()).adjusted(kCardInset + 0.5, kCardInset + 0.5, -kCardInset - 0.5, -kCardInset - 0.5);
-    if (m_active) {
-        QColor glow = t.accent;
-        glow.setAlphaF(0.12);
-        p.setPen(Qt::NoPen);
-        p.setBrush(glow);
-        p.drawRoundedRect(QRectF(rect()), kCardRadius + kCardInset, kCardRadius + kCardInset);
-    }
-    QColor edge = t.accent;
-    edge.setAlphaF(0.6);
-    p.setPen(QPen(m_active ? edge : t.border, 1));
+    const double w = m_active ? 3 : 2;
+    const QRectF card = QRectF(rect()).adjusted(kCardInset + w / 2, kCardInset + w / 2, -kCardInset - w / 2, -kCardInset - w / 2);
+    p.setPen(QPen(m_active ? t.accent : t.control, w));
     p.setBrush(t.base);
     p.drawRoundedRect(card, kCardRadius, kCardRadius);
 }
@@ -1717,9 +1839,7 @@ void Panel::updateHeader()
     m_placeLabel->setVisible(t->isRemote() && !url.host().isEmpty());
     m_placeLabel->setText(QStringLiteral("%1 · %2").arg(url.host(), url.scheme()));
     m_branchLabel->setToolTip(tr("Git branch"));
-    m_mountButton->setIcon(t->inArchive()  ? IconCache::glyph("package-x-generic", "application-x-archive", theme().text)
-                           : t->isRemote() ? IconCache::glyph("network-server", "folder-remote", theme().text)
-                                           : IconCache::glyph("drive-harddisk", "folder", theme().text));
+    updateMountIcon();
     if (t->inArchive())
         m_mountButton->setToolTip(tr("Inside archive %1").arg(t->archivePath()));
     else

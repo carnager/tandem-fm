@@ -864,6 +864,61 @@ private slots:
         QCOMPARE(m_right->view()->fade(), 0.3);
     }
 
+    void activeHeaderHighlight()
+    {
+        auto restore = qScopeGuard([this] {
+            FileView::setHighlightActiveHeader(true);
+            QSettings().remove("view/highlightActiveHeader");
+            m_left->updateActiveStyle();
+            m_right->updateActiveStyle();
+            m_left->view()->setFocus();
+            (void)QTest::qWaitFor([this] { return m_left->isActive(); }, 2000);
+        });
+        m_left->view()->setFocus();
+        QTRY_VERIFY(m_left->isActive());
+        QVERIFY(!m_right->isActive());
+
+        auto* leftPath = m_left->findChild<QWidget*>("panelHeader");
+        auto* rightPath = m_right->findChild<QWidget*>("panelHeader");
+        QVERIFY(leftPath && rightPath);
+        auto styleOf = [](QWidget* w) { return w->property("tandemStyle").toString(); };
+
+        // Default: active panel's path and column headers are highlighted; inactive panel's are quiet.
+        QVERIFY(FileView::highlightActiveHeader());
+        QVERIFY(styleOf(leftPath).contains("#panelHeader { background: @accent; }"));
+        QVERIFY(styleOf(m_left->view()->header()).contains("QHeaderView { background: @text;"));
+        QVERIFY(styleOf(rightPath).contains("#panelHeader { background: @header; }"));
+        QVERIFY(styleOf(m_right->view()->header()).contains("QHeaderView { background: @header;"));
+
+        // Turning the Appearance checkbox off switches both headers on the active panel to the quiet style live.
+        SettingsDialog dlg(m_window.get());
+        auto* box = dlg.findChild<QCheckBox*>("activeHeader");
+        QVERIFY(box);
+        QVERIFY(box->isChecked());
+        box->setChecked(false);
+        QVERIFY(!FileView::highlightActiveHeader());
+        QCOMPARE(QSettings().value("view/highlightActiveHeader").toBool(), false);
+        QVERIFY(styleOf(leftPath).contains("#panelHeader { background: @header; }"));
+        QVERIFY(styleOf(m_left->view()->header()).contains("QHeaderView { background: @header;"));
+        QVERIFY(styleOf(rightPath).contains("#panelHeader { background: @header; }"));
+        QVERIFY(styleOf(m_right->view()->header()).contains("QHeaderView { background: @header;"));
+
+        // Switching the active panel keeps both panels' headers quiet.
+        m_right->view()->setFocus();
+        QTRY_VERIFY(m_right->isActive());
+        QVERIFY(styleOf(rightPath).contains("#panelHeader { background: @header; }"));
+        QVERIFY(styleOf(m_right->view()->header()).contains("QHeaderView { background: @header;"));
+
+        // Turning it back on highlights the active panel's headers again.
+        box->setChecked(true);
+        QVERIFY(FileView::highlightActiveHeader());
+        QCOMPARE(QSettings().value("view/highlightActiveHeader").toBool(), true);
+        QVERIFY(styleOf(rightPath).contains("#panelHeader { background: @accent; }"));
+        QVERIFY(styleOf(m_right->view()->header()).contains("QHeaderView { background: @text;"));
+        QVERIFY(styleOf(leftPath).contains("#panelHeader { background: @header; }"));
+        QVERIFY(styleOf(m_left->view()->header()).contains("QHeaderView { background: @header;"));
+    }
+
     // Ctrl+= / Ctrl+wheel / Ctrl+0: bigger rows in both lists, remembered.
     void listZoom()
     {
@@ -1002,9 +1057,46 @@ private slots:
         QTRY_COMPARE(leftModel()->data(leftModel()->index(row, FileModel::ColSize), Qt::DisplayRole).toString(),
                      QString("2 items"));  // hidden files aren't counted while they're hidden
 
-        // The extension lives in the name; the columns can come back from the header menu.
-        QVERIFY(m_left->view()->isColumnHidden(FileModel::ColExt));
+        // The type leads each row; attributes can come back from the header menu.
+        QVERIFY(!m_left->view()->isColumnHidden(FileModel::ColExt));
+        QCOMPARE(m_left->view()->header()->visualIndex(FileModel::ColExt), 0);
         QVERIFY(m_left->view()->isColumnHidden(FileModel::ColAttr));
+        // Also when a saved layout had it after the name.
+        m_left->setColumnLayout({"name", "ext", "size", "modified"});
+        QCOMPARE(m_left->view()->header()->visualIndex(FileModel::ColExt), 0);
+        QCOMPARE(m_left->view()->header()->visualIndex(FileModel::ColName), 1);
+        m_left->setColumnLayout({});
+    }
+
+    // Colour by type goes to the type column; names only when it is hidden.
+    void typeColumnCarriesColor()
+    {
+        QVERIFY(FileView::coloredByType(FileModel::ColExt, false));
+        QVERIFY(!FileView::coloredByType(FileModel::ColName, false));
+        QVERIFY(FileView::coloredByType(FileModel::ColName, true));
+        QVERIFY(!FileView::coloredByType(FileModel::ColSize, true));
+    }
+
+    // The list the keys go to shows its cursor as a solid bar; the other
+    // panel's cursor never is one.
+    void solidCursorOnlyWhereKeysGo()
+    {
+        FileView* l = m_left->view();
+        FileView* r = m_right->view();
+        const bool wasLeft = l->isActive(), wasRight = r->isActive();
+        auto restore = qScopeGuard([&] {
+            l->setTypingFor(false);
+            r->setTypingFor(false);
+            l->setActive(wasLeft);
+            r->setActive(wasRight);
+        });
+        l->setActive(true);
+        r->setActive(false);
+        l->setTypingFor(true);
+        r->setTypingFor(true);
+        QVERIFY(l->solidCursor(l->currentRow()));
+        QVERIFY(!l->solidCursor(l->currentRow() + 1));
+        QVERIFY(!r->solidCursor(r->currentRow()));
     }
 
     // Owner, group, octal mode, created, accessed and link target: hidden
@@ -1040,13 +1132,15 @@ private slots:
         // The layout is kept by name: order, widths, what's hidden.
         m_left->setColumnLayout({"name", "owner 77", "size 120", "-modified", "nonsense 5"});
         QHeaderView* h = m_left->view()->header();
-        QCOMPARE(h->logicalIndex(1), int(FileModel::ColOwner));
-        QCOMPARE(h->logicalIndex(2), int(FileModel::ColSize));
+        QCOMPARE(h->logicalIndex(0), int(FileModel::ColExt));  // the type always leads
+        QCOMPARE(h->logicalIndex(1), int(FileModel::ColName));
+        QCOMPARE(h->logicalIndex(2), int(FileModel::ColOwner));
+        QCOMPARE(h->logicalIndex(3), int(FileModel::ColSize));
         QVERIFY(!h->isSectionHidden(FileModel::ColOwner));
         QVERIFY(h->isSectionHidden(FileModel::ColTime));
         QVERIFY(h->sectionSize(FileModel::ColSize) < 120);  // fits the sizes shown, whatever was saved
         const QStringList layout = m_left->columnLayout();
-        QCOMPARE(layout.mid(0, 5), QStringList({"name", "owner 77", "size", "-modified", "-ext"}));
+        QCOMPARE(layout.mid(0, 5), QStringList({"ext", "name", "owner 77", "size", "-modified"}));
         QVERIFY(layout.contains("-link"));  // not named: where it was, hidden
         QCOMPARE(layout.size(), int(FileModel::ColCount));
 
@@ -1178,8 +1272,9 @@ private slots:
         QTRY_VERIFY(!popup->isVisible());
     }
 
-    // The selection bar's ▾ next to Move offers the same targets, and moves.
-    void moveToFromSelectionBar()
+    // Moving elsewhere offers the same targets, and moves. The selection bar
+    // doesn't repeat the bottom bar's Copy, Move and Trash.
+    void moveElsewhere()
     {
         writeFile(L("to-move.txt"), "m");
         m_left->navigate(L());
@@ -1201,10 +1296,15 @@ private slots:
         leftModel()->setMarkedNames({"to-move.txt"});
         QFrame* bar = m_left->selectionBar();
         QTRY_VERIFY(bar->isVisible());
-        QAbstractButton* more = nullptr;
-        QTRY_VERIFY((more = bar->findChild<QAbstractButton*>("selection-move-elsewhere")) != nullptr);
-        QCOMPARE(more->accessibleName(), QString("Move elsewhere"));
-        more->click();
+        for (auto* b : bar->findChildren<QAbstractButton*>())
+            for (const char* dup : {"Copy", "Move", "Trash"})
+                QVERIFY2(!b->accessibleName().startsWith(QLatin1String(dup)), qPrintable(b->accessibleName()));
+        QAction* moveTo = nullptr;
+        for (QAction* a : m_window->actions())
+            if (a->property("commandId").toString() == "move-to-an-open-tab-bookmark-or-folder")
+                moveTo = a;
+        QVERIFY(moveTo);
+        moveTo->trigger();
         FuzzyPopup* popup = nullptr;
         QTRY_VERIFY([&] {
             for (auto* p : m_window->findChildren<FuzzyPopup*>())
@@ -1219,7 +1319,7 @@ private slots:
         QTRY_VERIFY(!QFile::exists(L("to-move.txt")));  // moved, not copied
     }
 
-    // Operations show in one bar above the F-keys, and the panel the files
+    // Operations show as an entry in the bottom bar, and the panel the files
     // go to fills a line under its header; a drag says what dropping would do.
     void transfersWhereTheyHappen()
     {
@@ -1228,55 +1328,68 @@ private slots:
         writeFile(tmp.filePath("second.bin"), QByteArray(4 << 20, 's'));
         auto* jobs = m_window->findChild<JobManager*>();
         auto* bar = m_window->findChild<JobsPanel*>();
-        QVERIFY(jobs && bar && !bar->isVisible());
+        QVERIFY(jobs && bar);
+        JobsButton* entry = bar->button();
+        QVERIFY(entry && !entry->isVisible() && !bar->isVisible());
         auto* job = new CopyJob(CopyJob::Mode::Copy, {tmp.filePath("big.bin")}, R());
         job->setPaused(true);
         QElapsedTimer waited;
         waited.start();
         jobs->add(job);
         // Not at once: quick ones never show.
-        QVERIFY(!bar->isVisible());
+        QVERIFY(!entry->isVisible());
         QVERIFY(!m_right->showsTransfer());
-        QTRY_VERIFY_WITH_TIMEOUT(bar->isVisible(), 3000);
+        QTRY_VERIFY_WITH_TIMEOUT(entry->isVisible(), 3000);
         QVERIFY(waited.elapsed() >= 700);
+        // An entry in the bottom bar, not a list across the window.
+        QVERIFY(!bar->isVisible());
         QCOMPARE(bar->mainRow()->job(), job);
-        QVERIFY(bar->mainRow()->text().contains(job->title()));
-        // The numbers sit on the right, by the buttons, not after the title.
-        QTRY_VERIFY(bar->mainRow()->text().contains("4.00 MiB"));
-        QLabel* numbers = nullptr;
-        for (QLabel* l : bar->mainRow()->findChildren<QLabel*>())
-            if (l->text().contains("4.00 MiB"))
-                numbers = l;
-        QVERIFY(numbers && numbers->isVisible());
-        QVERIFY(numbers->mapTo(bar, QPoint(0, 0)).x() > bar->width() / 2);
+        QVERIFY(entry->accessibleName().contains(job->title()));
         QTRY_VERIFY(m_right->showsTransfer());
         QVERIFY(!m_left->showsTransfer());
 
-        // A second one waits its turn: the bar keeps the running one and
-        // offers the other above it.
+        // Clicked: the list, over the window above the entry.
+        entry->click();
+        QTRY_VERIFY(bar->isVisible());
+        QVERIFY(bar->width() <= JobsPanel::kWidth * interfaceScale() + 1);
+        QVERIFY(bar->geometry().bottom() < entry->mapTo(m_window.get(), QPoint(0, 0)).y());
+        QVERIFY(bar->mainRow()->text().contains(job->title()));
+        // The numbers under the title, not off at the far end.
+        QTRY_VERIFY(bar->mainRow()->text().contains("4.00 MiB"));
+        QLabel* numbers = nullptr;
+        QLabel* title = nullptr;
+        for (QLabel* l : bar->mainRow()->findChildren<QLabel*>()) {
+            if (l->text().contains("4.00 MiB"))
+                numbers = l;
+            if (l->text().startsWith(job->title().left(4)))
+                title = l;
+        }
+        QVERIFY(numbers && numbers->isVisible() && title);
+        QVERIFY(numbers->mapTo(bar, QPoint(0, 0)).y() > title->mapTo(bar, QPoint(0, 0)).y());
+        QVERIFY(numbers->mapTo(bar, QPoint(0, 0)).x() < bar->width() / 3);
+        entry->click();
+        QTRY_VERIFY(!bar->isVisible());
+
+        // A second one: the entry keeps the running one and counts the other;
+        // the list has both.
         auto* second = new CopyJob(CopyJob::Mode::Copy, {tmp.filePath("second.bin")}, L());
         second->setPaused(true);
         jobs->add(second);
         QTest::qWait(250);
         QCOMPARE(bar->mainRow()->job(), job);
-        auto rowOf = [bar](Job* j) {
-            for (JobRow* r : bar->findChildren<JobRow*>())
-                if (r->job() == j)
-                    return r;
-            return static_cast<JobRow*>(nullptr);
-        };
-        QVERIFY(rowOf(second) && !rowOf(second)->isVisible());
+        QVERIFY(entry->accessibleName().contains("+1"));
         bar->setExpanded(true);
-        QVERIFY(rowOf(second)->isVisible());
-        QVERIFY(rowOf(second)->mapTo(bar, QPoint(0, 0)).y() < bar->mainRow()->mapTo(bar, QPoint(0, 0)).y());
+        int rows = 0;
+        for (JobRow* r : bar->findChildren<JobRow*>())
+            rows += r->isVisible();
+        QCOMPARE(rows, 2);
         bar->setExpanded(false);
-        QVERIFY(!rowOf(second)->isVisible());
 
-        // Cancelled: both go, and so do the bar and the line.
+        // Cancelled: both go, and so do the entry and the line.
         jobs->dismiss(second);
         jobs->dismiss(job);
         QTRY_VERIFY(!m_right->showsTransfer());
-        QTRY_VERIFY_WITH_TIMEOUT(!bar->isVisible(), 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(!entry->isVisible(), 5000);
 
         m_left->navigate(L());
         QTRY_COMPARE(leftModel()->path(), L());
@@ -1330,7 +1443,8 @@ private slots:
         for (auto* b : v->findChildren<QAbstractButton*>())
             if (b->isVisibleTo(v))
                 actions << b->accessibleName();
-        QVERIFY2(actions.contains("Open") && actions.contains("Edit"), qPrintable(actions.join(", ")));
+        // Opening and editing have their keys; no buttons for them.
+        QVERIFY2(!actions.contains("Open") && !actions.contains("Edit"), qPrintable(actions.join(", ")));
         QToolButton* details = nullptr;
         for (auto* b : v->findChildren<QToolButton*>())
             if (b->text() == "Details")
@@ -2294,6 +2408,12 @@ private slots:
             QVERIFY2(commands.contains(id), id);
         auto* jobs = m_window->findChild<JobsPanel*>();
         QVERIFY(jobs);
+        QTemporaryDir tmp;  // something to list
+        writeFile(tmp.filePath("slow.bin"), QByteArray(1 << 20, 's'));
+        auto* job = new CopyJob(CopyJob::Mode::Copy, {tmp.filePath("slow.bin")}, R());
+        job->setPaused(true);
+        m_window->findChild<JobManager*>()->add(job);
+        auto dismiss = qScopeGuard([this, job] { m_window->findChild<JobManager*>()->dismiss(job); });
         const bool was = jobs->isExpanded();
         commands["jobs"]->trigger();
         QCOMPARE(jobs->isExpanded(), !was);
@@ -4203,6 +4323,71 @@ private slots:
 
         m_left->navigate(L());
         QTRY_COMPARE(leftModel()->path(), L());
+    }
+
+    // Moving the cursor, or a small change in width where all still fits,
+    // leaves the path bar alone: rebuilt crumbs flicker.
+    void cursorKeepsPathBar()
+    {
+        QVERIFY(QDir().mkpath(L("steady/a")));
+        writeFile(L("steady/b.txt"), "b");
+        writeFile(L("steady/c.jpg"), "c");
+        writeFile(L("steady/d.mkv"), "d");
+        auto cleanup = qScopeGuard([this] { QDir(L("steady")).removeRecursively(); });
+        m_left->navigate(L("steady"));
+        QTRY_COMPARE(leftModel()->path(), L("steady"));
+        auto* bar = m_left->findChild<PathBar*>();
+        auto shows = [bar](const QString& path) {
+            for (auto* b : bar->findChildren<QToolButton*>(QStringLiteral("crumb")))
+                if (b->isVisible() && b->property("path").toString() == path)
+                    return true;
+            return false;
+        };
+        QTRY_VERIFY(shows(L("steady")));
+        QList<QPointer<QToolButton>> crumbs;
+        for (auto* b : bar->findChildren<QToolButton*>(QStringLiteral("crumb")))
+            crumbs << b;
+        const int width = bar->width();
+        for (int row = 0; row < leftModel()->count(); ++row) {
+            m_left->view()->setCurrentRow(row);
+            QTest::qWait(20);
+            QCOMPARE(bar->width(), width);
+        }
+        for (const auto& b : crumbs)
+            QVERIFY(b);
+
+        bar->resize(bar->width() - 12, bar->height());  // the preview column grew a little
+        QTest::qWait(50);
+        for (const auto& b : crumbs)
+            QVERIFY(b);
+    }
+
+    // A platform theme (qt6ct) setting its font after start doesn't replace
+    // the one Tandem chose: half the window would change size.
+    void keepsInterfaceFont()
+    {
+        const QFont ours = QApplication::font();
+        QFont other(QStringLiteral("Serif"));
+        other.setPointSizeF(ours.pointSizeF() + 5);
+        QApplication::setFont(other);
+        QCOMPARE(QApplication::font(), ours);
+    }
+
+    // The root is a slash itself; no second one follows it.
+    void pathRootSeparator()
+    {
+        PathBar bar;
+        bar.resize(800, 30);
+        bar.show();
+        bar.setPath(QStringLiteral("/usr/share"));
+        auto separators = [&bar] {
+            int n = 0;
+            for (auto* l : bar.findChildren<QLabel*>(QStringLiteral("crumbSep")))
+                n += l->isVisible() ? 1 : 0;
+            return n;
+        };
+        QTRY_COMPARE(bar.findChildren<QToolButton*>(QStringLiteral("crumb")).size(), 3);  // "/", usr, share
+        QTRY_COMPARE(separators(), 1);  // "/ usr / share"
     }
 
     void pathSegments()

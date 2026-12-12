@@ -2285,6 +2285,10 @@ Enter: im Hintergrund   ·   Strg+Enter: im Terminal   ·   ↑↓: Verlauf</tra
 <context>
     <name>tandem::FileView</name>
     <message>
+        <source>dir</source>
+        <translation>Ordner</translation>
+    </message>
+    <message>
         <source>Click: sort   ·   right-click: choose the columns</source>
         <translation>Klick: sortieren   ·   Rechtsklick: Spalten wählen</translation>
     </message>
@@ -2469,23 +2473,8 @@ Enter: im Hintergrund   ·   Strg+Enter: im Terminal   ·   ↑↓: Verlauf</tra
         <translation>Alle pausieren</translation>
     </message>
     <message>
-        <source>Less</source>
-        <translation>Weniger</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n more</source>
-        <translation>
-            <numerusform>%n weiterer</numerusform>
-            <numerusform>%n weitere</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>Hide the other operations</source>
-        <translation>Die anderen Vorgänge ausblenden</translation>
-    </message>
-    <message>
-        <source>Show all operations</source>
-        <translation>Alle Vorgänge zeigen</translation>
+        <source>Operations: click for all of them</source>
+        <translation>Vorgänge: Klick zeigt alle</translation>
     </message>
     <message>
         <source>Resume all</source>
@@ -3041,22 +3030,6 @@ Enter: im Hintergrund   ·   Strg+Enter: im Terminal   ·   ↑↓: Verlauf</tra
             <numerusform>%n Datei</numerusform>
             <numerusform>%n Dateien</numerusform>
         </translation>
-    </message>
-    <message>
-        <source>Copy to</source>
-        <translation>Kopieren nach</translation>
-    </message>
-    <message>
-        <source>Copy elsewhere</source>
-        <translation>Woandershin kopieren</translation>
-    </message>
-    <message>
-        <source>Move elsewhere</source>
-        <translation>Woandershin verschieben</translation>
-    </message>
-    <message>
-        <source>Move to another tab, a bookmark or a recent folder</source>
-        <translation>In einen anderen Tab, ein Lesezeichen oder einen letzten Ordner verschieben</translation>
     </message>
     <message>
         <source>Unmark</source>
@@ -3809,10 +3782,6 @@ F3 lädt es herunter und öffnet es</translation>
     <message>
         <source>Modal keys on: letters are commands (%1 lists them)</source>
         <translation>Modale Tasten an: Buchstaben sind Befehle (%1 zeigt sie)</translation>
-    </message>
-    <message>
-        <source>Copy to another tab, a bookmark or a recent folder</source>
-        <translation>In einen anderen Tab, ein Lesezeichen oder einen letzten Ordner kopieren</translation>
     </message>
     <message>
         <source>No bookmarks yet: %1 bookmarks the shown folder</source>
@@ -5769,14 +5738,6 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Git-Status zeigen (geänderte, neue, ignorierte Dateien)</translation>
     </message>
     <message>
-        <source>Color file names by type</source>
-        <translation>Dateinamen nach Typ einfärben</translation>
-    </message>
-    <message>
-        <source>Programs, pictures, videos, music, archives and documents, in colours that suit the theme. Own rules go in a theme&apos;s &quot;files&quot; section.</source>
-        <translation>Programme, Bilder, Videos, Musik, Archive und Dokumente, in Farben, die zum Farbschema passen. Eigene Regeln gehören in den Abschnitt &quot;files&quot; eines Farbschemas.</translation>
-    </message>
-    <message>
         <source>Inactive panel</source>
         <translation>Inaktives Panel</translation>
     </message>
@@ -5873,6 +5834,14 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Jeder Ordner behält seine eigene Sortierung und Listen- oder Vorschaubilder-Ansicht. Unkonfigurierte Ordner nutzen den Standard des Panels.</translation>
     </message>
     <message>
+        <source>Color files by type</source>
+        <translation>Dateien nach Typ einfärben</translation>
+    </message>
+    <message>
+        <source>Programs, pictures, videos, music, archives and documents, in colours that suit the theme: the type column, or the names when it is hidden. Own rules go in a theme&apos;s &quot;files&quot; section.</source>
+        <translation>Programme, Bilder, Videos, Musik, Archive und Dokumente, in Farben, die zum Farbschema passen: die Typ-Spalte, oder die Namen, wenn sie ausgeblendet ist. Eigene Regeln gehören in den Abschnitt „files“ eines Farbschemas.</translation>
+    </message>
+    <message>
         <source>Relative (2 h ago, Yesterday)</source>
         <translation>Relativ (vor 2 Std., Gestern)</translation>
     </message>
@@ -5883,6 +5852,14 @@ F3 lädt es herunter und öffnet es</translation>
     <message>
         <source>The exact time is always in the tooltip.</source>
         <translation>Die genaue Zeit steht immer im Tooltip.</translation>
+    </message>
+    <message>
+        <source>Highlight the active panel&apos;s header</source>
+        <translation>Kopfzeile des aktiven Panels hervorheben</translation>
+    </message>
+    <message>
+        <source>When off, both panels use the quiet path and column headers; only the border shows which panel is active.</source>
+        <translation>Wenn aus, nutzen beide Panels die ruhige Pfad- und Spaltenleiste; nur der Rahmen zeigt das aktive Panel.</translation>
     </message>
     <message>
         <source>Window &amp; preview</source>

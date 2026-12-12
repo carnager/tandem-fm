@@ -197,9 +197,8 @@ MainWindow::MainWindow(const QStringList& startPaths)
     m_vsplit->setHandleWidth(8);
     m_vsplit->addWidget(m_splitter);
     layout->addWidget(m_vsplit, 1);
-    // Running operations, between the panels and the F-keys.
-    m_jobsPanel = new JobsPanel(m_jobs, central);
-    layout->addWidget(m_jobsPanel);
+    // Running operations: listed over the window when their entry is clicked.
+    m_jobsPanel = new JobsPanel(m_jobs, this);  // over the window; its entry is in the bottom bar
 
     QWidget* fkeys = createFKeyBar();
     layout->addWidget(fkeys);
@@ -807,7 +806,7 @@ QWidget* MainWindow::createFKeyBar()
     auto* bar = new QWidget(this);
     auto* l = new QHBoxLayout(bar);
     l->setContentsMargins(0, 0, 0, 0);
-    l->setSpacing(2);
+    l->setSpacing(6);
     const std::pair<const char*, const char*> keys[] = {
         {"F2", QT_TR_NOOP("Rename")}, {"F3", QT_TR_NOOP("View")}, {"F4", QT_TR_NOOP("Edit")},
         {"F5", QT_TR_NOOP("Copy")},   {"F6", QT_TR_NOOP("Move")}, {"F7", QT_TR_NOOP("New folder")},
@@ -845,6 +844,9 @@ QWidget* MainWindow::createFKeyBar()
     });
     connect(m_shelfPanel, &ShelfPanel::copyRequested, this, [this](int shelf, bool move) { takeFromShelf(shelf, move); });
     connect(m_shelfPanel, &ShelfPanel::dropped, m_shelfBar, &ShelfBar::dropped);  // the same as onto its chip
+    // Running operations: an entry that opens their list above it.
+    l->addWidget(m_jobsPanel->button());
+    m_jobsPanel->setAbove(bar);
     // All the other commands are a key away (the key is filled in by updateFKeys).
     auto* all = new KeyButton(QStringLiteral("Ctrl+Shift+P"), tr("All commands"), bar);
     connect(all, &QAbstractButton::clicked, this, [this] { commandPalette(); });
@@ -860,7 +862,7 @@ QWidget* MainWindow::createFKeyBar()
 
 void MainWindow::updateTransfers()
 {
-    // The panel the files go to shows it too, once the jobs bar does.
+    // The panel the files go to shows it too, once the bottom bar's entry does.
     bool running = false;
     for (Panel* p : {m_left, m_right}) {
         const QString here = p->path();
@@ -869,7 +871,7 @@ void MainWindow::updateTransfers()
             if (j->isFinished())
                 continue;
             running = true;
-            if (found || !m_jobsPanel->isVisible())
+            if (found || !m_jobsPanel->isShowing())
                 continue;
             if (auto* c = dynamic_cast<CopyJob*>(j)) {
                 const QString dest = c->destination();
@@ -951,12 +953,12 @@ void MainWindow::updateFKeys()
         b->setKeys(keys);
         b->setVisible(!keys.isEmpty() || QLatin1String(button) != QLatin1String("all"));
     }
-    updateSelectionBars(target);
+    updateSelectionBars();
 }
 
-// Marked items in the active panel: what they are, and what can be done
-// with them, plugins included. Rebuilt only when that changes.
-void MainWindow::updateSelectionBars(const QString& target)
+// Marked items in the active panel: what they are, and what the plugins can
+// do with them (the rest is in the bottom bar). Rebuilt only when that changes.
+void MainWindow::updateSelectionBars()
 {
     for (Panel* p : {m_left, m_right}) {
         QFrame* bar = p->selectionBar();
@@ -975,15 +977,10 @@ void MainWindow::updateSelectionBars(const QString& target)
                 for (const PluginAction& action : plugin.actions)
                     if (!action.forFolder && pluginApplies(action, ctx))
                         plugins << plugin.id + QLatin1Char('/') + action.id;
-        const QString copyKey = keyHint(QStringLiteral("copy")), moveKey = keyHint(QStringLiteral("move"));
-        const QString trashKey = keyHint(QStringLiteral("move-to-trash"));
-        const QString copyToKey = keyHint(QStringLiteral("copy-to-an-open-tab-bookmark-or-folder"));
-        const QString moveToKey = keyHint(QStringLiteral("move-to-an-open-tab-bookmark-or-folder"));
-        const QString state = QStringLiteral("%1|%2|%3|%4|%5|%6|%7")
+        const QString state = QStringLiteral("%1|%2|%3|%4|%5")
                                   .arg(s.markedFiles).arg(s.markedDirs).arg(s.markedBytes)
                                   .arg(theme().serial)
-                                  .arg(target, plugins.join(QLatin1Char(',')),
-                                       QStringList{copyKey, moveKey, trashKey, copyToKey, moveToKey}.join(QLatin1Char(',')));
+                                  .arg(plugins.join(QLatin1Char(',')));
         if (bar->property("state").toString() == state && bar->isVisible())
             continue;
         bar->setProperty("state", state);
@@ -1017,27 +1014,8 @@ void MainWindow::updateSelectionBars(const QString& target)
             l->addWidget(b);
             return b;
         };
-        // …or anywhere else: open tabs, bookmarks, recent folders
-        auto elsewhere = [&](CopyJob::Mode mode, const QString& name, const QString& tip, const QString& key,
-                             const QString& accessible) {
-            auto* more = new QToolButton(bar);
-            more->setObjectName(name);
-            more->setText(QStringLiteral("▾"));
-            more->setToolTip(key.isEmpty() ? tip : QStringLiteral("%1 (%2)").arg(tip, key));
-            more->setAccessibleName(accessible);
-            more->setAutoRaise(true);
-            more->setFocusPolicy(Qt::NoFocus);
-            connect(more, &QToolButton::clicked, this, [this, mode, more] { copyOrMoveTo(mode, more); });
-            l->addWidget(more);
-        };
-        button(copyKey, tr("Copy to"), target, true, [this] { copyOrMove(CopyJob::Mode::Copy); })
-            ->setObjectName(QStringLiteral("selection-F5"));
-        elsewhere(CopyJob::Mode::Copy, QStringLiteral("selection-elsewhere"),
-                  tr("Copy to another tab, a bookmark or a recent folder"), copyToKey, tr("Copy elsewhere"));
-        button(moveKey, tr("Move"), QString(), false, [this] { copyOrMove(CopyJob::Mode::Move); })
-            ->setObjectName(QStringLiteral("selection-F6"));
-        elsewhere(CopyJob::Mode::Move, QStringLiteral("selection-move-elsewhere"),
-                  tr("Move to another tab, a bookmark or a recent folder"), moveToKey, tr("Move elsewhere"));
+        // Only what has no key of its own: copying, moving and trashing are
+        // in the bottom bar already.
         for (const Plugin& plugin : std::as_const(m_plugins)) {
             if (!plugin.error.isEmpty() || pluginTrust(plugin) != PluginTrust::On)
                 continue;
@@ -1061,8 +1039,6 @@ void MainWindow::updateSelectionBars(const QString& target)
                 }
             }
         }
-        button(trashKey, tr("Trash"), QString(), false, [this] { deleteSelected(false); })
-            ->setObjectName(QStringLiteral("selection-F8"));
         auto* unmark = new QToolButton(bar);
         unmark->setAccessibleName(tr("Unmark"));
         unmark->setToolTip(tr("Unmark all"));
@@ -1820,14 +1796,9 @@ void MainWindow::toggleQuickView()
 // Under the preview: open it, edit it, and the plugin actions that fit it.
 QList<ViewerAction> MainWindow::previewActions(Panel* p, const FileEntry& e)
 {
+    // Only what has no key of its own: opening and editing are Enter and F4.
     QList<ViewerAction> out;
     QPointer<Panel> panel(p);
-    out.append({QStringLiteral("Enter"), tr("Open"), [panel](QWidget*) {
-                    if (panel)
-                        panel->openCurrent();
-                }, true});
-    if (!e.isDir)
-        out.append({QStringLiteral("F4"), tr("Edit"), [this](QWidget*) { editCurrent(); }});
     PluginContext ctx = pluginContext(p);
     ctx.selection = {p->currentPath()};  // the previewed file, whatever is marked
     ctx.hasFolder = e.isDir;
@@ -2170,6 +2141,12 @@ void MainWindow::repaintFileViews()
         if (p->view()->thumbGrid())
             p->view()->thumbGrid()->update();
     }
+}
+
+void MainWindow::updatePanelHeaders()
+{
+    for (Panel* p : {m_left, m_right})
+        p->updateActiveStyle();
 }
 
 void MainWindow::setIconTheme(const QString& id)
@@ -3924,6 +3901,8 @@ void MainWindow::loadSettings(const QStringList& startPaths)
     m_left->setVimKeys(vimKeys);
     m_right->setVimKeys(vimKeys);
     FileView::setInactiveDim(s.value(QStringLiteral("view/inactiveDim"), 0).toInt() / 100.0);
+    FileView::setHighlightActiveHeader(s.value(QStringLiteral("view/highlightActiveHeader"), true).toBool());
+    updatePanelHeaders();
     FileView::setDropMoves(s.value(QStringLiteral("input/dropMoves"), false).toBool(),
                            s.value(QStringLiteral("input/dropMovesSameDrive"), true).toBool());
     FileModel::setRelativeDates(s.value(QStringLiteral("view/relativeDates"), true).toBool());

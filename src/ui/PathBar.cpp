@@ -592,7 +592,11 @@ void PathBar::acceptRow(int row, bool navigate)
 void PathBar::resizeEvent(QResizeEvent* e)
 {
     QWidget::resizeEvent(e);
-    if (!isEditing() && e->size().width() != e->oldSize().width())
+    // Only when what fits changes: rebuilt crumbs flicker, and the width
+    // shifts often (the preview column follows the cursor).
+    const int w = e->size().width();
+    const bool stillFits = m_fitWidth >= 0 && qMax(60, w - 4) >= m_fitWidth;
+    if (!isEditing() && w != e->oldSize().width() && !stillFits)
         scheduleRebuild();
     if (isEditing() && m_popup && m_popup->isVisible())
         placePopup();
@@ -696,6 +700,7 @@ void PathBar::rebuild()
         }
         delete item;
     }
+    m_fitWidth = -1;
     if (m_path.isEmpty())
         return;
     const QList<Segment> segs = segmentsOf(m_path);
@@ -716,12 +721,14 @@ void PathBar::rebuild()
         }
         b->installEventFilter(this);
         connect(b, &QToolButton::clicked, this, [this, p = s.path] { emit segmentClicked(p); });
+        b->ensurePolished();  // measured as it will look, style sheet and all
         return b;
     };
     auto makeSeparator = [this] {
-        auto* l = new QLabel(QStringLiteral("›"), m_crumbs);
+        auto* l = new QLabel(QStringLiteral("/"), m_crumbs);
         l->setObjectName(QStringLiteral("crumbSep"));
         l->setContentsMargins(2, 0, 2, 0);
+        l->ensurePolished();
         return l;
     };
 
@@ -749,6 +756,7 @@ void PathBar::rebuild()
         w->show();
         m_crumbLayout->addWidget(w);
     };
+    m_fitWidth = first == 0 ? used : -1;
     if (first > 0) {
         auto* more = new QToolButton(m_crumbs);
         more->setObjectName(QStringLiteral("crumb"));
@@ -764,7 +772,8 @@ void PathBar::rebuild()
         add(makeSeparator());
     }
     for (int i = 0; i < kept.size(); ++i) {
-        if (i > 0)
+        // The root is a slash already: "/ home", not "/ / home".
+        if (i > 0 && static_cast<QToolButton*>(kept[i - 1])->text() != QLatin1String("/"))
             add(makeSeparator());
         add(kept[i]);
     }
