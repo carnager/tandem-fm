@@ -171,6 +171,20 @@ protected:
         setUsesScrollButtons(count() > 1);
     }
 };
+// The button for a new tab: a square block as tall as a tab's.
+class NewTabButton : public QToolButton {
+public:
+    NewTabButton(QTabBar* bar, QWidget* parent) : QToolButton(parent), m_bar(bar) {}
+    QSize sizeHint() const override
+    {
+        const int h = m_bar->sizeHint().height() - 2;  // tabs are inset by 1 above and below
+        return {h, h};
+    }
+    QSize minimumSizeHint() const override { return sizeHint(); }
+
+private:
+    QTabBar* m_bar;
+};
 }  // namespace
 
 namespace {
@@ -258,7 +272,8 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
         rl->setContentsMargins(6, 6, 6, 4);
         rl->setSpacing(0);
         rl->addWidget(m_tabBar);
-        auto* plus = new QToolButton(row);
+        auto* plus = new NewTabButton(m_tabBar, row);
+        plus->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
         plus->setObjectName(QStringLiteral("newTab"));
         plus->setText(QStringLiteral("+"));
         plus->setToolTip(tr("New tab with this folder"));  // Ctrl+T takes the one under the cursor
@@ -267,7 +282,7 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
         plus->setFocusPolicy(Qt::NoFocus);
         setThemeStyle(plus, QStringLiteral(
             "QToolButton { color: @dimText; background: transparent; border: 2px solid @control; border-radius: 0;"
-            "  padding: 2px 9px; margin: 1px 0; font-weight: 700; }"
+            "  padding: 0; margin: 0; font-weight: 700; }"
             "QToolButton:hover { color: @text; border-color: @dimText; background: @header; }"));
         connect(plus, &QToolButton::clicked, this, [this] {
             addTab(path());
