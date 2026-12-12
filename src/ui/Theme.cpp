@@ -595,7 +595,12 @@ void watchThemes(QApplication& app)
         later->setInterval(150);
         QObject::connect(later, &QTimer::timeout, &app, [&app] { applyTheme(app); });
         QObject::connect(watcher, &QFileSystemWatcher::fileChanged, later, qOverload<>(&QTimer::start));
-        QObject::connect(watcher, &QFileSystemWatcher::directoryChanged, later, qOverload<>(&QTimer::start));
+        QObject::connect(watcher, &QFileSystemWatcher::directoryChanged, later, [](const QString& dir) {
+            // Until the themes folder exists its parent is watched, the config
+            // folder, where Tandem saves its settings: only the folder appearing counts.
+            if (dir == themesFolder() || QFileInfo::exists(themesFolder()))
+                later->start();
+        });
     }
     if (!watcher->files().isEmpty())
         watcher->removePaths(watcher->files());
