@@ -3,6 +3,7 @@
 #include "core/FolderHistory.h"
 #include "core/Util.h"
 #include "ui/CardList.h"
+#include "ui/DialogSize.h"
 #include "ui/IconCache.h"
 #include "ui/Keymap.h"
 #include "ui/Theme.h"
@@ -10,13 +11,13 @@
 #include <QDir>
 #include <QFileDialog>
 #include <QFormLayout>
-#include <QFrame>
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QPushButton>
+#include <QSplitter>
 #include <QSet>
 #include <QVBoxLayout>
 
@@ -45,17 +46,18 @@ BookmarksEditor::BookmarksEditor(QWidget* parent) : QWidget(parent)
 {
     auto* columns = new QHBoxLayout(this);
     columns->setContentsMargins(0, 0, 0, 0);
-    columns->setSpacing(18);
+    auto* leftSide = new QWidget(this);
+    auto* rightSide = new QWidget(this);
 
     // Left: the bookmarks, in the order Ctrl+D and Locations show them.
-    auto* left = new QVBoxLayout;
+    auto* left = new QVBoxLayout(leftSide);
+    left->setContentsMargins(0, 0, 0, 0);
     left->setSpacing(4);
     m_list = new QListWidget(this);
     m_list->setObjectName(QStringLiteral("bookmarkList"));
     m_list->setItemDelegate(new CardDelegate(m_list));
     m_list->setMouseTracking(true);
     m_list->viewport()->setAttribute(Qt::WA_Hover);  // the cards light up under the mouse
-    m_list->setFixedWidth(250);  // as the servers: the divider stays put
     m_list->setDragDropMode(QAbstractItemView::InternalMove);
     m_list->installEventFilter(this);
     left->addWidget(m_list, 1);
@@ -66,15 +68,10 @@ BookmarksEditor::BookmarksEditor(QWidget* parent) : QWidget(parent)
         b->setCursor(Qt::PointingHandCursor);
         left->addWidget(b);
     }
-    columns->addLayout(left);
-
-    auto* divider = new QFrame(this);
-    divider->setObjectName(QStringLiteral("divider"));
-    divider->setFixedWidth(1);
-    columns->addWidget(divider);
 
     // Right: the selected one, under a heading with its folder.
-    auto* right = new QVBoxLayout;
+    auto* right = new QVBoxLayout(rightSide);
+    right->setContentsMargins(0, 0, 0, 0);
     right->setSpacing(10);
     m_heading = new QLabel(this);
     QFont hf = sized(m_heading->font(), TextSize::Heading);
@@ -140,7 +137,8 @@ BookmarksEditor::BookmarksEditor(QWidget* parent) : QWidget(parent)
     fields->addRow(QString(), how);
     right->addWidget(m_form);
     right->addStretch(1);
-    columns->addLayout(right, 1);
+    m_split = sidebarSplitter(leftSide, rightSide, 250, this);
+    columns->addWidget(m_split);
 
     for (const FolderHistory::Bookmark& b : FolderHistory::instance().pinnedBookmarks())
         addRow(b.key, b.path);

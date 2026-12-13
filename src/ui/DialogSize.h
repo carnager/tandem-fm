@@ -1,5 +1,6 @@
 #pragma once
 
+class QSplitter;
 class QString;
 class QVBoxLayout;
 class QWidget;
@@ -13,5 +14,10 @@ void rememberSize(QWidget* window, const QString& key);
 
 // A dialog's main layout, with the margins and spacing all dialogs share.
 QVBoxLayout* dialogLayout(QWidget* dialog);
+
+// A list beside a page, as in Servers and bookmarks: the 1-pixel divider
+// between them can be dragged to make the list wider. The list starts
+// `width` wide; the page gets the rest.
+QSplitter* sidebarSplitter(QWidget* list, QWidget* page, int width, QWidget* parent);
 
 }  // namespace tandem

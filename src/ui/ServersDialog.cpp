@@ -23,6 +23,8 @@
 #include <QListWidget>
 #include <QPainter>
 #include <QPushButton>
+#include <QSettings>
+#include <QSplitter>
 #include <QStackedWidget>
 #include <QStyledItemDelegate>
 #include <QToolButton>
@@ -136,20 +138,21 @@ ServersDialog::ServersDialog(QWidget* parent, const QString& uri) : QDialog(pare
     auto* serversPage = new QWidget(m_pages);
     auto* columns = new QHBoxLayout(serversPage);
     columns->setContentsMargins(0, 0, 0, 0);
-    columns->setSpacing(18);
+    auto* leftSide = new QWidget(serversPage);
+    auto* rightSide = new QWidget(serversPage);
     m_pages->addWidget(serversPage);
     m_bookmarks = new BookmarksEditor(m_pages);
     m_pages->addWidget(m_bookmarks);
 
     // Left: the servers, as a sidebar.
-    auto* left = new QVBoxLayout;
+    auto* left = new QVBoxLayout(leftSide);
+    left->setContentsMargins(0, 0, 0, 0);
     left->setSpacing(4);
     m_list = new QListWidget(this);
     m_list->setObjectName(QStringLiteral("servers"));
     m_list->setItemDelegate(new CardDelegate(m_list));
     m_list->setMouseTracking(true);
     m_list->viewport()->setAttribute(Qt::WA_Hover);  // the cards light up under the mouse
-    m_list->setFixedWidth(250);
     left->addWidget(m_list, 1);
     auto* add = new QPushButton(IconCache::themed("list-add", "document-new"), tr("&Add"), this);
     m_remove = new QPushButton(IconCache::themed("list-remove", "edit-delete"), tr("&Remove"), this);
@@ -159,15 +162,10 @@ ServersDialog::ServersDialog(QWidget* parent, const QString& uri) : QDialog(pare
         b->setCursor(Qt::PointingHandCursor);
         left->addWidget(b);
     }
-    columns->addLayout(left);
-
-    auto* divider = new QFrame(this);
-    divider->setObjectName(QStringLiteral("divider"));
-    divider->setFixedWidth(1);
-    columns->addWidget(divider);
 
     // Right: the selected one, under a heading with its address.
-    auto* right = new QVBoxLayout;
+    auto* right = new QVBoxLayout(rightSide);
+    right->setContentsMargins(0, 0, 0, 0);
     right->setSpacing(10);
     m_heading = new QLabel(this);
     QFont hf = sized(m_heading->font(), TextSize::Heading);
@@ -293,7 +291,25 @@ ServersDialog::ServersDialog(QWidget* parent, const QString& uri) : QDialog(pare
     m_fields->addRow(tr("Direct in network"), m_directRow);
     right->addWidget(m_form);
     right->addStretch(1);
-    columns->addLayout(right, 1);
+    m_split = sidebarSplitter(leftSide, rightSide, 250, this);
+    columns->addWidget(m_split);
+
+    // Both lists are as wide, so the divider stays put between the tabs, and
+    // the width is kept for next time.
+    const QString widthKey = QStringLiteral("dialogs/serversListWidth");
+    const int width = QSettings().value(widthKey, 250).toInt();
+    QSplitter* const splits[] = {m_split, m_bookmarks->splitter()};
+    for (QSplitter* split : splits) {
+        split->setSizes({width, 10000});
+        connect(split, &QSplitter::splitterMoved, this, [split, splits] {
+            for (QSplitter* other : splits)
+                if (other != split)
+                    other->setSizes(split->sizes());
+        });
+    }
+    connect(this, &QDialog::finished, this, [this, widthKey] {
+        QSettings().setValue(widthKey, m_split->sizes().value(0));
+    });
 
     // Bottom: where passwords go, then the buttons.
     auto* bottom = new QHBoxLayout;

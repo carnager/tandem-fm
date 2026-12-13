@@ -7,6 +7,7 @@ class QLineEdit;
 class QListWidget;
 class QListWidgetItem;
 class QPushButton;
+class QSplitter;
 
 namespace tandem {
 
@@ -20,6 +21,7 @@ public:
 
     void setCurrentFolder(const QString& path) { m_currentFolder = path; }
     QListWidget* list() const { return m_list; }
+    QSplitter* splitter() const { return m_split; }  // the list beside the form
     QLineEdit* keyEdit() const { return m_key; }
     QLineEdit* folderEdit() const { return m_folder; }
     // Empty when fine, else what's wrong (and that bookmark is selected).
@@ -41,6 +43,7 @@ private:
     void updateKeyNote();  // free, taken, or the start of another; free ones to pick
 
     QListWidget* m_list;
+    QSplitter* m_split;
     QWidget* m_form;
     QLabel* m_heading;
     QLabel* m_address;

@@ -14,6 +14,7 @@ class QLabel;
 class QLineEdit;
 class QListWidget;
 class QPushButton;
+class QSplitter;
 class QStackedWidget;
 class QToolButton;
 class QWidget;
@@ -86,6 +87,7 @@ private:
     QStackedWidget* m_pages;
     QList<QToolButton*> m_tabs;
     BookmarksEditor* m_bookmarks;
+    QSplitter* m_split;  // the server list beside its form
     bool m_serversBroken = false;  // servers.toml can't be read: never overwritten
 };
 
