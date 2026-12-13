@@ -15,6 +15,7 @@
 #include "ui/MainWindow.h"
 #include "ui/OpenUrl.h"
 #include "ui/Panel.h"
+#include "ui/Portal.h"
 #include "ui/Theme.h"
 #include "ui/viewer/MediaControls.h"
 
@@ -40,6 +41,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmap>
+#include <QPointer>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSettings>
@@ -1042,6 +1044,85 @@ QWidget* SettingsDialog::behaviourPage()
              toggle(tr("Notify when long operations finish"), m_window->m_actions.value(QStringLiteral("notifications"))),
              tr("A desktop notification when a copy or move that took a while is done and Tandem isn't in front."),
              true);
+
+    if (portalConfigSupported()) {
+        page.section(tr("Other apps"));
+        auto* portal = new QCheckBox(tr("Use Tandem as the open and save dialog"), this);
+        portal->setObjectName(QStringLiteral("portalFileChooser"));
+        portal->setEnabled(false);
+        QLabel* portalHelp = hint(tr("Checking desktop portal…"), this);
+        portalHelp->setObjectName(QStringLiteral("portalHelp"));
+        portalHelp->setContentsMargins(qRound(24 * interfaceScale()), 0, 0, 0);
+        page.add(QString(), portal);
+        page.rows->addWidget(portalHelp);
+
+        auto describe = [](const PortalStatus& st) -> QString {
+            if (!st.installed && !st.enabled)
+                return SettingsDialog::tr("Install Tandem first so the desktop portal can find it.");
+            if (st.enabled) {
+                return SettingsDialog::tr(
+                           "Active in %1. Works in apps that use the desktop portal (GTK 4, Chromium; Firefox with "
+                           "widget.use-xdg-desktop-portal.file-picker set to 1).")
+                    .arg(tildePath(st.activeFile));
+            }
+            if (!st.templateFile.isEmpty() && st.activeFile != st.targetFile) {
+                return SettingsDialog::tr(
+                           "Copies your desktop's %1 to %2 so other apps open Tandem for file dialogs, keeping your "
+                           "other portals.")
+                    .arg(baseName(st.templateFile), tildePath(st.targetFile));
+            }
+            return SettingsDialog::tr("Updates %1 so other apps open Tandem for file dialogs, keeping your other portals.")
+                .arg(tildePath(st.targetFile));
+        };
+
+        auto setHelp = [](QLabel* label, const QString& text, bool error) {
+            label->setText(text);
+            setThemeStyle(label, error ? QStringLiteral("color: @error;") : QStringLiteral("color: @dimText;"));
+        };
+
+        QPointer<QCheckBox> portalPtr(portal);
+        QPointer<QLabel> helpPtr(portalHelp);
+        ioPool()->start([portalPtr, helpPtr, describe, setHelp] {
+            const PortalStatus st = readPortalStatus();
+            postToUi([portalPtr, helpPtr, describe, setHelp, st] {
+                if (!portalPtr || !helpPtr)
+                    return;
+                portalPtr->setChecked(st.enabled);
+                portalPtr->setEnabled(st.installed || st.enabled);
+                setHelp(helpPtr, describe(st), false);
+            });
+        });
+
+        connect(portal, &QCheckBox::clicked, this, [portalPtr, helpPtr, describe, setHelp](bool on) {
+            if (!portalPtr || !helpPtr)
+                return;
+            portalPtr->setEnabled(false);
+            setHelp(helpPtr, SettingsDialog::tr("Updating desktop portal…"), false);
+            ioPool()->start([portalPtr, helpPtr, describe, setHelp, on] {
+                const PortalApplyResult r = setPortalEnabled(on);
+                const PortalStatus st = readPortalStatus();
+                postToUi([portalPtr, helpPtr, describe, setHelp, r, st] {
+                    if (!portalPtr || !helpPtr)
+                        return;
+                    portalPtr->setChecked(st.enabled);
+                    portalPtr->setEnabled(st.installed || st.enabled);
+                    if (!r.ok) {
+                        setHelp(helpPtr,
+                                SettingsDialog::tr("Could not update %1: %2").arg(tildePath(r.targetFile), r.error),
+                                true);
+                    } else if (!r.restarted) {
+                        setHelp(helpPtr,
+                                SettingsDialog::tr(
+                                    "Restart xdg-desktop-portal or log out and back in for other apps to pick up the "
+                                    "change."),
+                                false);
+                    } else {
+                        setHelp(helpPtr, describe(st), false);
+                    }
+                });
+            });
+        });
+    }
     return page.finish();
 }
 

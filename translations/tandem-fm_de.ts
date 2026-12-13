@@ -5926,6 +5926,46 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Eine Desktop-Benachrichtigung, wenn ein längeres Kopieren oder Verschieben fertig ist und Tandem nicht im Vordergrund liegt.</translation>
     </message>
     <message>
+        <source>Other apps</source>
+        <translation>Andere Programme</translation>
+    </message>
+    <message>
+        <source>Use Tandem as the open and save dialog</source>
+        <translation>Tandem als Öffnen- und Speichern-Dialog verwenden</translation>
+    </message>
+    <message>
+        <source>Checking desktop portal…</source>
+        <translation>Prüfe Desktop-Portal…</translation>
+    </message>
+    <message>
+        <source>Install Tandem first so the desktop portal can find it.</source>
+        <translation>Installiere Tandem zuerst, damit das Desktop-Portal es findet.</translation>
+    </message>
+    <message>
+        <source>Active in %1. Works in apps that use the desktop portal (GTK 4, Chromium; Firefox with widget.use-xdg-desktop-portal.file-picker set to 1).</source>
+        <translation>Aktiv in %1. Funktioniert in Programmen, die das Desktop-Portal nutzen (GTK 4, Chromium; Firefox mit widget.use-xdg-desktop-portal.file-picker auf 1).</translation>
+    </message>
+    <message>
+        <source>Copies your desktop&apos;s %1 to %2 so other apps open Tandem for file dialogs, keeping your other portals.</source>
+        <translation>Kopiert %1 deines Desktops nach %2, damit andere Programme Tandem für Dateidialoge öffnen; deine übrigen Portale bleiben erhalten.</translation>
+    </message>
+    <message>
+        <source>Updates %1 so other apps open Tandem for file dialogs, keeping your other portals.</source>
+        <translation>Aktualisiert %1, damit andere Programme Tandem für Dateidialoge öffnen; deine übrigen Portale bleiben erhalten.</translation>
+    </message>
+    <message>
+        <source>Updating desktop portal…</source>
+        <translation>Aktualisiere Desktop-Portal…</translation>
+    </message>
+    <message>
+        <source>Could not update %1: %2</source>
+        <translation>%1 konnte nicht aktualisiert werden: %2</translation>
+    </message>
+    <message>
+        <source>Restart xdg-desktop-portal or log out and back in for other apps to pick up the change.</source>
+        <translation>Starte xdg-desktop-portal neu oder melde dich ab und wieder an, damit andere Programme die Änderung übernehmen.</translation>
+    </message>
+    <message>
         <source>When Tandem starts</source>
         <translation>Beim Start von Tandem</translation>
     </message>

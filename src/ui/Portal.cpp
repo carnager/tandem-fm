@@ -12,13 +12,21 @@
 #include <QDBusMessage>
 #include <QDBusMetaType>
 #include <QDBusObjectPath>
+#include <QDir>
 #include <QFile>
+#include <QFileInfo>
+#include <QMutex>
+#include <QMutexLocker>
+#include <QProcess>
+#include <QSaveFile>
+#include <QStandardPaths>
 #include <QTimer>
 #include <QUrl>
 
 #include <cstdio>
 #include <functional>
 #include <memory>
+#include <optional>
 
 namespace tandem {
 
@@ -269,6 +277,441 @@ int runPortal(QApplication& app)
         return 1;
     }
     return app.exec();
+}
+
+namespace {
+
+QMutex g_portalTestMutex;
+std::optional<PortalTestEnv> g_portalTestEnv;
+
+constexpr QLatin1StringView kFileChooserKey("org.freedesktop.impl.portal.FileChooser");
+constexpr QLatin1StringView kTandemBackend("tandem");
+
+QStringList splitEnvPaths(const char* name, const QStringList& fallback)
+{
+    const QString raw = qEnvironmentVariable(name);
+    QStringList out;
+    for (const QString& part : raw.split(QLatin1Char(':'), Qt::SkipEmptyParts)) {
+        const QString clean = QDir::cleanPath(part);
+        if (!clean.isEmpty() && !out.contains(clean))
+            out << clean;
+    }
+    return out.isEmpty() ? fallback : out;
+}
+
+void appendUnique(QStringList& list, const QString& path)
+{
+    const QString clean = QDir::cleanPath(path);
+    if (!clean.isEmpty() && !list.contains(clean))
+        list << clean;
+}
+
+QStringList sanitizeDesktops(const QStringList& raw)
+{
+    QStringList out;
+    for (const QString& d : raw) {
+        const QString lower = d.trimmed().toLower();
+        if (lower.isEmpty() || lower == QLatin1String(".") || lower == QLatin1String("..")
+            || lower.contains(QLatin1Char('/')))
+            continue;
+        if (!out.contains(lower))
+            out << lower;
+    }
+    return out;
+}
+
+struct ResolvedPortalEnv {
+    QString configHome;
+    QStringList configDirs;
+    QString dataHome;
+    QStringList dataDirs;
+    QStringList desktops;
+    std::function<bool()> restartPortal;
+    bool isTest = false;
+};
+
+ResolvedPortalEnv resolvePortalEnv()
+{
+    {
+        QMutexLocker lock(&g_portalTestMutex);
+        if (g_portalTestEnv) {
+            ResolvedPortalEnv env;
+            env.configHome = QDir::cleanPath(g_portalTestEnv->configHome);
+            env.configDirs = g_portalTestEnv->configDirs;
+            env.dataHome = QDir::cleanPath(g_portalTestEnv->dataHome);
+            env.dataDirs = g_portalTestEnv->dataDirs;
+            env.desktops = sanitizeDesktops(g_portalTestEnv->desktops);
+            env.restartPortal = g_portalTestEnv->restartPortal;
+            env.isTest = true;
+            return env;
+        }
+    }
+    ResolvedPortalEnv env;
+    const QString home = QDir::homePath();
+    const QString xdgConfigHome = qEnvironmentVariable("XDG_CONFIG_HOME");
+    env.configHome = QDir::cleanPath(xdgConfigHome.isEmpty() ? joinPath(home, QStringLiteral(".config")) : xdgConfigHome);
+    env.configDirs = splitEnvPaths("XDG_CONFIG_DIRS", {QStringLiteral("/etc/xdg")});
+    appendUnique(env.configDirs, QStringLiteral("/etc"));
+    const QString xdgDataHome = qEnvironmentVariable("XDG_DATA_HOME");
+    env.dataHome = QDir::cleanPath(xdgDataHome.isEmpty() ? joinPath(home, QStringLiteral(".local/share")) : xdgDataHome);
+    env.dataDirs = splitEnvPaths("XDG_DATA_DIRS", {QStringLiteral("/usr/local/share"), QStringLiteral("/usr/share")});
+    appendUnique(env.dataDirs, QStringLiteral("/usr/share"));
+    env.desktops = sanitizeDesktops(
+        qEnvironmentVariable("XDG_CURRENT_DESKTOP").split(QLatin1Char(':'), Qt::SkipEmptyParts));
+    return env;
+}
+
+bool portalFilesInstalled(const ResolvedPortalEnv& env)
+{
+    bool hasPortal = false;
+    if (!env.isTest) {
+        const QString overrideDir = qEnvironmentVariable("XDG_DESKTOP_PORTAL_DIR");
+        if (!overrideDir.isEmpty() && QFileInfo(joinPath(overrideDir, QStringLiteral("tandem.portal"))).isFile())
+            hasPortal = true;
+    }
+    for (const QString& d : env.dataDirs) {
+        if (QFileInfo(joinPath(d, QStringLiteral("xdg-desktop-portal/portals/tandem.portal"))).isFile()) {
+            hasPortal = true;
+            break;
+        }
+    }
+    if (!hasPortal)
+        return false;
+
+    const QString relService = QStringLiteral("dbus-1/services/org.freedesktop.impl.portal.desktop.tandem.service");
+    if (!env.dataHome.isEmpty() && QFileInfo(joinPath(env.dataHome, relService)).isFile())
+        return true;
+    for (const QString& d : env.dataDirs) {
+        if (QFileInfo(joinPath(d, relService)).isFile())
+            return true;
+    }
+    return false;
+}
+
+QStringList candidateConfNames(const QStringList& desktops)
+{
+    QStringList names;
+    for (const QString& d : desktops)
+        names << (d + QStringLiteral("-portals.conf"));
+    names << QStringLiteral("portals.conf");
+    return names;
+}
+
+QString findConfIn(const QString& baseDir, const QStringList& names)
+{
+    if (baseDir.isEmpty())
+        return {};
+    const QString dir = joinPath(baseDir, QStringLiteral("xdg-desktop-portal"));
+    for (const QString& name : names) {
+        const QString path = joinPath(dir, name);
+        if (QFileInfo(path).isFile())
+            return path;
+    }
+    return {};
+}
+
+QString readUtf8(const QString& path)
+{
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly))
+        return {};
+    return QString::fromUtf8(f.readAll());
+}
+
+QString normalizeForCompare(QString text)
+{
+    text.replace(QLatin1String("\r\n"), QLatin1String("\n"));
+    while (text.endsWith(QLatin1Char('\n')))
+        text.chop(1);
+    return text;
+}
+
+QString firstBackend(const QString& value)
+{
+    for (const QString& part : value.split(QLatin1Char(';'), Qt::SkipEmptyParts)) {
+        const QString trimmed = part.trimmed();
+        if (!trimmed.isEmpty())
+            return trimmed;
+    }
+    return {};
+}
+
+bool isTandemEnabledInText(const QString& text)
+{
+    bool inPreferred = false;
+    bool hasFileChooser = false;
+    QString fileChooserVal;
+    QString defaultVal;
+    for (QString line : QString(text).replace(QLatin1String("\r\n"), QLatin1String("\n")).split(QLatin1Char('\n'))) {
+        const QString trimmed = line.trimmed();
+        if (trimmed.isEmpty() || trimmed.startsWith(QLatin1Char('#')) || trimmed.startsWith(QLatin1Char(';')))
+            continue;
+        if (trimmed.startsWith(QLatin1Char('[')) && trimmed.endsWith(QLatin1Char(']'))) {
+            inPreferred = trimmed.mid(1, trimmed.size() - 2).trimmed() == QLatin1String("preferred");
+            continue;
+        }
+        if (!inPreferred)
+            continue;
+        const qsizetype eq = line.indexOf(QLatin1Char('='));
+        if (eq < 0)
+            continue;
+        const QString key = line.left(eq).trimmed();
+        const QString val = line.mid(eq + 1).trimmed();
+        if (key == kFileChooserKey) {
+            hasFileChooser = true;
+            fileChooserVal = val;
+        } else if (key == QLatin1String("default")) {
+            defaultVal = val;
+        }
+    }
+    return (hasFileChooser ? firstBackend(fileChooserVal) : firstBackend(defaultVal)) == kTandemBackend;
+}
+
+QString updateBackendList(const QString& rawVal, bool enable)
+{
+    const QString trimmedVal = rawVal.trimmed();
+    const bool trailingSemi = trimmedVal.endsWith(QLatin1Char(';'));
+    QStringList backends;
+    for (const QString& part : trimmedVal.split(QLatin1Char(';'), Qt::SkipEmptyParts)) {
+        const QString b = part.trimmed();
+        if (!b.isEmpty() && b != kTandemBackend && !backends.contains(b))
+            backends << b;
+    }
+    if (enable)
+        backends.prepend(QString(kTandemBackend));
+    if (backends.isEmpty())
+        return {};
+    QString joined = backends.join(QLatin1Char(';'));
+    if (trailingSemi)
+        joined += QLatin1Char(';');
+    return joined;
+}
+
+QString editPortalsConf(QString text, bool enable)
+{
+    text.replace(QLatin1String("\r\n"), QLatin1String("\n"));
+    QStringList lines;
+    if (!text.isEmpty()) {
+        if (text.endsWith(QLatin1Char('\n')))
+            text.chop(1);
+        lines = text.split(QLatin1Char('\n'));
+    }
+
+    int prefHeader = -1;
+    int lastInPref = -1;
+    QList<int> fileChooserLines;
+    QList<int> defaultLines;
+    bool inPreferred = false;
+
+    for (int i = 0; i < lines.size(); ++i) {
+        const QString trimmed = lines[i].trimmed();
+        if (trimmed.startsWith(QLatin1Char('[')) && trimmed.endsWith(QLatin1Char(']'))) {
+            const bool nowPref = trimmed.mid(1, trimmed.size() - 2).trimmed() == QLatin1String("preferred");
+            if (nowPref && prefHeader < 0) {
+                prefHeader = i;
+                lastInPref = i;
+                inPreferred = true;
+            } else {
+                inPreferred = false;
+            }
+            continue;
+        }
+        if (!inPreferred)
+            continue;
+        if (!trimmed.isEmpty())
+            lastInPref = i;
+        if (trimmed.isEmpty() || trimmed.startsWith(QLatin1Char('#')) || trimmed.startsWith(QLatin1Char(';')))
+            continue;
+        const qsizetype eq = lines[i].indexOf(QLatin1Char('='));
+        if (eq < 0)
+            continue;
+        const QString key = lines[i].left(eq).trimmed();
+        if (key == kFileChooserKey)
+            fileChooserLines << i;
+        else if (key == QLatin1String("default"))
+            defaultLines << i;
+    }
+
+    if (enable) {
+        if (prefHeader < 0) {
+            if (!lines.isEmpty() && !lines.last().trimmed().isEmpty())
+                lines << QString();
+            lines << QStringLiteral("[preferred]") << QStringLiteral("default=*")
+                  << QStringLiteral("org.freedesktop.impl.portal.FileChooser=tandem");
+        } else if (!fileChooserLines.isEmpty()) {
+            const int keep = fileChooserLines.last();
+            const qsizetype eq = lines[keep].indexOf(QLatin1Char('='));
+            const QString val = updateBackendList(lines[keep].mid(eq + 1), true);
+            lines[keep] = QStringLiteral("org.freedesktop.impl.portal.FileChooser=") + val;
+            for (int i = fileChooserLines.size() - 2; i >= 0; --i)
+                lines.removeAt(fileChooserLines[i]);
+        } else {
+            lines.insert(lastInPref + 1, QStringLiteral("org.freedesktop.impl.portal.FileChooser=tandem"));
+        }
+    } else {
+        for (int i = fileChooserLines.size() - 1; i >= 0; --i) {
+            const int idx = fileChooserLines[i];
+            const qsizetype eq = lines[idx].indexOf(QLatin1Char('='));
+            const QString val = updateBackendList(lines[idx].mid(eq + 1), false);
+            if (val.isEmpty())
+                lines.removeAt(idx);
+            else
+                lines[idx] = QStringLiteral("org.freedesktop.impl.portal.FileChooser=") + val;
+        }
+        if (fileChooserLines.isEmpty()) {
+            for (int i = defaultLines.size() - 1; i >= 0; --i) {
+                const int idx = defaultLines[i];
+                const qsizetype eq = lines[idx].indexOf(QLatin1Char('='));
+                const QString rawVal = lines[idx].mid(eq + 1);
+                if (firstBackend(rawVal) == kTandemBackend) {
+                    const QString val = updateBackendList(rawVal, false);
+                    if (val.isEmpty())
+                        lines.removeAt(idx);
+                    else
+                        lines[idx] = QStringLiteral("default=") + val;
+                }
+            }
+        }
+    }
+
+    while (!lines.isEmpty() && lines.last().trimmed().isEmpty())
+        lines.removeLast();
+    return lines.isEmpty() ? QString() : lines.join(QLatin1Char('\n')) + QLatin1Char('\n');
+}
+
+// True when disabling left only the minimal boilerplate Tandem generated with no template.
+bool isMinimalBoilerplate(const QString& text)
+{
+    for (const QString& line : QString(text).replace(QLatin1String("\r\n"), QLatin1String("\n")).split(QLatin1Char('\n'))) {
+        const QString trimmed = line.trimmed();
+        if (trimmed.isEmpty() || trimmed == QLatin1String("[preferred]"))
+            continue;
+        const qsizetype eq = trimmed.indexOf(QLatin1Char('='));
+        if (eq > 0 && trimmed.left(eq).trimmed() == QLatin1String("default")
+            && trimmed.mid(eq + 1).trimmed() == QLatin1String("*"))
+            continue;
+        return false;
+    }
+    return true;
+}
+
+PortalStatus inspectPortal(const ResolvedPortalEnv& env)
+{
+    PortalStatus status;
+    status.installed = portalFilesInstalled(env);
+    const QStringList names = candidateConfNames(env.desktops);
+    const QString userFile = findConfIn(env.configHome, names);
+
+    QStringList systemBases = env.configDirs;
+    if (!env.dataHome.isEmpty())
+        systemBases << env.dataHome;
+    systemBases << env.dataDirs;
+    for (const QString& base : std::as_const(systemBases)) {
+        status.templateFile = findConfIn(base, names);
+        if (!status.templateFile.isEmpty())
+            break;
+    }
+
+    status.activeFile = !userFile.isEmpty() ? userFile : status.templateFile;
+    const QString userDir = joinPath(env.configHome, QStringLiteral("xdg-desktop-portal"));
+    if (!userFile.isEmpty()) {
+        status.targetFile = userFile;
+    } else if (!status.templateFile.isEmpty() && baseName(status.templateFile) != QLatin1String("portals.conf")) {
+        status.targetFile = joinPath(userDir, baseName(status.templateFile));
+    } else if (!env.desktops.isEmpty()) {
+        status.targetFile = joinPath(userDir, env.desktops.first() + QStringLiteral("-portals.conf"));
+    } else {
+        status.targetFile = joinPath(userDir, QStringLiteral("portals.conf"));
+    }
+
+    if (!status.activeFile.isEmpty())
+        status.enabled = isTandemEnabledInText(readUtf8(status.activeFile));
+    return status;
+}
+
+bool restartDesktopPortal(const ResolvedPortalEnv& env)
+{
+    if (env.restartPortal)
+        return env.restartPortal();
+    if (env.isTest)
+        return true;
+    if (QStandardPaths::findExecutable(QStringLiteral("systemctl")).isEmpty())
+        return false;
+    QProcess p;
+    p.start(QStringLiteral("systemctl"),
+            {QStringLiteral("--user"), QStringLiteral("restart"), QStringLiteral("xdg-desktop-portal")});
+    if (!p.waitForFinished(5000)) {
+        p.kill();
+        p.waitForFinished(1000);
+        return false;
+    }
+    return p.exitStatus() == QProcess::NormalExit && p.exitCode() == 0;
+}
+
+}  // namespace
+
+bool portalConfigSupported() { return true; }
+
+PortalStatus readPortalStatus() { return inspectPortal(resolvePortalEnv()); }
+
+PortalApplyResult setPortalEnabled(bool enable)
+{
+    const ResolvedPortalEnv env = resolvePortalEnv();
+    const PortalStatus status = inspectPortal(env);
+    PortalApplyResult out;
+    out.targetFile = status.targetFile;
+
+    const bool userExists = QFileInfo(status.targetFile).isFile();
+    const QString sourceText = userExists ? readUtf8(status.targetFile)
+                                          : (status.templateFile.isEmpty() ? QString() : readUtf8(status.templateFile));
+    const QString newText = editPortalsConf(sourceText, enable);
+
+    bool removeTarget = false;
+    if (!enable) {
+        const bool sameAsTemplate = !status.templateFile.isEmpty()
+            && baseName(status.targetFile) == baseName(status.templateFile)
+            && normalizeForCompare(newText) == normalizeForCompare(readUtf8(status.templateFile));
+        const bool emptyBoilerplate = status.templateFile.isEmpty() && isMinimalBoilerplate(newText);
+        removeTarget = sameAsTemplate || emptyBoilerplate;
+    }
+
+    if (removeTarget) {
+        if (userExists) {
+            QFile f(status.targetFile);
+            if (!f.remove()) {
+                out.error = f.errorString();
+                return out;
+            }
+        }
+    } else {
+        if (!QDir().mkpath(parentPath(status.targetFile))) {
+            out.error = QStringLiteral("Could not create %1").arg(parentPath(status.targetFile));
+            return out;
+        }
+        QSaveFile f(status.targetFile);
+        if (!f.open(QIODevice::WriteOnly)) {
+            out.error = f.errorString();
+            return out;
+        }
+        f.write(newText.toUtf8());
+        if (!f.commit()) {
+            out.error = f.errorString();
+            return out;
+        }
+    }
+
+    out.ok = true;
+    out.restarted = restartDesktopPortal(env);
+    return out;
+}
+
+void setPortalTestEnv(const PortalTestEnv* env)
+{
+    QMutexLocker lock(&g_portalTestMutex);
+    if (env)
+        g_portalTestEnv = *env;
+    else
+        g_portalTestEnv.reset();
 }
 
 }  // namespace tandem

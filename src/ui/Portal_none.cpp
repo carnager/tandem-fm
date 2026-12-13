@@ -10,4 +10,12 @@ int runPortal(QApplication&)
     return 1;
 }
 
+bool portalConfigSupported() { return false; }
+
+PortalStatus readPortalStatus() { return {}; }
+
+PortalApplyResult setPortalEnabled(bool) { return {}; }
+
+void setPortalTestEnv(const PortalTestEnv*) {}
+
 }  // namespace tandem

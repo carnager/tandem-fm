@@ -49,7 +49,12 @@ Saving has a name field, and Tab (or ↑/↓) moves between it and the list; F7 
 Ctrl+Shift+N creates a subfolder right where you are. Ctrl+T or the file type
 button switches between the filters the app offers.
 
-It is off until you choose it: copy your desktop's file from
+It is off until you choose it. The easiest way is in **Settings → Behaviour →
+Other apps** (**Use Tandem as the open and save dialog**), which copies your
+desktop's `portals.conf` to `~/.config/xdg-desktop-portal/`, adds Tandem for
+`FileChooser` and restarts `xdg-desktop-portal`.
+
+To configure it by hand instead, copy your desktop's file from
 `/usr/share/xdg-desktop-portal/` (for niri, `niri-portals.conf`) to
 `~/.config/xdg-desktop-portal/` and add a line under `[preferred]`. A file
 there replaces the desktop's, so keep its other lines:

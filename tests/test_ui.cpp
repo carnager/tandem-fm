@@ -45,6 +45,7 @@
 #include "ui/MainWindow.h"
 #include "ui/MultiRenameDialog.h"
 #include "ui/PermissionsDialog.h"
+#include "ui/Portal.h"
 #include "ui/SettingsDialog.h"
 #include "ui/ServersDialog.h"
 #include "core/Subnet.h"
@@ -6758,6 +6759,167 @@ private slots:
         QCOMPARE(edit->text(), QString("~/"));
         QTest::keyClick(edit, Qt::Key_Escape);
         QVERIFY(!bar->isEditing());
+    }
+
+    // Settings -> Behaviour -> Other apps: copy the desktop's portals.conf and
+    // toggle Tandem as the xdg-desktop-portal FileChooser backend.
+    void portalFileChooserSetting()
+    {
+        if (!portalConfigSupported())
+            QSKIP("Linux desktop portal only");
+
+        QTemporaryDir root;
+        QVERIFY(root.isValid());
+        const QString configHome = root.filePath("config");
+        const QString dataHome = root.filePath("local-share");
+        const QString dataDir = root.filePath("usr-share");
+        QVERIFY(QDir().mkpath(configHome));
+        QVERIFY(QDir().mkpath(dataHome));
+        QVERIFY(QDir().mkpath(dataDir + "/xdg-desktop-portal"));
+
+        struct ResetPortalEnv {
+            ~ResetPortalEnv() { setPortalTestEnv(nullptr); }
+        } resetEnv;
+
+        int restarts = 0;
+        bool restartOk = true;
+        PortalTestEnv env;
+        env.configHome = configHome;
+        env.dataHome = dataHome;
+        env.dataDirs = {dataDir};
+        env.desktops = {"niri"};
+        env.restartPortal = [&] {
+            ++restarts;
+            return restartOk;
+        };
+        setPortalTestEnv(&env);
+
+        const QString sysNiri = dataDir + "/xdg-desktop-portal/niri-portals.conf";
+        const QByteArray niriTemplate =
+            "# Desktop defaults\n"
+            "[preferred]\n"
+            "default=gnome;gtk;\n"
+            "org.freedesktop.impl.portal.Access=gtk;\n"
+            "org.freedesktop.impl.portal.Secret=gnome-keyring;\n";
+        writeFile(sysNiri, niriTemplate);
+
+        // Before tandem.portal / D-Bus service are installed, the checkbox stays disabled.
+        {
+            const PortalStatus st = readPortalStatus();
+            QVERIFY(!st.installed);
+            QVERIFY(!st.enabled);
+            QCOMPARE(st.templateFile, sysNiri);
+            QCOMPARE(st.targetFile, configHome + "/xdg-desktop-portal/niri-portals.conf");
+
+            SettingsDialog dlg(m_window.get());
+            dlg.showPage(1);
+            auto* box = dlg.findChild<QCheckBox*>("portalFileChooser");
+            auto* help = dlg.findChild<QLabel*>("portalHelp");
+            QVERIFY(box);
+            QVERIFY(help);
+            QTRY_VERIFY(help->text().contains("Install Tandem first"));
+            QVERIFY(!box->isEnabled());
+            QVERIFY(!box->isChecked());
+        }
+
+        // Install the portal and D-Bus service files into the fake /usr/share.
+        QVERIFY(QDir().mkpath(dataDir + "/xdg-desktop-portal/portals"));
+        QVERIFY(QDir().mkpath(dataDir + "/dbus-1/services"));
+        writeFile(dataDir + "/xdg-desktop-portal/portals/tandem.portal",
+                  "[portal]\nDBusName=org.freedesktop.impl.portal.desktop.tandem\n");
+        writeFile(dataDir + "/dbus-1/services/org.freedesktop.impl.portal.desktop.tandem.service",
+                  "[D-BUS Service]\nName=org.freedesktop.impl.portal.desktop.tandem\n");
+
+        const QString userNiri = configHome + "/xdg-desktop-portal/niri-portals.conf";
+
+        // Toggle on and off through SettingsDialog: copies niri-portals.conf, then
+        // removes the copy when disabling brings it back to the system template.
+        {
+            SettingsDialog dlg(m_window.get());
+            dlg.showPage(1);
+            auto* box = dlg.findChild<QCheckBox*>("portalFileChooser");
+            auto* help = dlg.findChild<QLabel*>("portalHelp");
+            QTRY_VERIFY(box->isEnabled());
+            QVERIFY(!box->isChecked());
+            QVERIFY(help->text().contains("niri-portals.conf"));
+
+            box->click();
+            QTRY_VERIFY(box->isEnabled() && box->isChecked());
+            QCOMPARE(restarts, 1);
+            QVERIFY(QFileInfo::exists(userNiri));
+            const QByteArray enabledText = readFile(userNiri);
+            QVERIFY(enabledText.contains("# Desktop defaults\n"));
+            QVERIFY(enabledText.contains("default=gnome;gtk;\n"));
+            QVERIFY(enabledText.contains("org.freedesktop.impl.portal.Secret=gnome-keyring;\n"));
+            QVERIFY(enabledText.contains("org.freedesktop.impl.portal.FileChooser=tandem\n"));
+            QVERIFY(help->text().contains("Active in"));
+
+            // Disable: file matches system template again, so the user copy is removed.
+            box->click();
+            QTRY_VERIFY(box->isEnabled() && !box->isChecked());
+            QCOMPARE(restarts, 2);
+            QVERIFY(!QFileInfo::exists(userNiri));
+            QVERIFY(!readPortalStatus().enabled);
+        }
+
+        // Custom user config with an existing FileChooser fallback: prepend tandem on
+        // enable, restore the fallback and keep the file on disable.
+        const QByteArray customConf =
+            "[preferred]\n"
+            "default=gnome;gtk;\n"
+            "org.freedesktop.impl.portal.ScreenCast=wlr;\n"
+            "org.freedesktop.impl.portal.FileChooser=gtk;\n";
+        QVERIFY(QDir().mkpath(configHome + "/xdg-desktop-portal"));
+        writeFile(userNiri, customConf);
+        QVERIFY(!readPortalStatus().enabled);
+
+        const PortalApplyResult customOn = setPortalEnabled(true);
+        QVERIFY(customOn.ok);
+        QVERIFY(customOn.restarted);
+        QVERIFY(readPortalStatus().enabled);
+        QVERIFY(readFile(userNiri).contains("org.freedesktop.impl.portal.FileChooser=tandem;gtk;\n"));
+        QVERIFY(readFile(userNiri).contains("org.freedesktop.impl.portal.ScreenCast=wlr;\n"));
+
+        const PortalApplyResult customOff = setPortalEnabled(false);
+        QVERIFY(customOff.ok);
+        QVERIFY(!readPortalStatus().enabled);
+        QVERIFY(QFileInfo::exists(userNiri));
+        QCOMPARE(readFile(userNiri), customConf);
+        QVERIFY(QFile::remove(userNiri));
+
+        // Desktop with no system template: creates a minimal file with default=* and
+        // deletes it again on disable.
+        env.desktops = {"sway"};
+        setPortalTestEnv(&env);
+        const QString userSway = configHome + "/xdg-desktop-portal/sway-portals.conf";
+        QVERIFY(setPortalEnabled(true).ok);
+        QCOMPARE(readFile(userSway),
+                 QByteArray("[preferred]\ndefault=*\norg.freedesktop.impl.portal.FileChooser=tandem\n"));
+        QVERIFY(readPortalStatus().enabled);
+        QVERIFY(setPortalEnabled(false).ok);
+        QVERIFY(!QFileInfo::exists(userSway));
+
+        // Multi-desktop XDG_CURRENT_DESKTOP picks the matching template filename.
+        writeFile(dataDir + "/xdg-desktop-portal/gnome-portals.conf", "[preferred]\ndefault=gnome;gtk;\n");
+        env.desktops = {"ubuntu", "GNOME"};
+        setPortalTestEnv(&env);
+        const PortalStatus multi = readPortalStatus();
+        QCOMPARE(multi.templateFile, dataDir + "/xdg-desktop-portal/gnome-portals.conf");
+        QCOMPARE(multi.targetFile, configHome + "/xdg-desktop-portal/gnome-portals.conf");
+
+        // Without systemd restart, SettingsDialog tells the user to restart the portal.
+        restartOk = false;
+        setPortalTestEnv(&env);
+        {
+            SettingsDialog dlg(m_window.get());
+            dlg.showPage(1);
+            auto* box = dlg.findChild<QCheckBox*>("portalFileChooser");
+            auto* help = dlg.findChild<QLabel*>("portalHelp");
+            QTRY_VERIFY(box->isEnabled());
+            box->click();
+            QTRY_VERIFY(box->isEnabled() && box->isChecked());
+            QVERIFY(help->text().contains("Restart xdg-desktop-portal"));
+        }
     }
 
     void cleanupTestCase()
