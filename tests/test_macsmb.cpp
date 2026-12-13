@@ -254,6 +254,37 @@ private slots:
         for (const QString& recent : Network::instance().recentServers())
             QVERIFY(!recent.contains("secret"));
     }
+    // A bookmark on a share (smb://nas/share/sub): going there, here or in a
+    // new tab, mounts the share first and opens the folder in it.
+    void bookmarkOnShareMountsFirst()
+    {
+        QTemporaryDir volume;
+        QVERIFY(QDir().mkpath(volume.filePath("music/new")));
+        std::atomic<int> mounts{0};
+        MacSmbTestHooks hooks;
+        hooks.volumes = [] {
+            return QList<MacSmbVolume>{};
+        };
+        hooks.mount = [&](const MacSmbPlan& request, auto done) {
+            QCOMPARE(request.mountUrl.toString(), QString("smb://alice@nas/media"));
+            ++mounts;
+            done({0, {volume.path()}});
+        };
+        MacSmb::setHooksForTests(hooks);
+        Panel panel;
+        panel.show();
+        panel.addTab(QDir::tempPath());
+        panel.navigate("smb://alice@nas/media/music/new");
+        QTRY_COMPARE(panel.path(), volume.filePath("music/new"));
+        QCOMPARE(mounts.load(), 1);
+        panel.navigate(QDir::tempPath());
+        QTRY_COMPARE(panel.path(), QDir::tempPath());
+        DirTab* tab = panel.addTab("smb://alice@nas/media/music");
+        QVERIFY(tab);
+        QTRY_COMPARE(panel.path(), volume.filePath("music"));
+        QCOMPARE(panel.tab(), tab);
+        QCOMPARE(mounts.load(), 2);
+    }
     void navigatingAwayIgnoresLateMountCompletion()
     {
         QTemporaryDir volume, elsewhere;
