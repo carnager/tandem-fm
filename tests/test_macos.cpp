@@ -13,6 +13,23 @@ using namespace tandem;
 class TestMacOS : public QObject {
     Q_OBJECT
 private slots:
+    // Set TMPDIR to a mounted SMB share to exercise the RENAME_EXCL fallback.
+    void moveFolderWithoutReplacing()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString source = tmp.filePath("folder");
+        const QString target = tmp.filePath("out/folder");
+        QVERIFY(QDir().mkdir(source));
+        QVERIFY(QDir().mkpath(target));
+        QCOMPARE(renameNoReplace(source, target), EEXIST);
+        QVERIFY(QDir(source).exists());
+        QVERIFY(QDir().rmdir(target));
+        QCOMPARE(renameNoReplace(source, target), 0);
+        QVERIFY(!QDir(source).exists());
+        QVERIFY(QDir(target).exists());
+    }
+
     void crossVolumeMoveAndDiskFull()
     {
         QTemporaryDir tmp;

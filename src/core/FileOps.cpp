@@ -45,25 +45,33 @@ int readNames(const QByteArray& dir, std::vector<QByteArray>& out)
     return 0;
 }
 
-// rename without clobbering. Falls back to check+rename on filesystems
-// that do not support RENAME_NOREPLACE.
+// Prefer an atomic no-replace rename. On filesystems without it, another
+// client can still create the destination between lstat and rename.
 int moveNoReplace(const QByteArray& src, const QByteArray& dst)
 {
 #ifdef __APPLE__
-    return ::renamex_np(src.constData(), dst.constData(), RENAME_EXCL) == 0 ? 0 : errno;
+    if (::renamex_np(src.constData(), dst.constData(), RENAME_EXCL) == 0)
+        return 0;
+    // Mounted SMB shares can reject RENAME_EXCL but allow ordinary moves.
+    if (errno != ENOTSUP)
+        return errno;
 #else
     if (renameat2(AT_FDCWD, src.constData(), AT_FDCWD, dst.constData(), RENAME_NOREPLACE) == 0)
         return 0;
     const int e = errno;
     if (e != EINVAL && e != ENOSYS && e != ENOTSUP)
         return e;
+#endif
     struct stat st;
     if (lstat(dst.constData(), &st) == 0)
         return EEXIST;
+#ifdef __APPLE__
+    if (errno != ENOENT)
+        return errno;
+#endif
     if (::rename(src.constData(), dst.constData()) == 0)
         return 0;
     return errno;
-#endif
 }
 
 bool isInside(const QByteArray& child, const QByteArray& parent)
