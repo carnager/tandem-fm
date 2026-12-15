@@ -14,6 +14,8 @@ folders and mounted drives:
 - F7 or Ctrl+Shift+N creates a new folder inline (use `/` for nested folders).
 - Space marks (Insert while you search), Ctrl+D and a bookmark's key jump there,
   Ctrl+J searches every folder you visited.
+- Ctrl+X clears a shelf: the one of the row you're on, else the one from
+  `--shelf N`, or the only one with something on it. The files stay.
 - Folders update live as files change (Ctrl+R refreshes), list the newest first,
   Ctrl+F3 to Ctrl+F6 sort as in Tandem (again to reverse), Ctrl+H shows hidden
   files.
