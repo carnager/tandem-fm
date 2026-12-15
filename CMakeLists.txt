@@ -141,6 +141,9 @@ if(APPLE)
   # tandem-fm --pick: no Dock icon of its own.
   target_sources(tandem_ui PRIVATE src/ui/MacAccessory.h src/ui/MacAccessory.mm)
   set_source_files_properties(src/ui/MacAccessory.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+  # tandem-fm --pick: drags that say whether they were dropped.
+  target_sources(tandem_ui PRIVATE src/ui/MacDrag.h src/ui/MacDrag.mm)
+  set_source_files_properties(src/ui/MacDrag.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
   # SMB shares are mounted through NetFS, like Finder does.
   target_sources(tandem_ui PRIVATE src/ui/MacSmb.h src/ui/MacSmb.cpp)
   set_source_files_properties(src/ui/MacSmb.cpp PROPERTIES COMPILE_OPTIONS "-fblocks")

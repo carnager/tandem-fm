@@ -12,6 +12,9 @@
 #include "ui/FileModel.h"
 #include "ui/IconCache.h"
 #include "ui/KeyButton.h"
+#ifdef Q_OS_MACOS
+#include "ui/MacDrag.h"
+#endif
 #include "ui/Keymap.h"
 #include "ui/PathBar.h"
 #include "ui/Theme.h"
@@ -1758,6 +1761,13 @@ void PickWindow::drag()
 
 bool PickWindow::dragOut(QMimeData* mime, const QPixmap& pixmap)
 {
+#ifdef Q_OS_MACOS
+    // Qt doesn't learn there whether the files were taken: ask AppKit.
+    if (const std::optional<bool> taken = macDragFiles(this, locationsOf(mime), pixmap, [this] { hide(); })) {
+        delete mime;
+        return *taken;
+    }
+#endif
     const auto read = std::make_shared<bool>(false);
     auto* data = new WatchedMimeData(mime, read);
     delete mime;
