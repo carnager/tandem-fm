@@ -5078,6 +5078,14 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Aktuellen Eintrag markieren oder Markierung aufheben (Einfg beim Suchen)</translation>
     </message>
     <message>
+        <source>Clear shelf</source>
+        <translation>Regal leeren</translation>
+    </message>
+    <message>
+        <source>Take everything off the shelf (the files stay)</source>
+        <translation>Alles vom Regal nehmen (die Dateien bleiben)</translation>
+    </message>
+    <message>
         <source>File type</source>
         <translation>Dateityp</translation>
     </message>
@@ -5232,6 +5240,10 @@ F3 lädt es herunter und öffnet es</translation>
     <message>
         <source>Enter: go</source>
         <translation>Enter: hingehen</translation>
+    </message>
+    <message>
+        <source>Go to a row on the shelf to clear</source>
+        <translation>Geh auf eine Zeile des Regals, das du leeren willst</translation>
     </message>
     <message numerus="yes">
         <source>%n marked</source>

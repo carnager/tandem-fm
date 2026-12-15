@@ -5670,8 +5670,40 @@ private slots:
         QCOMPARE(psRow(0)->section, QStringLiteral("Shelf 3"));
         Shelves::instance().clear(3);
         QTRY_COMPARE(psRow(0)->key, L("pick-src/old.txt"));
+
+        // Ctrl+X clears the shelf of the current row, or the one asked for;
+        // with several and no shelf row it says what to do.
+        Shelves::instance().add(3, {L("pick-src/new.txt")});
+        QTRY_COMPARE(psRow(0)->key, L("pick-src/new.txt"));
+        QVERIFY(ps.clearShelfButton() && ps.clearShelfButton()->isEnabled());
+        ps.list()->setCurrentIndex(ps.list()->model()->index(0, 0));
+        QTest::keyClick(ps.edit(), Qt::Key_X, Qt::ControlModifier);
+        QVERIFY(Shelves::instance().items(3).isEmpty());
+        QCOMPARE(Shelves::instance().items(1), QStringList{L("pick-src/old.txt")});
+        PickWindow pc;
+        pc.show();
+        Shelves::instance().add(3, {L("pick-src/new.txt")});
+        pc.openFolder(L("pick-src"));
+        pc.clearShelfButton()->click();  // several shelves, no row on one
+        QCOMPARE(Shelves::instance().used(), QList<int>({1, 2, 3}));
+        pc.showPlaces();
+        const auto pcRow = [&](const QString& path) {
+            for (int r = 0; r < pc.list()->model()->rowCount(); ++r)
+                if (static_cast<PopupModel*>(pc.list()->model())->item(r)->key == path)
+                    return r;
+            return -1;
+        };
+        QTRY_VERIFY(pcRow(L("pick-src/new.txt")) >= 0);
+        pc.list()->setCurrentIndex(pc.list()->model()->index(pcRow(L("pick-src/new.txt")), 0));
+        pc.clearShelfButton()->click();
+        QVERIFY(Shelves::instance().items(3).isEmpty());
+        QVERIFY(!Shelves::instance().items(1).isEmpty());
         Shelves::instance().clear(1);
         Shelves::instance().clear(2);
+        QVERIFY(!pc.clearShelfButton()->isEnabled());
+        PickRequest chooseFolder;
+        chooseFolder.kind = PickRequest::Kind::Folder;
+        QVERIFY(!PickWindow(chooseFolder).clearShelfButton());
 
         // Headless shelf CLI flags: --shelve, --shelves [--counts|N], --clear-shelves [N...].
         QTemporaryDir cliCfg;

@@ -57,6 +57,11 @@ constexpr int kMaxRows = 400;
 constexpr int kPlaces = 12;  // visited folders before anything is typed
 constexpr int kWidth = 680, kHeight = 480, kPreviewWidth = 460;
 
+QKeySequence clearShelfKey()
+{
+    return QKeySequence(Qt::CTRL | Qt::Key_X);  // ⌘X on macOS
+}
+
 // Wrapping row of bottom-bar KeyButtons so longer translations never clip.
 class PickFlowLayout : public QLayout {
 public:
@@ -614,6 +619,10 @@ PickWindow::PickWindow(const PickRequest& request) : m_request(request)
                               tr("Mark or unmark the current item (Insert while searching)"),
                               [this] { toggleMark(m_list->currentIndex().row()); });
     }
+    if (m_request.kind == Kind::Drag || m_request.kind == Kind::Open) {  // the kinds that show shelves
+        m_clearShelfBtn = addKeyBtn(clearShelfKey().toString(QKeySequence::NativeText), tr("Clear shelf"),
+                                    tr("Take everything off the shelf (the files stay)"), [this] { clearShelf(); });
+    }
     if (m_request.filters.size() > 1) {
         addKeyBtn(QKeySequence(Qt::CTRL | Qt::Key_T).toString(QKeySequence::NativeText), tr("File type"),
                   tr("Switch file type filter"), [this] { nextFilter(); });
@@ -677,6 +686,7 @@ PickWindow::PickWindow(const PickRequest& request) : m_request(request)
     });
     Shelves::instance().followFile();
     connect(&Shelves::instance(), &Shelves::changed, this, [this] {
+        updateClearShelf();
         if (m_folder.isEmpty() && m_typed.isEmpty())
             fillPlaces();
     });
@@ -687,6 +697,7 @@ PickWindow::PickWindow(const PickRequest& request) : m_request(request)
     applyStyle();
     updateIcons();
     updateFilterButton();
+    updateClearShelf();
     showMarks();
     if (m_request.kind == Kind::Save && m_request.folder.isEmpty())
         m_request.folder = QDir::homePath();
@@ -796,6 +807,11 @@ void PickWindow::updateIcons()
 QAbstractButton* PickWindow::previewButton() const
 {
     return m_previewBtn;
+}
+
+QAbstractButton* PickWindow::clearShelfButton() const
+{
+    return m_clearShelfBtn;
 }
 
 // Saving: the name, its stem selected to type over.
@@ -1756,6 +1772,46 @@ void PickWindow::drag()
     m_edit->setFocus();
 }
 
+// The shelf of the row the cursor is on; else the one asked for
+// (--pick --shelf N), or the only one with something on it.
+int PickWindow::shelfToClear() const
+{
+    const Shelves& shelves = Shelves::instance();
+    const QList<int> used = shelves.used();
+    const bool asked = m_request.shelf > 0 && used.contains(m_request.shelf);
+    if (m_folder.isEmpty() && m_typed.isEmpty())
+        if (const PopupItem* it = m_model->item(m_list->currentIndex().row())) {
+            if (asked && shelves.items(m_request.shelf).contains(it->key))
+                return m_request.shelf;
+            for (int shelf : used)
+                if (shelves.items(shelf).contains(it->key))
+                    return shelf;
+        }
+    if (asked)
+        return m_request.shelf;
+    return used.size() == 1 ? used.first() : 0;
+}
+
+void PickWindow::clearShelf()
+{
+    if (!m_clearShelfBtn || Shelves::instance().used().isEmpty())
+        return;
+    const int shelf = shelfToClear();
+    if (!shelf) {
+        m_message->setText(tr("Go to a row on the shelf to clear"));
+        m_message->show();
+        return;
+    }
+    m_message->hide();
+    Shelves::instance().clear(shelf);
+}
+
+void PickWindow::updateClearShelf()
+{
+    if (m_clearShelfBtn)
+        m_clearShelfBtn->setEnabled(!Shelves::instance().used().isEmpty());
+}
+
 bool PickWindow::dragOut(QMimeData* mime, const QPixmap& pixmap)
 {
     const auto read = std::make_shared<bool>(false);
@@ -1803,7 +1859,7 @@ bool PickWindow::isCommonKey(const QKeyEvent* ke) const
         || pressed == QKeySequence(Qt::ALT | Qt::Key_Up) || m_homeKeys.contains(pressed)
         || m_rootKeys.contains(pressed) || m_pathKeys.contains(pressed) || m_refreshKeys.contains(pressed)
         || m_previewKeys.contains(pressed) || m_detailsKeys.contains(pressed) || m_hiddenKeys.contains(pressed)
-        || ke->key() == Qt::Key_Escape)
+        || (m_clearShelfBtn && pressed == clearShelfKey()) || ke->key() == Qt::Key_Escape)
         return true;
     if (m_preview && (ke->modifiers() & Qt::ShiftModifier)
         && (ke->key() == Qt::Key_PageDown || ke->key() == Qt::Key_PageUp))
@@ -1874,6 +1930,10 @@ bool PickWindow::commonKey(QKeyEvent* ke)
     }
     if (m_hiddenKeys.contains(pressed)) {
         toggleHidden();
+        return true;
+    }
+    if (m_clearShelfBtn && pressed == clearShelfKey()) {
+        clearShelf();
         return true;
     }
     for (const auto& [key, column] : std::as_const(m_sortKeys))

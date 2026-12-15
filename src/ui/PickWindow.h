@@ -76,6 +76,7 @@ public:
     QPushButton* cancelButton() const { return m_cancelBtn; }
     QToolButton* filterButton() const { return m_filterBtn; }
     QAbstractButton* previewButton() const;
+    QAbstractButton* clearShelfButton() const;  // null: no shelves shown
     int filter() const { return m_filter; }
     bool canGoBack() const { return !m_back.isEmpty(); }
     bool canGoForward() const { return !m_forward.isEmpty(); }
@@ -148,6 +149,9 @@ private:
     void copy();
     void drag();
     void showMarks();
+    int shelfToClear() const;  // 0: none, or unclear which
+    void clearShelf();
+    void updateClearShelf();
     bool dragOut(QMimeData* mime, const QPixmap& pixmap);
 
     PickRequest m_request;
@@ -182,6 +186,7 @@ private:
     KeyButton* m_markBtn = nullptr;
     KeyButton* m_mkdirKeyBtn = nullptr;
     KeyButton* m_previewBtn = nullptr;
+    KeyButton* m_clearShelfBtn = nullptr;
     QWidget* m_previewSep = nullptr;
     PickList* m_list;
     PopupModel* m_model;
