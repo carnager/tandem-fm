@@ -5527,6 +5527,10 @@ private slots:
         QCOMPARE(dropped.size(), 1);
         QVERIFY(!w.isVisible());
         QCOMPARE(closed.size(), 0);
+        // What was dropped leaves its shelf; the rest stays.
+        QCOMPARE(Shelves::instance().items(2), QStringList({L("pick-src/sub"), gone}));
+        Shelves::instance().clear(2);
+        Shelves::instance().add(2, {L("pick-src/old.txt"), L("pick-src/sub"), gone});
 
         // A typed path lists its folder; the name after the last / filters it.
         writeFile(L("pick-src/my notes.txt"), "3");

@@ -48,7 +48,8 @@ struct PickRequest {
 // `tandem-fm --pick`: a small window over whatever you are in, to drag files
 // from into it. Starts with the shelves, bookmarks and visited folders; inside
 // a folder the newest come first. Steps aside while dragging, as it usually
-// covers the window the files are for, and is done once they were dropped.
+// covers the window the files are for, and is done once they were dropped;
+// what was dropped from a shelf leaves it.
 // A path typed instead of a name (/… or ~…) lists that folder as you type.
 // Tandem's keys for the bookmarks, the folder jump, sorting, hidden files
 // and the preview work here too. Its size is fixed: tiling compositors let
