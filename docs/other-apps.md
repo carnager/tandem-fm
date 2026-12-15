@@ -4,8 +4,9 @@
 
 `tandem-fm --pick` opens a small window over a maximized app, so you can
 drag files into that app without arranging windows. It steps aside while you
-drag and closes after the drop. It lists your shelves, bookmarks, visited
-folders and mounted drives:
+drag and closes after the drop; what you dropped from a shelf leaves it (the
+files stay where they are). It lists your shelves, bookmarks, visited folders
+and mounted drives:
 
 - Type to search, or type a path (`~/Mus`, Tab completes it); Ctrl+L or
   clicking the path bar edits the current path.

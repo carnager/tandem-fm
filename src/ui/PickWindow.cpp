@@ -1747,6 +1747,10 @@ void PickWindow::drag()
     if (runDrag(locationsMimeData(paths), pixmap)) {
         m_done = true;
         hide();
+        // Handed over: what came off a shelf leaves it, the files stay.
+        Shelves& shelves = Shelves::instance();
+        for (int shelf : shelves.used())
+            shelves.remove(shelf, paths);
         emit dropped();
         return;
     }
