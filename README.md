@@ -56,6 +56,14 @@ Anywhere else, [build from source](#build-from-source).
 
 F1 lists every key. Ctrl+, opens the settings, where you can change them.
 
+For DOCX and ODT, F3 shows a continuous sheet with the document’s margins.
+Use W to fit the window width, + and − to zoom, and 0 to reset. The preview
+panel wraps text to fit its width. F7 searches rendered text. Click a note
+reference to jump to the notes at the end, then click its label to return.
+Tandem shows header and footer text once and marks explicit page breaks.
+Fonts depend on what’s installed, and automatic pagination can differ from
+your office application.
+
 ## Build from source
 
 You need a C++20 compiler, CMake 3.24+, Ninja, Qt 6.5+ (Core, Gui, Widgets,
