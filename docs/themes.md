@@ -16,8 +16,9 @@ saved. Only the colours you want to change are needed:
 "Copy to edit" in Settings writes the current theme with every colour as a
 starting point. A file named like a shipped theme (`nord.json`) replaces it.
 
-The viewer shows transparent areas of PDFs and images on white. Set
-`imageBackground` in `colors` to choose another background.
+The viewer uses a white background for DOCX and ODT documents and for
+transparent areas of PDFs and images. Set `imageBackground` in `colors` to
+choose another background. Document text adjusts to keep it readable.
 
 With *Color files by type* switched on (Settings → Appearance), the
 `files` section colours the type column (or the names, while that column

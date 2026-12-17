@@ -601,6 +601,10 @@ void ViewerWindow::updateSheet()
     if (!m_sheet)
         return;
     QWidget* page = m_stack->currentWidget();
+    if (page == m_doc && m_kind == PreviewKind::Document) {
+        setThemeStyle(m_sheet, QStringLiteral("#sheet { background: @imageBackground; border-radius: 10px; }"));
+        return;
+    }
     const bool floating = page == m_mediaPage || page == m_noteBox;
     setThemeStyle(m_sheet, floating ? QStringLiteral("#sheet { background: transparent; }")
                                                 : QStringLiteral("#sheet { background: @base; border-radius: 10px; }"));
@@ -1319,6 +1323,10 @@ void ViewerWindow::showRich(const RichPreview& r)
     switch (m_kind) {
     case PreviewKind::Document:
     case PreviewKind::Markdown:
+        setThemeStyle(m_doc, m_kind == PreviewKind::Document
+                                 ? QStringLiteral("QTextBrowser { background: @imageBackground; color: @documentText; }")
+                                 : QString());
+        m_doc->viewport()->setAutoFillBackground(!m_embedded || m_kind == PreviewKind::Document);
         static_cast<DocBrowser*>(m_doc)->pictures = r.pictures;
         if (m_kind == PreviewKind::Document)
             m_doc->setHtml(r.html);
