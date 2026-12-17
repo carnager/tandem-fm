@@ -51,6 +51,7 @@ Anywhere else, [build from source](#build-from-source).
 | F7 / F8 | New folder / move to trash |
 | F2 | Rename |
 | Ctrl+F | Filter the folder |
+| Alt+F7 | Search file contents, including text in DOCX and ODT documents |
 | Ctrl+J | Jump to a folder you've visited |
 | Ctrl+Shift+P | Command palette |
 

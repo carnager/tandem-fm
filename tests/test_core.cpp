@@ -1526,6 +1526,63 @@ private slots:
         QVERIFY(!PathMatcher("inv *.pdf *.odt").matches("docs/a.odt"));
     }
 
+    void searchOfficeDocuments()
+    {
+        QTemporaryDir tmp;
+        QTemporaryDir fixtures;
+        QVERIFY(tmp.isValid() && fixtures.isValid());
+        const auto path = [&](const QString& name) { return fixtures.filePath(name); };
+        QVERIFY(QDir().mkpath(path("word")));
+        QVERIFY(QDir().mkpath(path("_rels")));
+        writeFile(path("_rels/.rels"), "<Relationships><Relationship Type='r/officeDocument' "
+                                      "Target='/word/document2.xml'/></Relationships>");
+        writeFile(path("word/document2.xml"),
+                  "<document><body><p><r><t>Spring </t></r><r><rPr><b/></rPr><t>Report</t></r></p>"
+                  "<p><r><t>first</t></r></p><p><r><t>second</t></r></p></body></document>");
+        writeFile(path("word/styles.xml"), "<styles><style name='OnlyMetadata'/></styles>");
+        writeFile(path("word/footnotes.xml"), "<footnotes><footnote><p><r><t>Note text</t></r></p></footnote></footnotes>");
+        writeFile(path("content.xml"), QByteArray("<document><body><text><p>Spring<s/><span>Report</span></p>") +
+                  QByteArray("<p>other paragraph</p>").repeated(8000) + "<p>Late match</p></text></body></document>");
+        PackJob word({path("word"), path("_rels")}, path("word.zip"));
+        PackJob odt({path("content.xml")}, path("odt.zip"));
+        QVERIFY(runJob(word));
+        QVERIFY(runJob(odt));
+        QVERIFY(QDir().mkpath(tmp.filePath("sub")));
+        QVERIFY(QFile::copy(path("word.zip"), tmp.filePath("sub/item.DoCx")));
+        QVERIFY(QFile::copy(path("odt.zip"), tmp.filePath("item.odt")));
+        QVERIFY(QFile::copy(path("odt.zip"), tmp.filePath(".secret.ODT")));
+        QVERIFY(QFile::copy(path("odt.zip"), tmp.filePath("ignored.odt")));
+        QVERIFY(QDir().mkdir(tmp.filePath(".git")));
+        writeFile(tmp.filePath(".gitignore"), "ignored.odt\n");
+        writeFile(tmp.filePath("plain.txt"), "Spring Report");
+        writeFile(tmp.filePath("damaged.docx"), "Spring Report");
+        auto search = [&](QString query, bool all = false, int limit = 100) {
+            QStringList result;
+            const auto error = runSearch({tmp.path(), query, true, all}, nullptr, limit,
+                                         [&](const QStringList& batch) { result += batch; });
+            result.sort();
+            return error.isEmpty() ? result : QStringList{error};
+        };
+        QCOMPARE(search("spring report"), QStringList({"item.odt", "plain.txt", "sub/item.DoCx"}));
+        QCOMPARE(search("Spring report"), QStringList());
+        QCOMPARE(search("OnlyMetadata"), QStringList());
+        QCOMPARE(search("firstsecond"), QStringList());
+        QCOMPARE(search("Note text"), QStringList{"sub/item.DoCx"});
+        QCOMPARE(search("late match"), QStringList{"item.odt"});
+        QCOMPARE(search("spring report", true).size(), 5);
+        QCOMPARE(search("spring report", true, 2).size(), 2);
+
+        const QString grep = QStandardPaths::findExecutable("grep");
+        if (!grep.isEmpty()) {
+            QVERIFY(QFile::link(grep, path("grep")));
+            const auto previous = qgetenv("PATH");
+            qputenv("PATH", QFile::encodeName(fixtures.path()));
+            const auto results = search("spring report");
+            qputenv("PATH", previous);
+            QCOMPARE(results, QStringList({"ignored.odt", "item.odt", "plain.txt", "sub/item.DoCx"}));
+        }
+    }
+
     void search()
     {
         QTemporaryDir tmp;
