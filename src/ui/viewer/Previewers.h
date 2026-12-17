@@ -29,7 +29,7 @@ struct RichPreview {
     QImage image;        // picture, PDF page, video frame, audio cover
     QString info;        // one or more lines shown under the image
     QString markdown;    // Markdown source to render
-    QString html;
+    std::shared_ptr<const struct OfficeDocument> office;
     QHash<QUrl, QImage> pictures;
     QByteArray fontData; // font file contents (rendered on the UI thread)
     struct Item {

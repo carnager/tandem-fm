@@ -6788,6 +6788,14 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>N / P überspringen Dateien anderen Typs: Bilder bleiben bei Bildern (T)</translation>
     </message>
     <message>
+        <source>Fit width</source>
+        <translation>Breite anpassen</translation>
+    </message>
+    <message>
+        <source>Fit the document to the window width (W)</source>
+        <translation>Dokument an die Fensterbreite anpassen (W)</translation>
+    </message>
+    <message>
         <source>No more files of this type</source>
         <translation>Keine weiteren Dateien dieses Typs</translation>
     </message>

@@ -6,6 +6,7 @@
 #include "ui/viewer/ImageView.h"
 #include "ui/viewer/MediaControls.h"
 #include "ui/viewer/ViewerWindow.h"
+#include "ui/viewer/OfficeDocument.h"
 
 #include <QCheckBox>
 #include <QApplication>
@@ -27,6 +28,8 @@
 #include <QSettings>
 #include <QSignalSpy>
 #include <QTextBlock>
+#include <QTextTable>
+#include <QTextList>
 #include <QTextLayout>
 #include <QStandardPaths>
 #include <QTemporaryDir>
@@ -276,19 +279,25 @@ private slots:
                   "<w:p><w:pPr><w:pStyle w:val='Heading1'/></w:pPr><w:r><w:t>Title</w:t></w:r></w:p>"
                   "<w:p><w:r><w:rPr><w:b/><w:i/><w:u w:val='single'/></w:rPr><w:t>&lt;test&gt;</w:t></w:r></w:p>"
                   "<w:p><w:pPr><w:numPr><w:numId w:val='1'/></w:numPr></w:pPr><w:r><w:t>Item</w:t></w:r></w:p>"
-                  "<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"
-                  "<w:p><w:r><a:blip r:embed='r1'/></w:r></w:p></w:body></w:document>");
+                  "<w:tbl><w:tblGrid><w:gridCol w:w='1200'/><w:gridCol w:w='2400'/></w:tblGrid>"
+                  "<w:tr><w:tc><w:tcPr><w:gridSpan w:val='2'/></w:tcPr><w:p><w:r><w:t>Cell</w:t></w:r></w:p>"
+                  "</w:tc></w:tr><w:tr><w:tc><w:p/></w:tc><w:tc><w:p/></w:tc></w:tr></w:tbl>"
+                  "<w:p><w:r><a:positionH><a:align>right</a:align></a:positionH>"
+                  "<a:blip r:embed='r1'/></w:r></w:p></w:body></w:document>");
         writeFile(P("word/_rels/document.xml.rels"),
                   "<Relationships><Relationship Id='r1' Target='media/pic.png'/></Relationships>");
         writeFile(P("content.xml"),
                   "<document xmlns:text='urn:text' xmlns:style='urn:style' xmlns:draw='urn:draw'>"
                   "<style:style style:name='T'><style:text-properties font-weight='bold' font-style='italic' "
-                  "text-underline-style='solid'/></style:style><body><text>"
+                  "text-underline-style='solid'/></style:style>"
+                  "<style:style style:name='Frame'><style:graphic-properties horizontal-pos='right'/></style:style>"
+                  "<body><text>"
                   "<text:h text:outline-level='1'>Title</text:h>"
                   "<text:p><text:span text:style-name='T'>&lt;test&gt;</text:span></text:p>"
                   "<text:list><text:list-item><text:p>Item</text:p></text:list-item></text:list>"
                   "<table><table-row><table-cell><text:p>Cell</text:p></table-cell></table-row></table>"
-                  "<text:p><draw:image href='Pictures/pic.png'/><draw:image href='file:///missing.png'/></text:p>"
+                  "<text:p><draw:frame draw:style-name='Frame'><draw:image href='Pictures/pic.png'/></draw:frame>"
+                  "<draw:image href='file:///missing.png'/></text:p>"
                   "</text></body></document>");
         for (const bool word : {true, false}) {
             const QString path = P(word ? "sample.DOCX" : "sample.odt");
@@ -311,10 +320,17 @@ private slots:
             QVERIFY(format.fontItalic());
             QVERIFY(format.fontUnderline());
             QVERIFY(doc->find("Item").currentList());
-            QVERIFY(doc->find("Cell").currentTable());
+            auto* table = doc->find("Cell").currentTable();
+            QVERIFY(table);
+            if (word) {
+                QCOMPARE(table->columns(), 2);
+                QCOMPARE(table->cellAt(0, 0).columnSpan(), 2);
+                QCOMPARE(table->format().columnWidthConstraints().first().rawValue(), 100. / 3);
+            }
             const QImage image = doc->resource(QTextDocument::ImageResource, QUrl("office:1")).value<QImage>();
             QCOMPARE(image.size(), QSize(64, 32));
             QCOMPARE(doc->toPlainText().count(QChar::ObjectReplacementCharacter), 1);
+            QCOMPARE(doc->find(QString(QChar::ObjectReplacementCharacter)).blockFormat().alignment(), Qt::AlignRight);
 
             QWidget host;
             ViewerWindow panel({path}, 0, &host, true);
@@ -330,6 +346,252 @@ private slots:
             QTRY_COMPARE(embedded->toPlainText(), QString("Markdown"));
             QVERIFY(!embedded->viewport()->autoFillBackground());
             QCOMPARE(embedded->palette().text().color(), theme().text);
+        }
+    }
+
+    void officeLayout()
+    {
+        QVERIFY(QDir().mkpath(P("layout/word")));
+        writeFile(P("layout/word/styles.xml"),
+                  "<styles><style styleId='Child'><basedOn val='Base'/><pPr><jc val='center'/></pPr></style>"
+                  "<style styleId='Base'><rPr><rFonts ascii='Liberation Serif'/><sz val='32'/><b/></rPr>"
+                  "<pPr><spacing after='240' line='360'/><ind left='360' firstLine='120'/></pPr></style></styles>");
+        writeFile(P("layout/word/document.xml"),
+                  "<document><body><p><pPr><pStyle val='Child'/></pPr><r><t>Inherited </t></r>"
+                  "<r><rPr><b val='0'/><color val='2266aa'/></rPr><t>Override</t></r></p>"
+                  "<sectPr><pgSz w='10800' h='14400'/><pgMar left='900' right='720' top='600' bottom='480'/>"
+                  "</sectPr></body></document>");
+        writeFile(P("layout/styles.xml"),
+                  "<styles><style name='Base'><text-properties font-family='Liberation Serif' font-size='16pt' "
+                  "font-weight='bold'/><paragraph-properties margin-bottom='12pt' margin-left='18pt' "
+                  "text-indent='6pt' line-height='150%'/></style><page-layout-properties page-width='7.5in' "
+                  "page-height='10in' margin-left='45pt' margin-right='36pt' margin-top='30pt' margin-bottom='24pt'/>"
+                  "</styles>");
+        writeFile(P("layout/content.xml"),
+                  "<document><style name='Child' parent-style-name='Base'><paragraph-properties text-align='center'/>"
+                  "</style><style name='Regular'><text-properties font-weight='normal' color='#2266aa'/></style>"
+                  "<body><text><p style-name='Child'>Inherited <span style-name='Regular'>Override</span></p>"
+                  "</text></body></document>");
+        for (bool word : {true, false}) {
+            const QString path = P(word ? "layout.docx" : "layout.odt");
+            const QStringList sources = word ? QStringList{P("layout/word")}
+                                             : QStringList{P("layout/styles.xml"), P("layout/content.xml")};
+            PackJob pack(sources, path + ".zip");
+            QSignalSpy done(&pack, &Job::finished);
+            pack.start();
+            QVERIFY(done.wait(5000));
+            QVERIFY(QFile::rename(path + ".zip", path));
+            auto w = open({path});
+            w->resize(1200, 750);
+            auto* view = w->documentView();
+            QTRY_VERIFY(view->isVisible());
+            const qreal factor = view->logicalDpiY() / 72.;
+            QTRY_COMPARE(view->width(), qRound(540 * factor));
+            QVERIFY(qAbs(view->geometry().center().x() - view->parentWidget()->rect().center().x()) <= 1);
+            auto* doc = view->document();
+            QCOMPARE(doc->rootFrame()->frameFormat().leftMargin(), 45 * factor);
+            const auto block = doc->firstBlock().blockFormat();
+            QCOMPARE(block.alignment(), Qt::AlignHCenter);
+            QCOMPARE(block.leftMargin(), 18 * factor);
+            QCOMPARE(block.textIndent(), 6 * factor);
+            QCOMPARE(block.bottomMargin(), 12 * factor);
+            QCOMPARE(block.lineHeight(), 150.);
+            const auto inherited = doc->find("Inherited").charFormat();
+            QCOMPARE(inherited.fontPointSize(), 16.);
+            QCOMPARE(inherited.fontWeight(), QFont::Bold);
+            QCOMPARE(inherited.property(QTextFormat::FontFamilies).toStringList(), QStringList{"Liberation Serif"});
+            const auto direct = doc->find("Override").charFormat();
+            QCOMPARE(direct.fontWeight(), QFont::Normal);
+            QCOMPARE(direct.foreground().color(), QColor("#2266aa"));
+            QTest::keyClick(view, Qt::Key_Plus);
+            QTRY_COMPARE(view->width(), qRound(540 * factor * 1.1));
+            QCOMPARE(doc->find("Inherited").charFormat().fontPointSize(), 17.6);
+            QTest::keyClick(view, Qt::Key_0);
+            QTRY_COMPARE(view->width(), qRound(540 * factor));
+            QCOMPARE(doc->find("Inherited").charFormat().fontPointSize(), 16.);
+            writeFile(P("switch.md"), "# Switch");
+            w->showFile(P("switch.md"));
+            QTRY_COMPARE(doc->toPlainText(), QString("Switch"));
+            QCOMPARE(view->width(), view->parentWidget()->width());
+            QCOMPARE(doc->rootFrame()->frameFormat().leftMargin(), 16.);
+        }
+    }
+
+    void officePageDetails()
+    {
+        QVERIFY(QDir().mkpath(P("details/word/_rels")));
+        writeFile(P("details/word/_rels/document.xml.rels"),
+                  "<Relationships><Relationship Id='h' Target='header1.xml'/>"
+                  "<Relationship Id='f' Target='footer1.xml'/></Relationships>");
+        writeFile(P("details/word/header1.xml"), "<hdr><p><r><t>Header</t></r></p></hdr>");
+        writeFile(P("details/word/footer1.xml"), "<ftr><p><r><t>Footer</t></r></p></ftr>");
+        writeFile(P("details/word/document.xml"),
+                  "<document><body><p><pPr><tabs><tab pos='3600' val='right' leader='dot'/></tabs></pPr>"
+                  "<r><rPr><rFonts ascii='Calibri'/></rPr><t>Index</t><tab/><t>42</t></r></p>"
+                  "<tbl><tblPr><tblCellMar><left w='120'/></tblCellMar></tblPr>"
+                  "<tr><tc><tcPr><vMerge val='restart'/><shd fill='ddeeff'/><vAlign val='center'/>"
+                  "<tcBorders><top val='single' sz='12' color='224466'/><left val='nil'/></tcBorders>"
+                  "</tcPr><p><r><t>Merged</t></r></p></tc><tc><p><r><t>First</t></r></p></tc></tr>"
+                  "<tr><tc><tcPr><vMerge/></tcPr><p/></tc><tc><p><r><t>Second</t></r></p></tc></tr></tbl>"
+                  "<p><r><t>Before</t><br type='page'/><t>After</t></r></p>"
+                  "<sectPr><headerReference type='default' id='h'/><footerReference type='default' id='f'/>"
+                  "</sectPr></body></document>");
+        writeFile(P("details/styles.xml"),
+                  "<styles><style name='Index'><paragraph-properties><tab-stops>"
+                  "<tab-stop position='180pt' type='right' leader-style='dotted'/></tab-stops></paragraph-properties>"
+                  "<text-properties font-name='Calibri'/></style><style name='Page'>"
+                  "<paragraph-properties break-before='page'/></style><style name='Blue'>"
+                  "<table-cell-properties background-color='#ddeeff' padding-left='6pt' vertical-align='middle' "
+                  "border-left='none' border-top='1.5pt solid #224466'/></style>"
+                  "<master-page><header><p>Header</p></header><footer><p>Footer</p></footer></master-page></styles>");
+        writeFile(P("details/content.xml"),
+                  "<document><body><text><p style-name='Index'>Index<tab/>42</p>"
+                  "<table><table-row><table-cell number-rows-spanned='2' style-name='Blue'><p>Merged</p></table-cell>"
+                  "<table-cell><p>First</p></table-cell></table-row><table-row><covered-table-cell/>"
+                  "<table-cell><p>Second</p></table-cell></table-row></table>"
+                  "<p>Before</p><p style-name='Page'>After</p></text></body></document>");
+        for (bool word : {true, false}) {
+            const QString path = P(word ? "details.docx" : "details.odt");
+            const QStringList sources = word ? QStringList{P("details/word")}
+                                             : QStringList{P("details/content.xml"), P("details/styles.xml")};
+            PackJob pack(sources, path + ".zip");
+            QSignalSpy done(&pack, &Job::finished);
+            pack.start();
+            QVERIFY(done.wait(5000));
+            QVERIFY(QFile::rename(path + ".zip", path));
+            auto w = open({path});
+            auto* view = w->documentView();
+            QTRY_VERIFY(view->isVisible());
+            auto* doc = view->document();
+            QVERIFY(doc->toPlainText().startsWith("Header"));
+            QVERIFY(doc->toPlainText().endsWith("Footer"));
+            const qreal factor = view->logicalDpiY() / 72.;
+            const auto index = doc->find("Index");
+            QCOMPARE(index.blockFormat().tabPositions().size(), 1);
+            QCOMPARE(index.blockFormat().tabPositions().first().position, 180 * factor);
+            QCOMPARE(index.blockFormat().tabPositions().first().type, QTextOption::RightTab);
+            QCOMPARE(index.blockFormat().property(OfficeDocument::DotLeaders).toULongLong(), 1ULL);
+            QCOMPARE(index.charFormat().property(QTextFormat::FontFamilies).toStringList(),
+                     QStringList({"Calibri", "Carlito"}));
+            auto* table = doc->find("Merged").currentTable();
+            QVERIFY(table);
+            QCOMPARE(table->cellAt(0, 0).rowSpan(), 2);
+            QCOMPARE(table->cellAt(doc->find("Second")).column(), 1);
+            const auto cell = table->cellAt(0, 0).format().toTableCellFormat();
+            QCOMPARE(cell.topBorder(), 1.5 * factor);
+            QCOMPARE(cell.leftBorder(), 0.);
+            QCOMPARE(cell.topBorderBrush().color(), QColor("#224466"));
+            QCOMPARE(cell.leftPadding(), 6 * factor);
+            QCOMPARE(cell.background().color(), QColor("#ddeeff"));
+            QCOMPARE(cell.verticalAlignment(), QTextCharFormat::AlignMiddle);
+            QVERIFY(doc->find("After").blockFormat().pageBreakPolicy().testFlag(QTextFormat::PageBreak_AlwaysBefore));
+        }
+    }
+
+    void officeReading()
+    {
+        QVERIFY(QDir().mkpath(P("reading/word/_rels")));
+        writeFile(P("reading/word/_rels/document.xml.rels"),
+                  "<Relationships><Relationship Id='link' Type='r/hyperlink' TargetMode='External' "
+                  "Target='https://example.com/doc'/><Relationship Id='local' Type='r/hyperlink' "
+                  "TargetMode='External' Target='file:///missing'/></Relationships>");
+        writeFile(P("reading/word/numbering.xml"),
+                  "<numbering><abstractNum abstractNumId='7'><lvl ilvl='0'><numFmt val='upperRoman'/>"
+                  "<lvlText val='(%1)'/></lvl><lvl ilvl='1'><numFmt val='lowerLetter'/></lvl></abstractNum>"
+                  "<num numId='5'><abstractNumId val='7'/></num></numbering>");
+        writeFile(P("reading/word/footnotes.xml"),
+                  "<footnotes><footnote id='3'><p><r><t>Footnote text</t></r></p></footnote></footnotes>");
+        writeFile(P("reading/word/endnotes.xml"),
+                  "<endnotes><endnote id='3'><p><r><t>Endnote text</t></r></p></endnote></endnotes>");
+        writeFile(P("reading/word/document.xml"),
+                  "<document><body><p><hyperlink id='link'><r><t>Site</t></r></hyperlink>"
+                  "<hyperlink id='local'><r><t>Local</t></r></hyperlink>"
+                  "<r><rPr><highlight val='yellow'/><vertAlign val='superscript'/></rPr><t>High</t></r>"
+                  "<r><rPr><vertAlign val='subscript'/></rPr><t>Low</t></r>"
+                  "<r><rPr><position val='8'/><sz val='20'/></rPr><t>Raised</t></r>"
+                  "<r><footnoteReference id='3'/><endnoteReference id='3'/></r></p>"
+                  "<p><pPr><numPr><numId val='5'/></numPr></pPr><r><t>Match one</t></r></p>"
+                  "<p><pPr><numPr><ilvl val='1'/><numId val='5'/></numPr></pPr><r><t>Nested</t></r></p>"
+                  "<p><pPr><numPr><numId val='5'/></numPr></pPr><r><t>Match two</t></r></p></body></document>");
+        writeFile(P("reading/content.xml"),
+                  "<document><style name='High'><text-properties text-position='super 58%' background-color='#ffff00'/>"
+                  "</style><style name='Low'><text-properties text-position='sub 58%'/></style>"
+                  "<list-style name='L'><list-level-style-number level='1' num-format='I' num-prefix='(' num-suffix=')'/>"
+                  "<list-level-style-number level='2' num-format='a'/></list-style><body><text><p>"
+                  "<a href='https://example.com/doc'>Site</a><a href='file:///missing'>Local</a>"
+                  "<span style-name='High'>High</span><span style-name='Low'>Low</span>"
+                  "<note note-class='footnote'><note-citation>1</note-citation><note-body><p>Footnote text</p></note-body></note>"
+                  "<note note-class='endnote'><note-citation>2</note-citation><note-body><p>Endnote text</p></note-body></note>"
+                  "</p><list style-name='L'><list-item><p>Match one</p><list><list-item><p>Nested</p></list-item></list>"
+                  "</list-item><list-item><p>Match two</p></list-item></list></text></body></document>");
+        for (bool word : {true, false}) {
+            const QString path = P(word ? "reading.docx" : "reading.odt");
+            PackJob pack({P(word ? "reading/word" : "reading/content.xml")}, path + ".zip");
+            QSignalSpy done(&pack, &Job::finished);
+            pack.start();
+            QVERIFY(done.wait(5000));
+            QVERIFY(QFile::rename(path + ".zip", path));
+            auto w = open({path});
+            auto* view = w->documentView();
+            QTRY_VERIFY(view->isVisible());
+            auto* doc = view->document();
+            QCOMPARE(doc->find("Site").charFormat().anchorHref(), QString("https://example.com/doc"));
+            QVERIFY(!doc->find("Local").charFormat().isAnchor());
+            {
+                QMutexLocker lock(&launchedMutex());
+                launchedForTests().clear();
+            }
+            const auto site = doc->find("Site");
+            const QPoint point = view->cursorRect(site).center() - QPoint(3, 0);
+            QTest::mouseClick(view->viewport(), Qt::LeftButton, Qt::NoModifier, point);
+            emit view->anchorClicked(QUrl("file:///missing"));
+            emit view->anchorClicked(QUrl("#note-1"));
+            {
+                QMutexLocker lock(&launchedMutex());
+                QCOMPARE(launchedForTests(), QStringList{"open-url https://example.com/doc"});
+            }
+            QCOMPARE(doc->find("High").charFormat().verticalAlignment(), QTextCharFormat::AlignSuperScript);
+            QCOMPARE(doc->find("High").charFormat().background().color(), QColor(Qt::yellow));
+            QCOMPARE(doc->find("Low").charFormat().verticalAlignment(), QTextCharFormat::AlignSubScript);
+            if (word)
+                QCOMPARE(doc->find("Raised").charFormat().baselineOffset(), 40.);
+            QVERIFY(doc->find("Footnote text").position() > doc->find("Match two").position());
+            QVERIFY(!doc->find("Endnote text").isNull());
+            QCOMPARE(doc->find("1").charFormat().anchorHref(), QString("#note-1"));
+            const auto first = doc->find("Match one");
+            const auto second = doc->find("Match two");
+            QVERIFY(first.currentList());
+            QCOMPARE(first.currentList(), second.currentList());
+            QCOMPARE(first.currentList()->itemText(second.block()), QString("(II)"));
+            const auto* nested = doc->find("Nested").currentList();
+            QVERIFY(nested);
+            QCOMPARE(nested->format().indent(), 2);
+            QCOMPARE(nested->format().style(), QTextListFormat::ListLowerAlpha);
+
+            QTest::keyClick(view, Qt::Key_F7);
+            auto* search = qobject_cast<QLineEdit*>(QApplication::focusWidget());
+            QVERIFY(search);
+            QTest::keyClicks(search, "match");
+            QTest::keyClick(search, Qt::Key_Return);
+            QCOMPARE(view->textCursor().selectionStart(), first.selectionStart());
+            QTest::keyClick(search, Qt::Key_F3);
+            QCOMPARE(view->textCursor().selectionStart(), second.selectionStart());
+            QTest::keyClick(search, Qt::Key_F3);
+            QCOMPARE(view->textCursor().selectionStart(), first.selectionStart());
+            QTest::keyClick(search, Qt::Key_F3, Qt::ShiftModifier);
+            QCOMPARE(view->textCursor().selectionStart(), second.selectionStart());
+            QTest::keyClick(search, Qt::Key_Escape);
+
+            auto* fit = w->findChild<QCheckBox*>("fitWidth");
+            QVERIFY(fit && fit->isVisible());
+            QTest::keyClick(view, Qt::Key_W);
+            QVERIFY(fit->isChecked());
+            w->resize(720, 600);
+            QTRY_COMPARE(view->width(), view->parentWidget()->width() - 40);
+            QTRY_VERIFY(doc->find("High").charFormat().fontPointSize() < 11.);
+            QCOMPARE(view->textCursor().selectedText(), QString("Match"));
+            QTest::keyClick(view, Qt::Key_0);
+            QVERIFY(!fit->isChecked());
         }
     }
 
@@ -353,7 +615,10 @@ private slots:
         QVERIFY(QFile::rename(P("alternate.zip"), P("alternate.docx")));
         const auto preview = officePreview(P("alternate.docx"));
         QVERIFY(preview.error.isEmpty());
-        QVERIFY(preview.html.contains("Second document"));
+        QVERIFY(preview.office);
+        QTextDocument doc;
+        preview.office->render(&doc, 96, 1, false);
+        QVERIFY(doc.toPlainText().contains("Second document"));
         QCOMPARE(preview.pictures.size(), 1);
     }
 
@@ -375,9 +640,12 @@ private slots:
         QVERIFY(QFile::rename(P("long.zip"), P("long.odt")));
         const auto preview = officePreview(P("long.odt"));
         QVERIFY(preview.error.isEmpty());
-        QVERIFY(preview.html.contains("xxxxx"));
-        QVERIFY(!preview.html.contains("Beyond preview"));
-        QVERIFY(preview.html.endsWith(QStringLiteral("<p>…</p>")));
+        QVERIFY(preview.office);
+        QTextDocument doc;
+        preview.office->render(&doc, 96, 1, false);
+        QVERIFY(doc.toPlainText().contains("xxxxx"));
+        QVERIFY(!doc.toPlainText().contains("Beyond preview"));
+        QVERIFY(doc.toPlainText().endsWith(QStringLiteral("…")));
     }
 
     void folderAndArchiveContents()

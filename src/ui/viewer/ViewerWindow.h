@@ -29,6 +29,7 @@ class SyntaxHighlighter;
 namespace tandem {
 
 class BlockCache;
+class DocumentPage;
 class HexView;
 
 // What can be done with the previewed file, offered under it.
@@ -165,6 +166,7 @@ private:
     QList<QShortcut*> m_mediaKeys;  // ← → M: only while a video or song is shown
     QWidget* m_mediaPage;
     QLabel* m_info;
+    DocumentPage* m_docPage;
     QTextBrowser* m_doc;
     QTreeWidget* m_list;
     QWidget* m_infoPage;
@@ -201,6 +203,7 @@ private:
     QToolButton* m_hexButton;
     QToolButton* m_imageButton;
     QCheckBox* m_wrapButton;
+    QCheckBox* m_fitWidth = nullptr;
     QCheckBox* m_sameKindButton = nullptr;
     StepHandler m_step;
     QWidget* m_searchBar;

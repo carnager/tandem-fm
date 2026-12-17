@@ -127,6 +127,7 @@ add_library(tandem_ui STATIC
   src/ui/viewer/MediaControls.h
   src/ui/viewer/ViewerWindow.h src/ui/viewer/ViewerWindow.cpp
   src/ui/viewer/OfficePreview.cpp
+  src/ui/viewer/OfficeDocument.h src/ui/viewer/OfficeDocument.cpp
   src/ui/viewer/Previewers.h src/ui/viewer/Previewers.cpp
   src/ui/viewer/FileInfo.h src/ui/viewer/FileInfo.cpp
 )

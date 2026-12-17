@@ -1,4 +1,5 @@
 #include "ui/viewer/ViewerWindow.h"
+#include "ui/viewer/OfficeDocument.h"
 
 #include "ui/KeyButton.h"
 
@@ -45,6 +46,8 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QJsonDocument>
+#include <QAbstractTextDocumentLayout>
+#include <QTextLayout>
 #include <QTextBlock>
 #include <QTextBrowser>
 #include <QTreeWidget>
@@ -59,6 +62,7 @@
 #include <KSyntaxHighlighting/Theme>
 #endif
 
+#include <cmath>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -193,6 +197,49 @@ public:
             return pictures.contains(name) ? QVariant(pictures.value(name)) : QVariant();
         return QTextBrowser::loadResource(type, name);
     }
+
+    bool office = false;
+
+protected:
+    void paintEvent(QPaintEvent* event) override
+    {
+        QTextBrowser::paintEvent(event);
+        if (!office)
+            return;
+        // Tabs and page breaks stay selectable as ordinary document text.
+        // Paint just the separators and leaders in visible paragraphs.
+        QPainter painter(viewport());
+        const int leftEdge = horizontalScrollBar()->value();
+        painter.translate(-leftEdge, -verticalScrollBar()->value());
+        auto* layout = document()->documentLayout();
+        const int last = cursorForPosition(viewport()->rect().bottomRight()).position();
+        for (auto block = cursorForPosition({0, 0}).block(); block.isValid() && block.position() <= last; block = block.next()) {
+            const auto format = block.blockFormat();
+            if (format.pageBreakPolicy().testFlag(QTextFormat::PageBreak_AlwaysBefore) && block.previous().isValid()) {
+                const qreal y = layout->blockBoundingRect(block).top() - format.topMargin() / 2;
+                painter.fillRect(QRectF(leftEdge, y - 3, viewport()->width(), 6), theme().window);
+            }
+            const auto dots = format.property(OfficeDocument::DotLeaders).toULongLong();
+            if (!dots)
+                continue;
+            painter.setPen(QPen(theme().dimText, 1, Qt::DotLine));
+            const QString text = block.text();
+            const auto origin = layout->blockBoundingRect(block).topLeft();
+            int tab = 0;
+            for (int i = text.indexOf('\t'); i >= 0 && tab < 64; i = text.indexOf('\t', i + 1), ++tab) {
+                if (!(dots & (qulonglong(1) << tab)))
+                    continue;
+                const auto line = block.layout()->lineForTextPosition(i);
+                if (!line.isValid())
+                    continue;
+                const qreal left = line.cursorToX(i) + 3;
+                const qreal right = line.cursorToX(i + 1) - 3;
+                const qreal y = line.y() + line.ascent();
+                if (right > left)
+                    painter.drawLine(origin + QPointF(left, y), origin + QPointF(right, y));
+            }
+        }
+    }
 };
 
 #ifdef TANDEM_HAVE_KSYNTAXHIGHLIGHTING
@@ -204,6 +251,133 @@ KSyntaxHighlighting::Repository& repository()
 #endif
 
 }  // namespace
+
+// The browser scrolls the continuous sheet. Keep the surrounding area in the
+// viewer theme, and leave the full window available to Markdown.
+class DocumentPage : public QWidget {
+public:
+    DocumentPage(QWidget* parent, bool embedded) : QWidget(parent), browser(new DocBrowser(this)), embedded(embedded)
+    {
+        setFocusProxy(browser);
+        resizeTimer.setSingleShot(true);
+        connect(&resizeTimer, &QTimer::timeout, this, [this] {
+            if (model && fitWidth && isVisible()) {
+                layoutPaper();
+                widthChanged();
+            }
+        });
+        connect(&ThemeNotifier::instance(), &ThemeNotifier::changed, this, [this] {
+            if (model)
+                layoutPaper();
+        });
+    }
+
+    DocBrowser* browser;
+    std::function<void()> widthChanged;
+    qreal scale() const { return zoomFactor; }
+
+    void fit(bool enabled)
+    {
+        fitWidth = enabled;
+        zoomFactor = 1;
+        if (model)
+            layoutPaper();
+    }
+
+    void showPreview(const RichPreview& preview)
+    {
+        model = preview.office;
+        browser->pictures = preview.pictures;
+        browser->office = bool(model);
+        setThemeStyle(browser, model ? QStringLiteral("QTextBrowser { background: @imageBackground; color: @documentText; }")
+                                     : QString());
+        browser->viewport()->setAutoFillBackground(!embedded || model);
+        if (model) {
+            layoutPaper(false);
+        } else {
+            positionPaper();
+            browser->setLineWrapMode(QTextEdit::WidgetWidth);
+            browser->document()->setDocumentMargin(16);
+            browser->setMarkdown(preview.markdown);
+        }
+        browser->moveCursor(QTextCursor::Start);
+    }
+
+    void zoom(int delta)
+    {
+        if (!model || embedded)
+            return;
+        fitWidth = false;
+        zoomFactor = delta == 0 ? 1 : qBound(0.2, zoomFactor * std::pow(1.1, delta), 5.);
+        layoutPaper();
+    }
+
+protected:
+    void resizeEvent(QResizeEvent* event) override
+    {
+        positionPaper();
+        if (fitWidth && model && event->oldSize().width() != width())
+            resizeTimer.start(60);
+    }
+
+    void paintEvent(QPaintEvent*) override
+    {
+        if (!model || embedded)
+            return;
+        QPainter painter(this);
+        painter.fillRect(rect(), theme().window);
+        QColor shadow = theme().border;
+        for (int i = 5; i > 0; --i) {
+            shadow.setAlpha(12 * (6 - i));
+            painter.fillRect(browser->geometry().adjusted(-i, 1 - i, i, 2 + i), shadow);
+        }
+    }
+
+private:
+    const bool embedded;
+    std::shared_ptr<const OfficeDocument> model;
+    qreal zoomFactor = 1;
+    bool fitWidth = false;
+    QTimer resizeTimer;
+    QSize paper;
+
+    void layoutPaper(bool preserve = true)
+    {
+        if (fitWidth)
+            zoomFactor = qMax(0.1, (width() - 40.) * 72 / (logicalDpiY() * model->page.width()));
+        const int anchor = browser->textCursor().anchor();
+        const int end = browser->textCursor().position();
+        auto* bar = browser->verticalScrollBar();
+        const qreal position = bar->value() / qMax(1., qreal(bar->maximum()));
+        const qreal factor = scale() * logicalDpiY() / 72;
+        paper = QSize(qRound(model->page.width() * factor), qRound(model->page.height() * factor));
+        positionPaper();
+        model->render(browser->document(), logicalDpiY(), scale(), embedded);
+        if (preserve && qMax(anchor, end) < browser->document()->characterCount()) {
+            QTextCursor cursor(browser->document());
+            cursor.setPosition(anchor);
+            cursor.setPosition(end, QTextCursor::KeepAnchor);
+            browser->setTextCursor(cursor);
+            bar->setValue(qRound(position * bar->maximum()));
+        }
+        update();
+    }
+
+    void positionPaper()
+    {
+        if (!model || embedded) {
+            browser->setGeometry(rect());
+            return;
+        }
+        const int w = qMin(paper.width(), qMax(1, width() - 40));
+        const int h = qMin(paper.height(), qMax(1, height() - 36));
+        browser->setGeometry((width() - w) / 2, 18, w, h);
+        // Allow for the vertical scrollbar when the page fits the window.
+        browser->setLineWrapMode(w == paper.width() ? QTextEdit::WidgetWidth : QTextEdit::FixedPixelWidth);
+        if (w < paper.width())
+            browser->setLineWrapColumnOrWidth(paper.width());
+    }
+};
 
 ViewerWindow::ViewerWindow(const QStringList& files, int index, QWidget* parent, bool embedded)
     : QWidget(parent, embedded ? Qt::Widget : Qt::Window), m_embedded(embedded), m_files(files)
@@ -358,13 +532,15 @@ ViewerWindow::ViewerWindow(const QStringList& files, int index, QWidget* parent,
     ml->addWidget(m_image, 1);
     ml->addWidget(m_media);
     ml->addWidget(m_info);
-    m_doc = new DocBrowser(m_stack);
+    m_docPage = new DocumentPage(m_stack, embedded);
+    m_docPage->widthChanged = [this] { updateStatus(); };
+    m_doc = m_docPage->browser;
     m_doc->setFrameShape(QFrame::NoFrame);
     m_doc->setOpenLinks(false);
     connect(m_doc, &QTextBrowser::anchorClicked, this, [this](const QUrl& url) {
         if (url.scheme().isEmpty() && !url.fragment().isEmpty())
             m_doc->scrollToAnchor(url.fragment());
-        else
+        else if (m_kind != PreviewKind::Document || OfficeDocument::externalLink(url))
             openExternally(url);
     });
     m_doc->document()->setDocumentMargin(16);
@@ -419,8 +595,8 @@ ViewerWindow::ViewerWindow(const QStringList& files, int index, QWidget* parent,
     nl->addWidget(m_message);
     nl->addStretch(1);
     for (QWidget* w : {static_cast<QWidget*>(m_text), static_cast<QWidget*>(m_big), static_cast<QWidget*>(m_hex),
-                       m_mediaPage, static_cast<QWidget*>(m_doc), static_cast<QWidget*>(m_list), m_infoPage,
-                       m_noteBox})
+                       m_mediaPage, static_cast<QWidget*>(m_docPage),
+                       static_cast<QWidget*>(m_list), m_infoPage, m_noteBox})
         m_stack->addWidget(w);
     if (embedded) {
         m_sheet = new QFrame(this);
@@ -523,6 +699,15 @@ ViewerWindow::ViewerWindow(const QStringList& files, int index, QWidget* parent,
         m_sameKindButton->setChecked(QSettings().value(QStringLiteral("viewer/sameKind"), false).toBool());
         connect(m_sameKindButton, &QCheckBox::toggled, this,
                 [](bool on) { QSettings().setValue(QStringLiteral("viewer/sameKind"), on); });
+        m_fitWidth = new QCheckBox(tr("Fit width"), statusRow);
+        m_fitWidth->setObjectName(QStringLiteral("fitWidth"));
+        m_fitWidth->setToolTip(tr("Fit the document to the window width (W)"));
+        m_fitWidth->hide();
+        connect(m_fitWidth, &QCheckBox::clicked, this, [this](bool on) {
+            m_docPage->fit(on);
+            updateStatus();
+        });
+        sr->addWidget(m_fitWidth, 0, Qt::AlignVCenter);
         sr->addWidget(m_sameKindButton, 0, Qt::AlignVCenter);
     }
     sr->addWidget(m_wrapButton, 0, Qt::AlignVCenter);
@@ -601,7 +786,7 @@ void ViewerWindow::updateSheet()
     if (!m_sheet)
         return;
     QWidget* page = m_stack->currentWidget();
-    if (page == m_doc && m_kind == PreviewKind::Document) {
+    if (page == m_docPage && m_kind == PreviewKind::Document) {
         setThemeStyle(m_sheet, QStringLiteral("#sheet { background: @imageBackground; border-radius: 10px; }"));
         return;
     }
@@ -682,7 +867,12 @@ void ViewerWindow::setupShortcuts()
     add(Qt::Key_3, [this] { setMode(Mode::Hex); });
     add(Qt::Key_4, [this] { setMode(Mode::Image); });
     add(Qt::Key_I, [this] { setMode(m_mode == Mode::Info ? defaultMode() : Mode::Info); });
-    add(Qt::Key_W, [this] { m_wrapButton->toggle(); });
+    add(Qt::Key_W, [this] {
+        if (m_fitWidth->isVisible())
+            m_fitWidth->click();
+        else
+            m_wrapButton->toggle();
+    });
     add(Qt::Key_F7, [this] { showSearch(); });
     add(QKeySequence::Find, [this] { showSearch(); });
     add(Qt::Key_F3, [this] { find(false); });
@@ -704,6 +894,8 @@ void ViewerWindow::setupShortcuts()
     if (QSettings().value(QStringLiteral("input/vimKeys"), false).toBool()) {
         auto sendKey = [this](Qt::Key key, Qt::KeyboardModifiers mods = Qt::NoModifier) {
             QWidget* w = m_stack->currentWidget();
+            if (w == m_docPage)
+                w = m_doc;
             QKeyEvent press(QEvent::KeyPress, key, mods);
             QCoreApplication::sendEvent(w, &press);
         };
@@ -829,6 +1021,8 @@ void ViewerWindow::showNote(const QString& text)
     for (QToolButton* b : {m_textButton, m_hexButton, m_imageButton, m_infoButton})
         b->hide();
     m_wrapButton->hide();
+    if (m_fitWidth)
+        m_fitWidth->hide();
     if (m_embedded) {
         m_subtitle->clear();
         m_segment->hide();
@@ -1323,16 +1517,8 @@ void ViewerWindow::showRich(const RichPreview& r)
     switch (m_kind) {
     case PreviewKind::Document:
     case PreviewKind::Markdown:
-        setThemeStyle(m_doc, m_kind == PreviewKind::Document
-                                 ? QStringLiteral("QTextBrowser { background: @imageBackground; color: @documentText; }")
-                                 : QString());
-        m_doc->viewport()->setAutoFillBackground(!m_embedded || m_kind == PreviewKind::Document);
-        static_cast<DocBrowser*>(m_doc)->pictures = r.pictures;
-        if (m_kind == PreviewKind::Document)
-            m_doc->setHtml(r.html);
-        else
-            m_doc->setMarkdown(r.markdown);
-        page = m_doc;
+        m_docPage->showPreview(r);
+        page = m_docPage;
         break;
     case PreviewKind::Folder:
     case PreviewKind::Archive: {
@@ -1445,6 +1631,8 @@ void ViewerWindow::updateModeButtons()
         m_hexButton->setVisible(m_cache != nullptr);
     }
     m_wrapButton->setVisible(m_mode == Mode::Text);
+    if (m_fitWidth)
+        m_fitWidth->setVisible(m_mode == Mode::Image && m_kind == PreviewKind::Document);
     if (m_embedded) {
         m_segment->setVisible(!m_path.isEmpty());
         m_segPreview->setChecked(m_mode != Mode::Info);
@@ -1488,6 +1676,8 @@ void ViewerWindow::updateStatus()
             if (!m_richInfo.isEmpty())
                 parts << m_richInfo;  // original dimensions, even when decoded smaller
             parts << tr("%1%").arg(qRound(m_image->scale() * 100));
+        } else if (m_kind == PreviewKind::Document && !m_embedded) {
+            parts << tr("%1%").arg(qRound(m_docPage->scale() * 100));
         } else if (m_kind == PreviewKind::Folder || m_kind == PreviewKind::Archive) {
             parts << m_richInfo;
         }
@@ -1521,7 +1711,13 @@ void ViewerWindow::zoom(int steps)
 {
     switch (m_mode) {
     case Mode::Image:
-        m_image->zoom(steps);
+        if (m_kind == PreviewKind::Document && !m_embedded) {
+            m_fitWidth->setChecked(false);
+            m_docPage->zoom(steps);
+            updateStatus();
+        } else {
+            m_image->zoom(steps);
+        }
         break;
     case Mode::Hex:
         m_hex->zoom(steps);
@@ -1561,19 +1757,21 @@ void ViewerWindow::find(bool backward)
         return;
     }
     m_searchInfo->clear();
-    if (m_mode == Mode::Text && !usesLargeTextView()) {
+    const bool rendered = m_mode == Mode::Image && m_stack->currentWidget() == m_docPage;
+    if (rendered || (m_mode == Mode::Text && !usesLargeTextView())) {
         QTextDocument::FindFlags flags;
         if (backward)
             flags |= QTextDocument::FindBackward;
-        bool found = m_text->find(needle, flags);
-        if (!found) {  // wrap around
-            QTextCursor c = m_text->textCursor();
-            c.movePosition(backward ? QTextCursor::End : QTextCursor::Start);
-            m_text->setTextCursor(c);
-            found = m_text->find(needle, flags);
+        const auto search = [&](auto* view) {
+            if (view->find(needle, flags))
+                return true;
+            view->moveCursor(backward ? QTextCursor::End : QTextCursor::Start);
+            const bool found = view->find(needle, flags);
             if (found)
                 m_searchInfo->setText(tr("wrapped"));
-        }
+            return found;
+        };
+        const bool found = rendered ? search(m_doc) : search(m_text);
         if (!found)
             m_searchInfo->setText(tr("not found"));
         emit searchFinished(found);
