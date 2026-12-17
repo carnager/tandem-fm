@@ -315,7 +315,6 @@ PickWindow::PickWindow(const PickRequest& request) : m_request(request)
     setFixedSize(qRound(kWidth * scale), qRound(kHeight * scale));
     setAttribute(Qt::WA_StyledBackground);
     QSettings settings;
-    m_litHeader = settings.value(QStringLiteral("view/highlightActiveHeader"), true).toBool();
 
     m_bookmarkKeys = commandKeys(QStringLiteral("bookmarks-key-chains"), QStringLiteral("Ctrl+D"));
     m_jumpKeys = commandKeys(QStringLiteral("jump-to-folder-search"), QStringLiteral("Ctrl+J"));
@@ -349,7 +348,7 @@ PickWindow::PickWindow(const PickRequest& request) : m_request(request)
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
 
-    // Header bar: matches the active panel's bar, with navigation and tools.
+    // Header bar: navigation, path and list tools.
     m_pathRow = new QWidget(side);
     m_pathRow->setObjectName(QStringLiteral("pickHeader"));
     m_pathRow->setAttribute(Qt::WA_StyledBackground);
@@ -708,45 +707,25 @@ PickWindow::~PickWindow()
 
 void PickWindow::applyStyle()
 {
-    const QString headerStyle = m_litHeader
-        ? QStringLiteral(
-              "#pickHeader { background: @accent; border: none; }"
-              "#pickHeader QLabel#pickPlacesTitle { color: @accentText; font-weight: 700; padding: 1px 4px; }"
-              "#pickHeader QLabel#crumbSep { color: @accentText; }"
-              "#pickHeader QToolButton#crumb { color: @accentText; border: 1px solid transparent; padding: 1px 3px;"
-              "  border-radius: 0; font-weight: 700; }"
-              "#pickHeader QToolButton#crumb:hover { border-color: @accentText; }"
-              "#pickHeader QToolButton#crumb::menu-indicator { image: none; }"
-              "#pickHeader QToolButton#pickTool { color: @accentText; background: transparent;"
-              "  border: 1px solid transparent; border-radius: 0; padding: 3px 5px; min-width: 18px; min-height: 18px; }"
-              "#pickHeader QToolButton#pickTool:hover { border-color: @accentText; }"
-              "#pickHeader QToolButton#pickTool:checked { color: @accent; background: @accentText; border-color: @accentText; }"
-              "#pickHeader QToolButton#pickTool:disabled { color: @accentText; }"
-              "#pickHeader QToolButton#pickDrop { color: @accentText; background: transparent;"
-              "  border: 1px solid transparent; border-radius: 0; padding: 3px 7px; }"
-              "#pickHeader QToolButton#pickDrop:hover { border-color: @accentText; }"
-              "#pickHeader QToolButton#pickDrop::menu-indicator { image: none; }")
-        : QStringLiteral(
-              "#pickHeader { background: @header; border-bottom: 1px solid @border; }"
-              "#pickHeader QLabel#pickPlacesTitle { color: @text; font-weight: 700; padding: 1px 4px; }"
-              "#pickHeader QLabel#crumbSep { color: @dimText; }"
-              "#pickHeader QToolButton#crumb { color: @text; border: 1px solid transparent; padding: 1px 3px;"
-              "  border-radius: 0; font-weight: 700; }"
-              "#pickHeader QToolButton#crumb:hover { border-color: @control; }"
-              "#pickHeader QToolButton#crumb::menu-indicator { image: none; }"
-              "#pickHeader QToolButton#pickTool { color: @text; background: transparent;"
-              "  border: 1px solid transparent; border-radius: 0; padding: 3px 5px; min-width: 18px; min-height: 18px; }"
-              "#pickHeader QToolButton#pickTool:hover { border-color: @text; }"
-              "#pickHeader QToolButton#pickTool:checked { color: @accentText; background: @accent; border-color: @accent; }"
-              "#pickHeader QToolButton#pickTool:disabled { color: @border; }"
-              "#pickHeader QToolButton#pickDrop { color: @text; background: transparent;"
-              "  border: 1px solid transparent; border-radius: 0; padding: 3px 7px; }"
-              "#pickHeader QToolButton#pickDrop:hover { border-color: @text; }"
-              "#pickHeader QToolButton#pickDrop::menu-indicator { image: none; }");
-
     // Only the list's side: the preview has its own look.
     setThemeStyle(this, QStringLiteral(
         "#pickWindow { background: @window; border: 2px solid @accent; }"
+        "#pickHeader { background: @header; border-bottom: 1px solid @border; }"
+        "#pickHeader QLabel#pickPlacesTitle { color: @text; font-weight: 700; padding: 1px 4px; }"
+        "#pickHeader QLabel#crumbSep { color: @dimText; }"
+        "#pickHeader QToolButton#crumb { color: @text; border: 1px solid transparent; padding: 1px 3px;"
+        "  border-radius: 0; font-weight: 700; }"
+        "#pickHeader QToolButton#crumb:hover { border-color: @control; }"
+        "#pickHeader QToolButton#crumb::menu-indicator { image: none; }"
+        "#pickHeader QToolButton#pickTool { color: @text; background: transparent;"
+        "  border: 1px solid transparent; border-radius: 0; padding: 3px 5px; min-width: 18px; min-height: 18px; }"
+        "#pickHeader QToolButton#pickTool:hover { border-color: @text; }"
+        "#pickHeader QToolButton#pickTool:checked { color: @accentText; background: @accent; border-color: @accent; }"
+        "#pickHeader QToolButton#pickTool:disabled { color: @border; }"
+        "#pickHeader QToolButton#pickDrop { color: @text; background: transparent;"
+        "  border: 1px solid transparent; border-radius: 0; padding: 3px 7px; }"
+        "#pickHeader QToolButton#pickDrop:hover { border-color: @text; }"
+        "#pickHeader QToolButton#pickDrop::menu-indicator { image: none; }"
         "#pickSep { background: @border; }"
         "#pickSearchRow { background: @header; border-bottom: 1px solid @border; }"
         "#pickMkdir { background: @header; border-bottom: 1px solid @border; }"
@@ -777,16 +756,16 @@ void PickWindow::applyStyle()
         "#pickList QPushButton#pickCancel:hover { border-color: @text; }"
         "#pickList QPushButton#pickSmallBtn { background: @accent; color: @accentText; border: 2px solid @accent;"
         "  border-radius: 0; padding: 4px 12px; font-weight: 700; }"
-        "#pickList QPushButton#pickSmallBtn:hover { border-color: @text; }") + headerStyle);
+        "#pickList QPushButton#pickSmallBtn:hover { border-color: @text; }"));
 }
 
 void PickWindow::updateIcons()
 {
     const Theme& t = theme();
-    const QColor c = m_litHeader ? t.accentText : t.text;
-    QColor off = m_litHeader ? t.accentText : t.dimText;
+    const QColor c = t.text;
+    QColor off = t.dimText;
     off.setAlphaF(0.35);
-    const QColor on = m_litHeader ? t.accent : t.accentText;
+    const QColor on = t.accentText;
     setToolGlyph(m_backBtn, "go-previous", nullptr, QStringLiteral("←"), c, off);
     setToolGlyph(m_forwardBtn, "go-next", nullptr, QStringLiteral("→"), c, off);
     setToolGlyph(m_upBtn, "go-up", nullptr, QStringLiteral("↑"), c, off);
