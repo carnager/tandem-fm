@@ -154,6 +154,9 @@ PreviewKind classifyPreview(const QString& path, const QString& mime, bool isDir
     if (mime.startsWith(QLatin1String("font/")) || mime == QLatin1String("application/x-font-ttf") ||
         mime == QLatin1String("application/x-font-otf") || mime == QLatin1String("application/vnd.ms-opentype"))
         return PreviewKind::Font;
+    if (path.endsWith(QLatin1String(".docx"), Qt::CaseInsensitive) ||
+        path.endsWith(QLatin1String(".odt"), Qt::CaseInsensitive))
+        return PreviewKind::Document;
     if (isReadableImage(path, mime))
         return PreviewKind::Image;
     if (mime == QLatin1String("text/markdown"))
@@ -171,6 +174,7 @@ bool hasRichView(PreviewKind k)
     case PreviewKind::Video:
     case PreviewKind::Audio:
     case PreviewKind::Font:
+    case PreviewKind::Document:
     case PreviewKind::Markdown:
     case PreviewKind::Folder:
     case PreviewKind::Archive:
@@ -188,6 +192,7 @@ QString richViewLabel(PreviewKind k)
     case PreviewKind::Video: return QObject::tr("Video");
     case PreviewKind::Audio: return QObject::tr("Audio");
     case PreviewKind::Font: return QObject::tr("Font");
+    case PreviewKind::Document:
     case PreviewKind::Markdown: return QObject::tr("Rendered");
     case PreviewKind::Folder:
     case PreviewKind::Archive: return QObject::tr("Contents");
@@ -310,6 +315,8 @@ RichPreview produceRichPreview(const QString& path, PreviewKind kind, QSize maxS
         break;
     }
 
+    case PreviewKind::Document:
+        return officePreview(path);
     case PreviewKind::Markdown: {
         QFile f(path);
         if (!f.open(QIODevice::ReadOnly))

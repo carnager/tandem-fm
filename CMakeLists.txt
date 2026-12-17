@@ -126,10 +126,11 @@ add_library(tandem_ui STATIC
   src/ui/viewer/ImageView.h src/ui/viewer/ImageView.cpp
   src/ui/viewer/MediaControls.h
   src/ui/viewer/ViewerWindow.h src/ui/viewer/ViewerWindow.cpp
+  src/ui/viewer/OfficePreview.cpp
   src/ui/viewer/Previewers.h src/ui/viewer/Previewers.cpp
   src/ui/viewer/FileInfo.h src/ui/viewer/FileInfo.cpp
 )
-target_link_libraries(tandem_ui PUBLIC tandem_core Qt6::Widgets Qt6::Pdf)
+target_link_libraries(tandem_ui PUBLIC tandem_core Qt6::Widgets Qt6::Pdf PRIVATE LibArchive::LibArchive)
 if(APPLE)
   enable_language(OBJCXX)
   set_property(TARGET tandem_ui PROPERTY OBJCXX_STANDARD 20)

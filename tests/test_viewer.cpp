@@ -264,6 +264,80 @@ private slots:
         QTRY_VERIFY(w->textEdit()->toPlainText().startsWith("# Title"));
     }
 
+    void officeDocuments()
+    {
+        QVERIFY(QDir().mkpath(P("word/_rels")));
+        QVERIFY(QDir().mkpath(P("word/media")));
+        QVERIFY(QDir().mkpath(P("Pictures")));
+        QVERIFY(QFile::copy(P("pic.png"), P("word/media/pic.png")));
+        QVERIFY(QFile::copy(P("pic.png"), P("Pictures/pic.png")));
+        writeFile(P("word/document.xml"),
+                  "<w:document xmlns:w='urn:word' xmlns:a='urn:drawing' xmlns:r='urn:rel'><w:body>"
+                  "<w:p><w:pPr><w:pStyle w:val='Heading1'/></w:pPr><w:r><w:t>Title</w:t></w:r></w:p>"
+                  "<w:p><w:r><w:rPr><w:b/><w:i/><w:u w:val='single'/></w:rPr><w:t>&lt;test&gt;</w:t></w:r></w:p>"
+                  "<w:p><w:pPr><w:numPr><w:numId w:val='1'/></w:numPr></w:pPr><w:r><w:t>Item</w:t></w:r></w:p>"
+                  "<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"
+                  "<w:p><w:r><a:blip r:embed='r1'/></w:r></w:p></w:body></w:document>");
+        writeFile(P("word/_rels/document.xml.rels"),
+                  "<Relationships><Relationship Id='r1' Target='media/pic.png'/></Relationships>");
+        writeFile(P("content.xml"),
+                  "<document xmlns:text='urn:text' xmlns:style='urn:style' xmlns:draw='urn:draw'>"
+                  "<style:style style:name='T'><style:text-properties font-weight='bold' font-style='italic' "
+                  "text-underline-style='solid'/></style:style><body><text>"
+                  "<text:h text:outline-level='1'>Title</text:h>"
+                  "<text:p><text:span text:style-name='T'>&lt;test&gt;</text:span></text:p>"
+                  "<text:list><text:list-item><text:p>Item</text:p></text:list-item></text:list>"
+                  "<table><table-row><table-cell><text:p>Cell</text:p></table-cell></table-row></table>"
+                  "<text:p><draw:image href='Pictures/pic.png'/><draw:image href='file:///missing.png'/></text:p>"
+                  "</text></body></document>");
+        for (const bool word : {true, false}) {
+            const QString path = P(word ? "sample.DOCX" : "sample.odt");
+            const QStringList sources = word ? QStringList{P("word")} : QStringList{P("content.xml"), P("Pictures")};
+            PackJob pack(sources, path + ".zip");
+            QSignalSpy done(&pack, &Job::finished);
+            pack.start();
+            QVERIFY(done.wait(5000));
+            QVERIFY(QFile::rename(path + ".zip", path));
+            auto w = open({path});
+            QCOMPARE(w->kind(), PreviewKind::Document);
+            QTRY_VERIFY(w->documentView()->isVisible());
+            QTextDocument* doc = w->documentView()->document();
+            QCOMPARE(doc->firstBlock().blockFormat().headingLevel(), 1);
+            const auto format = doc->find("<test>").charFormat();
+            QVERIFY(format.fontWeight() >= QFont::Bold);
+            QVERIFY(format.fontItalic());
+            QVERIFY(format.fontUnderline());
+            QVERIFY(doc->find("Item").currentList());
+            QVERIFY(doc->find("Cell").currentTable());
+            const QImage image = doc->resource(QTextDocument::ImageResource, QUrl("office:1")).value<QImage>();
+            QCOMPARE(image.size(), QSize(64, 32));
+            QCOMPARE(doc->toPlainText().count(QChar::ObjectReplacementCharacter), 1);
+        }
+    }
+
+    void brokenOfficeDocument()
+    {
+        writeFile(P("broken.docx"), "not a zip");
+        QVERIFY(!officePreview(P("broken.docx")).error.isEmpty());
+    }
+
+    void officePreviewLimits()
+    {
+        const QByteArray paragraph = "<p>" + QByteArray(100, 'x') + "</p>";
+        writeFile(P("content.xml"), "<document><body><text>" + paragraph.repeated(3000)
+                      + "<p>Beyond preview</p></text></body></document>");
+        PackJob pack({P("content.xml")}, P("long.zip"));
+        QSignalSpy done(&pack, &Job::finished);
+        pack.start();
+        QVERIFY(done.wait(5000));
+        QVERIFY(QFile::rename(P("long.zip"), P("long.odt")));
+        const auto preview = officePreview(P("long.odt"));
+        QVERIFY(preview.error.isEmpty());
+        QVERIFY(preview.html.contains("xxxxx"));
+        QVERIFY(!preview.html.contains("Beyond preview"));
+        QVERIFY(preview.html.endsWith(QStringLiteral("<p>…</p>")));
+    }
+
     void folderAndArchiveContents()
     {
         QVERIFY(QDir().mkpath(P("box/inner")));

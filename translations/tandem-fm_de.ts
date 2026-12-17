@@ -889,6 +889,10 @@
         <source>No editor configured. Set $EDITOR, or set a command in Settings › Tools.</source>
         <translation>Kein Editor eingestellt. Setze $EDITOR oder trage einen Befehl unter Einstellungen › Werkzeuge ein.</translation>
     </message>
+    <message>
+        <source>Cannot preview this document. It may be damaged, encrypted or too large.</source>
+        <translation>Keine Vorschau möglich. Das Dokument ist möglicherweise beschädigt, verschlüsselt oder zu groß.</translation>
+    </message>
 </context>
 <context>
     <name>SettingsDialog</name>
