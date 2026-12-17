@@ -171,7 +171,6 @@ private:
     QPushButton* m_mkdirCreateBtn;
     QToolButton* m_mkdirCancelBtn;
     bool m_mkdirBusy = false;
-    bool m_litHeader = true;
     QPushButton* m_acceptBtn = nullptr;
     QPushButton* m_cancelBtn = nullptr;
     QToolButton* m_filterBtn = nullptr;
