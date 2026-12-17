@@ -315,6 +315,30 @@ private slots:
         }
     }
 
+    void docxMainPart()
+    {
+        QVERIFY(QDir().mkpath(P("alternate/word/_rels")));
+        QVERIFY(QDir().mkpath(P("alternate/word/media")));
+        QVERIFY(QDir().mkpath(P("alternate/_rels")));
+        QVERIFY(QFile::copy(P("pic.png"), P("alternate/word/media/image.png")));
+        writeFile(P("alternate/word/document2.xml"),
+                  "<document><body><p><r><t>Second document</t><blip embed='pic'/></r></p></body></document>");
+        writeFile(P("alternate/word/_rels/document2.xml.rels"),
+                  "<Relationships><Relationship Id='pic' Target='media/image.png'/></Relationships>");
+        writeFile(P("alternate/_rels/.rels"),
+                  "<Relationships><Relationship Type='http://schemas.openxmlformats.org/officeDocument/2006/"
+                  "relationships/officeDocument' Target='/word/document2.xml' Id='rId1'/></Relationships>");
+        PackJob pack({P("alternate/word"), P("alternate/_rels")}, P("alternate.zip"));
+        QSignalSpy done(&pack, &Job::finished);
+        pack.start();
+        QVERIFY(done.wait(5000));
+        QVERIFY(QFile::rename(P("alternate.zip"), P("alternate.docx")));
+        const auto preview = officePreview(P("alternate.docx"));
+        QVERIFY(preview.error.isEmpty());
+        QVERIFY(preview.html.contains("Second document"));
+        QCOMPARE(preview.pictures.size(), 1);
+    }
+
     void brokenOfficeDocument()
     {
         writeFile(P("broken.docx"), "not a zip");
