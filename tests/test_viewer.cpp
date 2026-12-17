@@ -301,7 +301,10 @@ private slots:
             auto w = open({path});
             QCOMPARE(w->kind(), PreviewKind::Document);
             QTRY_VERIFY(w->documentView()->isVisible());
-            QTextDocument* doc = w->documentView()->document();
+            auto* view = w->documentView();
+            QCOMPARE(view->viewport()->grab().toImage().pixelColor(4, 4), theme().imageBackground);
+            QVERIFY(qAbs(view->palette().text().color().lightness() - theme().imageBackground.lightness()) > 100);
+            QTextDocument* doc = view->document();
             QCOMPARE(doc->firstBlock().blockFormat().headingLevel(), 1);
             const auto format = doc->find("<test>").charFormat();
             QVERIFY(format.fontWeight() >= QFont::Bold);
@@ -312,6 +315,21 @@ private slots:
             const QImage image = doc->resource(QTextDocument::ImageResource, QUrl("office:1")).value<QImage>();
             QCOMPARE(image.size(), QSize(64, 32));
             QCOMPARE(doc->toPlainText().count(QChar::ObjectReplacementCharacter), 1);
+
+            QWidget host;
+            ViewerWindow panel({path}, 0, &host, true);
+            panel.resize(420, 500);
+            host.resize(panel.size());
+            host.show();
+            auto* embedded = panel.documentView();
+            QTRY_VERIFY(embedded->isVisible());
+            QCOMPARE(embedded->viewport()->grab().toImage().pixelColor(4, 4), theme().imageBackground);
+
+            writeFile(P("after.md"), "# Markdown");
+            panel.showFile(P("after.md"));
+            QTRY_COMPARE(embedded->toPlainText(), QString("Markdown"));
+            QVERIFY(!embedded->viewport()->autoFillBackground());
+            QCOMPARE(embedded->palette().text().color(), theme().text);
         }
     }
 
