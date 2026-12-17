@@ -286,6 +286,20 @@ private slots:
         QVERIFY(z->richInfo().contains("2 files"));
     }
 
+    void transparentImageBackground()
+    {
+        QImage image(64, 32, QImage::Format_ARGB32);
+        image.fill(Qt::transparent);
+        QVERIFY(image.save(P("transparent.png")));
+        auto w = open({P("transparent.png")});
+        auto* view = w->imageView();
+        QTRY_VERIFY(!view->image().isNull());
+        const QImage rendered = view->viewport()->grab().toImage();
+        QCOMPARE(rendered.pixelColor(rendered.rect().center()), QColor(Qt::white));
+        QCOMPARE(rendered.pixelColor(0, 0), theme().window);
+        QCOMPARE(view->image().pixelColor(32, 16).alpha(), 0);
+    }
+
     void pdfFirstPage()
     {
         {
@@ -299,6 +313,8 @@ private slots:
         auto w = open({P("doc.pdf")});
         QCOMPARE(w->kind(), PreviewKind::Pdf);
         QTRY_VERIFY(!w->imageView()->image().isNull());
+        const QImage rendered = w->imageView()->viewport()->grab().toImage();
+        QCOMPARE(rendered.pixelColor(rendered.rect().center()), QColor(Qt::white));
         QVERIFY(w->richInfo().contains("2 pages"));
         QVERIFY(w->richInfo().contains("Tandem test"));
     }

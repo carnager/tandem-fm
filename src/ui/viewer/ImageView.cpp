@@ -116,21 +116,12 @@ void ImageView::paintEvent(QPaintEvent*)
     const int x = s.width() < viewport()->width() ? (viewport()->width() - s.width()) / 2 : -horizontalScrollBar()->value();
     const int y = s.height() < viewport()->height() ? (viewport()->height() - s.height()) / 2 : -verticalScrollBar()->value();
     const QRect target(QPoint(x, y), s);
-    if (!m_live && m_image.hasAlphaChannel()) {
-        // Checkerboard so transparency is visible.
-        const int c = 8;
-        const QColor a = t.base, b = t.altBase.lighter(t.dark ? 140 : 96);
-        p.save();
-        p.setClipRect(target);
-        for (int yy = target.top(); yy < target.bottom(); yy += c)
-            for (int xx = target.left(); xx < target.right(); xx += c)
-                p.fillRect(xx, yy, c, c, (((xx - target.left()) / c + (yy - target.top()) / c) % 2) ? a : b);
-        p.restore();
-    }
     if (m_live) {
         p.setRenderHint(QPainter::SmoothPixmapTransform);
         p.drawImage(target, m_image);
     } else {
+        if (m_image.hasAlphaChannel())
+            p.fillRect(target, t.imageBackground);
         p.drawPixmap(target.topLeft(), m_scaled);
     }
 }
