@@ -3,6 +3,7 @@
 #include "core/Util.h"
 
 #include <QBuffer>
+#include <QDir>
 #include <QImageReader>
 #include <QXmlStreamReader>
 
@@ -16,7 +17,7 @@ using namespace Qt::StringLiterals;
 using Parts = QHash<QString, QByteArray>;
 
 // Read only document parts and small raster pictures. Nothing leaves memory.
-Parts readParts(const QString& path, bool word)
+Parts readParts(const QString& path, const QSet<QString>& xmlNames, const QString& media)
 {
     std::unique_ptr<archive, decltype(&archive_read_free)> zip(archive_read_new(), archive_read_free);
     archive_read_support_format_zip(zip.get());
@@ -29,11 +30,8 @@ Parts readParts(const QString& path, bool word)
     archive_entry* entry;
     for (int i = 0; i < 4096 && archive_read_next_header(zip.get(), &entry) == ARCHIVE_OK; ++i) {
         const QString name = QString::fromUtf8(archive_entry_pathname_utf8(entry));
-        const bool picture = name.startsWith(word ? u"word/media/" : u"Pictures/");
-        const bool xml = word ? (name == u"word/document.xml" || name == u"word/numbering.xml" ||
-                                 name == u"word/_rels/document.xml.rels")
-                              : (name == u"content.xml" || name == u"styles.xml");
-        if ((!picture && !xml) || archive_entry_filetype(entry) != AE_IFREG)
+        const bool picture = name.startsWith(media);
+        if ((!picture && !xmlNames.contains(name)) || archive_entry_filetype(entry) != AE_IFREG)
             continue;
         const auto size = archive_entry_size(entry);
         int& left = picture ? imagesLeft : xmlLeft;
@@ -170,19 +168,30 @@ QString paragraphTag(int level)
     return level > 0 ? QStringLiteral("h%1").arg(qMin(level, 6)) : QStringLiteral("p");
 }
 
-bool readWord(Document& doc)
+struct WordPart {
+    QString name;
+    QString folder() const { return name.left(name.lastIndexOf('/') + 1); }
+    QString relationships() const { return folder() + u"_rels/" + name.mid(folder().size()) + u".rels"; }
+
+    Parts read(const QString& path) const
+    {
+        return readParts(path, {u"_rels/.rels"_s, name, relationships(), folder() + u"numbering.xml"}, folder() + u"media/");
+    }
+};
+
+bool readWord(Document& doc, const WordPart& part)
 {
     QHash<QString, QString> images, definitions;
     QSet<QString> bullets;
-    parse(doc.parts.value(u"word/_rels/document.xml.rels"_s), [&](const QXmlStreamReader& x) {
+    parse(doc.parts.value(part.relationships()), [&](const QXmlStreamReader& x) {
         if (x.isStartElement() && x.name() == u"Relationship" && attr(x, u"TargetMode") != u"External") {
             const QString target = attr(x, u"Target");
-            images.insert(attr(x, u"Id"), target.startsWith('/') ? target.mid(1) : u"word/" + target);
+            images.insert(attr(x, u"Id"), target.startsWith('/') ? target.mid(1) : QDir::cleanPath(part.folder() + target));
         }
     });
     QString id, abstract;
     int level = 0;
-    parse(doc.parts.value(u"word/numbering.xml"_s), [&](const QXmlStreamReader& x) {
+    parse(doc.parts.value(part.folder() + u"numbering.xml"), [&](const QXmlStreamReader& x) {
         if (!x.isStartElement())
             return;
         if (x.name() == u"abstractNum")
@@ -207,7 +216,7 @@ bool readWord(Document& doc)
             html += u"</" + list + '>';
         list.clear();
     };
-    const bool ok = parse(doc.parts.value(u"word/document.xml"_s), [&](const QXmlStreamReader& x) {
+    const bool ok = parse(doc.parts.value(part.name), [&](const QXmlStreamReader& x) {
         if (doc.full(x, paragraph.size())) {
             if (!paragraph.isEmpty()) {
                 html += u"<p>" + paragraph + u"</p>";
@@ -363,9 +372,25 @@ bool readOdt(Document& doc)
 RichPreview officePreview(const QString& path)
 {
     const bool word = path.endsWith(u".docx", Qt::CaseInsensitive);
-    const Parts parts = readParts(path, word);
+    WordPart part{u"word/document.xml"_s};
+    Parts parts = word ? part.read(path) : readParts(path, {u"content.xml"_s, u"styles.xml"_s}, u"Pictures/"_s);
+    if (word) {
+        // The package can name any main part. Keep the usual case to one ZIP pass.
+        QString target;
+        parse(parts.value(u"_rels/.rels"_s), [&](const QXmlStreamReader& x) {
+            if (x.isStartElement() && x.name() == u"Relationship" && attr(x, u"Type").endsWith(u"/officeDocument") &&
+                attr(x, u"TargetMode") != u"External")
+                target = QDir::cleanPath(attr(x, u"Target"));
+        });
+        if (target.startsWith('/'))
+            target.remove(0, 1);
+        if (!target.isEmpty() && target != part.name) {
+            part.name = target;
+            parts = part.read(path);
+        }
+    }
     Document doc{parts, {}, {}};
-    if (!(word ? readWord(doc) : readOdt(doc)))
+    if (!(word ? readWord(doc, part) : readOdt(doc)))
         doc.result.error = QObject::tr("Cannot preview this document. It may be damaged, encrypted or too large.");
     else if (doc.truncated)
         doc.result.html += u"<p>…</p>";
