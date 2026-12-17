@@ -23,6 +23,7 @@ struct Theme {
     QColor mark, markBg, cursorActive, cursorInactive, dropTarget;
     QColor border, header, headerActive, error, success;
     QColor gitModified, gitAdded, gitUntracked;
+    QColor imageBackground = Qt::white;
     QColor control;     // borders of inputs, buttons and checkboxes: visible, unlike @border
     // File name colours by type ("files" in the file; see FileColors.h).
     QList<QPair<QString, QColor>> files;

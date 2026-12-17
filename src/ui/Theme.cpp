@@ -397,7 +397,7 @@ const Role kRoles[] = {
     {"header", &Theme::header},           {"headerActive", &Theme::headerActive},
     {"error", &Theme::error},             {"success", &Theme::success},
     {"gitModified", &Theme::gitModified}, {"gitAdded", &Theme::gitAdded},
-    {"gitUntracked", &Theme::gitUntracked},
+    {"gitUntracked", &Theme::gitUntracked}, {"imageBackground", &Theme::imageBackground},
 };
 
 QString builtinFolder() { return QStringLiteral(":/themes"); }
