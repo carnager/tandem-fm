@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QHash>
 #include <QImage>
 #include <QList>
 #include <QMutex>
@@ -9,12 +10,13 @@
 #include <QSize>
 #include <QString>
 #include <QThreadPool>
+#include <QUrl>
 
 #include <memory>
 
 namespace tandem {
 
-enum class PreviewKind { Text, Binary, Json, Markdown, Image, Pdf, Video, Audio, Font, Folder, Archive, Special };
+enum class PreviewKind { Text, Binary, Json, Markdown, Document, Image, Pdf, Video, Audio, Font, Folder, Archive, Special };
 
 // What a file is, for viewing. Name and content based; no extra disk access.
 PreviewKind classifyPreview(const QString& path, const QString& mimeName, bool isDir, bool isSpecial,
@@ -27,6 +29,8 @@ struct RichPreview {
     QImage image;        // picture, PDF page, video frame, audio cover
     QString info;        // one or more lines shown under the image
     QString markdown;    // Markdown source to render
+    QString html;
+    QHash<QUrl, QImage> pictures;
     QByteArray fontData; // font file contents (rendered on the UI thread)
     struct Item {
         QString name;
@@ -40,6 +44,7 @@ struct RichPreview {
 
 // Blocking: runs on the media pool. maxSize limits decoded pictures (the
 // preview column doesn't need a 50-megapixel image); invalid = full size.
+RichPreview officePreview(const QString& path);
 RichPreview produceRichPreview(const QString& path, PreviewKind kind, QSize maxSize);
 // UI thread only (fonts and painting): a sample sheet for a font file.
 QImage renderFontSample(const QByteArray& fontData, QString* familyOut);

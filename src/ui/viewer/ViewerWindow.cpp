@@ -182,15 +182,15 @@ Head readHead(const QString& path)
     return h;
 }
 
-// Markdown without fetching images: loading them would read files on the
-// UI thread (and remote ones not at all). Alt text shows instead.
+// Only show images decoded by the preview worker. Never fetch linked images.
 class DocBrowser : public QTextBrowser {
 public:
     using QTextBrowser::QTextBrowser;
+    QHash<QUrl, QImage> pictures;
     QVariant loadResource(int type, const QUrl& name) override
     {
         if (type == QTextDocument::ImageResource)
-            return {};
+            return pictures.contains(name) ? QVariant(pictures.value(name)) : QVariant();
         return QTextBrowser::loadResource(type, name);
     }
 };
@@ -1317,8 +1317,13 @@ void ViewerWindow::showRich(const RichPreview& r)
     m_richInfo = r.info;
     QWidget* page = m_mediaPage;
     switch (m_kind) {
+    case PreviewKind::Document:
     case PreviewKind::Markdown:
-        m_doc->setMarkdown(r.markdown);
+        static_cast<DocBrowser*>(m_doc)->pictures = r.pictures;
+        if (m_kind == PreviewKind::Document)
+            m_doc->setHtml(r.html);
+        else
+            m_doc->setMarkdown(r.markdown);
         page = m_doc;
         break;
     case PreviewKind::Folder:

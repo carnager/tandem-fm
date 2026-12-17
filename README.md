@@ -17,7 +17,7 @@ copying in the background, and talks to SFTP and SMB servers on its own.
 - Copy, move and delete in the background, with queues, pause and undo
 - SFTP (jump hosts included) and SMB built in, other protocols through GVfs
 - Archives you can open like folders and update
-- A viewer and previews for text, images, PDF, Markdown, video and music
+- A viewer and previews for text, images, PDF, Markdown, DOCX, ODT, video and music
 - Batch rename with a live preview, folder sync, duplicate finder, disk usage,
   checksums, permissions and ACLs
 - Themes, rebindable keys, optional vim-style keys, and [plugins](docs/plugins.md)
