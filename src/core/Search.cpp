@@ -1,4 +1,5 @@
 #include "core/Search.h"
+#include "core/OfficeArchive.h"
 
 #include "core/Backend.h"
 #include "core/DirLister.h"
@@ -41,7 +42,8 @@ QString clean(QString line, const QString& prefix)
 QString runProcess(const QString& program, const QStringList& args, const QString& cwd,
                    const std::atomic<bool>* cancel, int limit,
                    const std::function<void(const QStringList&)>& onBatch,
-                   const QString& prefix = QStringLiteral("./"))
+                   const QString& prefix = QStringLiteral("./"),
+                   const std::function<bool(const QString&)>& accept = {})
 {
     QProcess p;
     p.setWorkingDirectory(cwd);
@@ -73,6 +75,14 @@ QString runProcess(const QString& program, const QStringList& args, const QStrin
             pending.remove(0, nl + 1);
             if (line.isEmpty() || line == QLatin1String("."))
                 continue;
+            if (accept) {
+                if (cancel && cancel->load())
+                    break;
+                if (!batch.isEmpty() && sinceFlush.elapsed() > 250)
+                    flush();
+                if (!accept(line))
+                    continue;
+            }
             batch.append(line);
             if (++total >= limit) {
                 flush();
@@ -81,13 +91,18 @@ QString runProcess(const QString& program, const QStringList& args, const QStrin
                 return {};
             }
         }
+        if (cancel && cancel->load())
+            continue;
         if (batch.size() >= 400 || sinceFlush.elapsed() > 250)
             flush();
         if (!more && p.state() == QProcess::NotRunning)
             break;
     }
-    if (!pending.isEmpty())
-        batch.append(clean(QFile::decodeName(pending), prefix));
+    if (!pending.isEmpty()) {
+        const auto line = clean(QFile::decodeName(pending), prefix);
+        if (!accept || accept(line))
+            batch.append(line);
+    }
     flush();
     // rg/grep exit 1 when nothing matched; that's not an error.
     if (p.exitStatus() != QProcess::NormalExit || p.exitCode() > 1) {
@@ -145,7 +160,7 @@ QString builtinNameSearch(const SearchSpec& spec, const std::atomic<bool>* cance
 QString runSearch(const SearchSpec& spec, const std::atomic<bool>* cancel, int limit,
                   const std::function<void(const QStringList&)>& onBatch)
 {
-    if (spec.query.isEmpty())
+    if (spec.query.isEmpty() || limit <= 0 || (cancel && cancel->load()))
         return {};
     if (!spec.contents) {
         const QString fd = findTool({"fd", "fdfind"});
@@ -163,34 +178,92 @@ QString runSearch(const SearchSpec& spec, const std::atomic<bool>* cancel, int l
         return runProcess(fd, args, spec.root, cancel, limit, onBatch);
     }
     const QString rg = findTool({"rg"});
-    if (!rg.isEmpty()) {
-        QStringList args{QStringLiteral("--files-with-matches"), QStringLiteral("--null"), QStringLiteral("--no-messages"),
-                         QStringLiteral("--smart-case"), QStringLiteral("--fixed-strings")};
-        if (spec.all)
-            args << QStringLiteral("--hidden") << QStringLiteral("--no-ignore");
-        args << QStringLiteral("-e") << spec.query << QStringLiteral(".");
-        return runProcess(rg, args, spec.root, cancel, limit, onBatch);
-    }
-    const QString grep = findTool({"grep"});
-    if (grep.isEmpty())
+    const QString grep = rg.isEmpty() ? findTool({"grep"}) : QString();
+    if (rg.isEmpty() && grep.isEmpty())
         return QObject::tr("Install ripgrep (rg) to search file contents");
-    QStringList args{QStringLiteral("-rlIF"), QStringLiteral("--null")};
-    if (spec.query == spec.query.toLower())
+
+    int remaining = limit;
+    const auto report = [&](const QStringList& batch) {
+        remaining -= batch.size();
+        onBatch(batch);
+    };
+    const Qt::CaseSensitivity cs = spec.query == spec.query.toLower() ? Qt::CaseInsensitive : Qt::CaseSensitive;
+    const auto matchesDocument = [&](const QString& name) {
+        return officeContains(joinPath(spec.root, name), spec.query, cs, cancel);
+    };
+    const QString docx = QStringLiteral("*.[dD][oO][cC][xX]");
+    const QString odt = QStringLiteral("*.[oO][dD][tT]");
+    if (!rg.isEmpty()) {
+        // Type filters preserve ignore rules. Positive --glob patterns would
+        // also include documents the user explicitly ignored.
+        QStringList common{QStringLiteral("--null"), QStringLiteral("--no-messages"),
+                           QStringLiteral("--type-add"), QStringLiteral("officefiles:") + docx,
+                           QStringLiteral("--type-add"), QStringLiteral("officefiles:") + odt};
+        if (spec.all)
+            common << QStringLiteral("--hidden") << QStringLiteral("--no-ignore");
+        auto args = common;
+        args << QStringLiteral("--files-with-matches") << QStringLiteral("--smart-case")
+             << QStringLiteral("--fixed-strings") << QStringLiteral("--type-not=officefiles")
+             << QStringLiteral("-e") << spec.query << QStringLiteral(".");
+        const QString error = runProcess(rg, args, spec.root, cancel, remaining, report);
+        if (!error.isEmpty() || remaining <= 0 || (cancel && cancel->load()))
+            return error;
+
+        common << QStringLiteral("--files") << QStringLiteral("--type=officefiles") << QStringLiteral(".");
+        return runProcess(rg, common, spec.root, cancel, remaining, report, QStringLiteral("./"),
+                          [&](const QString& name) {
+                              if (!spec.all && (name.startsWith('.') || name.contains(QLatin1String("/."))))
+                                  return false;
+                              return matchesDocument(name);
+                          });
+    }
+
+    QStringList args{QStringLiteral("-rlIF"), QStringLiteral("--null"),
+                     QStringLiteral("--exclude=") + docx, QStringLiteral("--exclude=") + odt};
+    if (cs == Qt::CaseInsensitive)
         args << QStringLiteral("-i");
     if (!spec.all)
-        args << QStringLiteral("--exclude-dir=.?*");  // not ".*": that also matches the "." we start in
+        args << QStringLiteral("--exclude-dir=.?*");
+    QString start = QStringLiteral(".");
+    QString prefix = QStringLiteral("./");
 #ifdef Q_OS_MACOS
     // BSD grep applies --exclude-dir to a "." start too, so start at the root itself.
-    QString start = spec.root;
-    while (start.size() > 1 && start.endsWith(QLatin1Char('/')))
-        start.chop(1);
-    args << QStringLiteral("-e") << spec.query << QStringLiteral("--") << start;
-    return runProcess(grep, args, spec.root, cancel, limit, onBatch,
-                      start == QLatin1String("/") ? start : start + QLatin1Char('/'));
-#else
-    args << QStringLiteral("-e") << spec.query << QStringLiteral(".");
-    return runProcess(grep, args, spec.root, cancel, limit, onBatch);
+    start = QDir::cleanPath(spec.root);
+    prefix = start == QLatin1String("/") ? start : start + QLatin1Char('/');
 #endif
+    args << QStringLiteral("-e") << spec.query << QStringLiteral("--") << start;
+    const QString error = runProcess(grep, args, spec.root, cancel, remaining, report, prefix);
+    if (!error.isEmpty() || remaining <= 0 || (cancel && cancel->load()))
+        return error;
+
+    // Without rg, follow the same hidden-directory rules as grep.
+    QDir::Filters filters = QDir::Files | QDir::NoSymLinks;
+    if (spec.all)
+        filters |= QDir::Hidden;
+    QDirIterator it(spec.root, filters, QDirIterator::Subdirectories);
+    const QDir root(spec.root);
+    QStringList batch;
+    while (it.hasNext()) {
+        if (cancel && cancel->load())
+            return {};
+        const QString path = it.next();
+        if (!path.endsWith(QLatin1String(".docx"), Qt::CaseInsensitive) &&
+            !path.endsWith(QLatin1String(".odt"), Qt::CaseInsensitive))
+            continue;
+        const QString name = root.relativeFilePath(path);
+        if (matchesDocument(name)) {
+            batch << name;
+            if (batch.size() == remaining)
+                break;
+            if (batch.size() == 32) {
+                report(batch);
+                batch.clear();
+            }
+        }
+    }
+    if (!batch.isEmpty())
+        report(batch);
+    return {};
 }
 
 QString listTree(const QString& root, bool all, const std::atomic<bool>* cancel, int limit,

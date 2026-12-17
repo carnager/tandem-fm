@@ -44,6 +44,7 @@ add_library(tandem_core STATIC
   src/core/Undo.h src/core/Undo.cpp
   src/core/GitStatus.h src/core/GitStatus.cpp
   src/core/Search.h src/core/Search.cpp
+  src/core/OfficeArchive.h src/core/OfficeArchive.cpp
   src/core/FolderCompare.h src/core/FolderCompare.cpp
   src/core/Remote.h src/core/Remote.cpp
   src/core/Servers.h src/core/Servers.cpp
@@ -131,7 +132,7 @@ add_library(tandem_ui STATIC
   src/ui/viewer/Previewers.h src/ui/viewer/Previewers.cpp
   src/ui/viewer/FileInfo.h src/ui/viewer/FileInfo.cpp
 )
-target_link_libraries(tandem_ui PUBLIC tandem_core Qt6::Widgets Qt6::Pdf PRIVATE LibArchive::LibArchive)
+target_link_libraries(tandem_ui PUBLIC tandem_core Qt6::Widgets Qt6::Pdf)
 if(APPLE)
   enable_language(OBJCXX)
   set_property(TARGET tandem_ui PROPERTY OBJCXX_STANDARD 20)

@@ -1,7 +1,7 @@
 #include "ui/viewer/Previewers.h"
 #include "ui/viewer/OfficeDocument.h"
 
-#include "core/Util.h"
+#include "core/OfficeArchive.h"
 
 #include <QBuffer>
 #include <QDir>
@@ -9,48 +9,11 @@
 #include <QTextOption>
 #include <QXmlStreamReader>
 
-#include <archive.h>
-#include <archive_entry.h>
-
 namespace tandem {
 namespace {
 
 using namespace Qt::StringLiterals;
 using Parts = QHash<QString, QByteArray>;
-
-// Read only document parts and small raster pictures. Nothing leaves memory.
-Parts readParts(const QString& path, const QSet<QString>& xmlNames, const QString& media)
-{
-    std::unique_ptr<archive, decltype(&archive_read_free)> zip(archive_read_new(), archive_read_free);
-    archive_read_support_format_zip(zip.get());
-    if (archive_read_open_filename(zip.get(), toNative(path).constData(), 65536) != ARCHIVE_OK)
-        return {};
-
-    const bool word = media.endsWith(u"media/");
-    const QString folder = word ? media.chopped(QStringView(u"media/").size()) : QString();
-    const QString header = folder + u"header";
-    const QString footer = folder + u"footer";
-    Parts parts;
-    int xmlLeft = 8 * 1024 * 1024;
-    int imagesLeft = 12 * 1024 * 1024;
-    archive_entry* entry;
-    for (int i = 0; i < 4096 && archive_read_next_header(zip.get(), &entry) == ARCHIVE_OK; ++i) {
-        const QString name = QString::fromUtf8(archive_entry_pathname_utf8(entry));
-        const bool picture = name.startsWith(media);
-        const bool pageText = word && name.endsWith(u".xml") && (name.startsWith(header) || name.startsWith(footer));
-        if ((!picture && !pageText && !xmlNames.contains(name)) || archive_entry_filetype(entry) != AE_IFREG)
-            continue;
-        const auto size = archive_entry_size(entry);
-        int& left = picture ? imagesLeft : xmlLeft;
-        if (size <= 0 || size > left)
-            continue;
-        left -= int(size);
-        QByteArray data(size, Qt::Uninitialized);
-        if (archive_read_data(zip.get(), data.data(), size) == size)
-            parts.insert(name, std::move(data));
-    }
-    return parts;
-}
 
 QString attr(const QXmlStreamReader& xml, QStringView name)
 {
@@ -459,20 +422,6 @@ QHash<QString, QString> wordNotes(const QByteArray& data, QStringView tag)
     return notes;
 }
 
-struct WordPart {
-    QString name;
-    QString folder() const { return name.left(name.lastIndexOf('/') + 1); }
-    QString relationships() const { return folder() + u"_rels/" + name.mid(folder().size()) + u".rels"; }
-
-    Parts read(const QString& path) const
-    {
-        const QSet<QString> xml = {u"_rels/.rels"_s, name, relationships(), folder() + u"styles.xml",
-                                   folder() + u"numbering.xml", folder() + u"footnotes.xml",
-                                   folder() + u"endnotes.xml"};
-        return readParts(path, xml, folder() + u"media/");
-    }
-};
-
 qreal twips(const QXmlStreamReader& x, QStringView name)
 {
     return qBound(0., attr(x, name).toDouble() / 20, 2400.);
@@ -634,7 +583,7 @@ void addPageText(Document& doc, const Styles& styles, const QByteArray& data, bo
     }
 }
 
-bool readWord(Document& doc, const WordPart& part)
+bool readWord(Document& doc, const OfficeArchive& part)
 {
     QHash<QString, QString> targets, definitions, links;
     QHash<QString, QTextListFormat> levels;
@@ -1071,26 +1020,9 @@ bool readOdt(Document& doc)
 
 RichPreview officePreview(const QString& path)
 {
-    const bool word = path.endsWith(u".docx", Qt::CaseInsensitive);
-    WordPart part{u"word/document.xml"_s};
-    Parts parts = word ? part.read(path) : readParts(path, {u"content.xml"_s, u"styles.xml"_s}, u"Pictures/"_s);
-    if (word) {
-        // The package can name any main part. Keep the usual case to one ZIP pass.
-        QString target;
-        parse(parts.value(u"_rels/.rels"_s), [&](const QXmlStreamReader& x) {
-            if (x.isStartElement() && x.name() == u"Relationship" && attr(x, u"Type").endsWith(u"/officeDocument") &&
-                attr(x, u"TargetMode") != u"External")
-                target = QDir::cleanPath(attr(x, u"Target"));
-        });
-        if (target.startsWith('/'))
-            target.remove(0, 1);
-        if (!target.isEmpty() && target != part.name) {
-            part.name = target;
-            parts = part.read(path);
-        }
-    }
-    Document doc(parts);
-    if (!(word ? readWord(doc, part) : readOdt(doc)))
+    const auto archive = OfficeArchive::read(path, OfficeArchive::Preview);
+    Document doc(archive.parts);
+    if (!(archive.word ? readWord(doc, archive) : readOdt(doc)))
         doc.result.error = QObject::tr("Cannot preview this document. It may be damaged, encrypted or too large.");
     else {
         if (doc.truncated)
