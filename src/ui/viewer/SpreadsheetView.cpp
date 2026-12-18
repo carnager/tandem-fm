@@ -6,9 +6,13 @@
 #include "ui/viewer/Previewers.h"
 
 #include <QHeaderView>
+#include <QPaintEvent>
+#include <QPainter>
+#include <QStyledItemDelegate>
 #include <QTabBar>
 #include <QTableView>
 #include <QVBoxLayout>
+#include <iterator>
 
 namespace tandem {
 
@@ -43,9 +47,14 @@ public:
     int columnCount(const QModelIndex& = {}) const override { return sheet ? sheet->columns : 0; }
     QVariant data(const QModelIndex& index, int role) const override
     {
-        if (!sheet || (role != Qt::DisplayRole && role != Qt::ToolTipRole))
+        if (!sheet || (role != Qt::DisplayRole && role != Qt::ToolTipRole && role != Qt::UserRole))
             return {};
-        return sheet->cells.value({index.row(), index.column()});
+        const auto it = sheet->cells.constFind({index.row(), index.column()});
+        if (it == sheet->cells.cend())
+            return {};
+        if (role == Qt::UserRole)
+            return it->text;
+        return it->value;
     }
     QVariant headerData(int section, Qt::Orientation orientation, int role) const override
     {
@@ -60,14 +69,92 @@ public:
     }
 };
 
+namespace {
+
+// The table still owns selection, focus and cell boundaries. Draw text after
+// the grid so that empty neighbours don't paint over the end of a label.
+class CellDelegate : public QStyledItemDelegate {
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+
+    void initStyleOption(QStyleOptionViewItem* option, const QModelIndex& index) const override
+    {
+        QStyledItemDelegate::initStyleOption(option, index);
+        if (index.data(Qt::UserRole).toBool())
+            option->text.clear();
+    }
+};
+
+} // namespace
+
+class SpreadsheetView::Grid : public QTableView {
+public:
+    Grid(Model* model, QWidget* parent) : QTableView(parent), data(model)
+    {
+        setModel(model);
+        setItemDelegate(new CellDelegate(this));
+    }
+
+protected:
+    void paintEvent(QPaintEvent* event) override
+    {
+        QTableView::paintEvent(event);
+        const QRect dirty = event->rect();
+        const int first = columnAt(dirty.left());
+        if (!data->sheet || !data->sheet->baseWidth || first < 0)
+            return;
+        const auto& cells = data->sheet->cells;
+        QPainter painter(viewport());
+        painter.setPen(palette().text().color());
+        const auto metrics = fontMetrics();
+        for (int row = rowAt(dirty.top()); row >= 0 && row < data->sheet->rows; ++row) {
+            const int y = rowViewportPosition(row);
+            if (y > dirty.bottom())
+                break;
+            // Include the last occupied cell before the viewport when scrolled.
+            auto it = cells.upperBound({row, first});
+            if (it != cells.cbegin() && std::prev(it).key().first == row)
+                --it;
+            for (; it != cells.cend() && it.key().first == row; ++it) {
+                const int col = it.key().second;
+                const int x = columnViewportPosition(col);
+                if (x > dirty.right())
+                    break;
+                if (!it->text || isColumnHidden(col))
+                    continue;
+                const auto next = std::next(it);
+                const int end = next != cells.cend() && next.key().first == row
+                    ? columnViewportPosition(next.key().second) : viewport()->width();
+                if (end <= dirty.left())
+                    continue;
+                const QString label = it->value.left(Spreadsheet::Cell::PreviewLength);
+                const int right = qMin(end - 3, x + 3 + metrics.horizontalAdvance(label));
+                const QRect area(x + 3, y, right - x - 3, rowHeight(row) - 1);
+                if (area.isEmpty())
+                    continue;
+                // Remove only the crossed grid lines. Empty cells can still be selected.
+                for (int i = qMax(first, col); i < data->sheet->columns; ++i) {
+                    const int edge = columnViewportPosition(i) + columnWidth(i) - 1;
+                    if (edge >= right || edge > dirty.right())
+                        break;
+                    painter.fillRect(QRect(edge, y, 1, area.height()), palette().base());
+                }
+                painter.drawText(area, Qt::AlignVCenter | Qt::TextSingleLine, label);
+            }
+        }
+    }
+
+private:
+    Model* data;
+};
+
 SpreadsheetView::SpreadsheetView(QWidget* parent)
-    : QWidget(parent), model(new Model(this)), grid(new QTableView(this)), tabs(new QTabBar(this))
+    : QWidget(parent), model(new Model(this)), grid(new Grid(model, this)), tabs(new QTabBar(this))
 {
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->addWidget(grid);
     layout->addWidget(tabs);
-    grid->setModel(model);
     setThemeStyle(grid, QStringLiteral("QTableView { background: @imageBackground; color: @documentText; }"));
     grid->setWordWrap(false);
     grid->setTabKeyNavigation(false);  // Tab reaches the sheet tabs.

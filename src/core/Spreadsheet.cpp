@@ -5,6 +5,7 @@
 #include <QDate>
 #include <QDir>
 #include <QXmlStreamReader>
+#include <iterator>
 #include <utility>
 
 namespace tandem {
@@ -79,7 +80,7 @@ struct Reader {
         return !x.hasError();
     }
 
-    void cell(int row, int col, const QString& value, int rows = 1, int cols = 1)
+    void cell(int row, int col, const QString& value, int rows = 1, int cols = 1, bool text = false)
     {
         if (value.isEmpty())
             return;
@@ -96,7 +97,7 @@ struct Reader {
                 }
                 --cellsLeft;
                 charsLeft -= value.size();
-                sheet.cells.insert({row + i, col + j}, value);
+                sheet.cells.insert({row + i, col + j}, Spreadsheet::Cell{value, text});
                 sheet.rows = qMax(sheet.rows, row + i + 1);
                 sheet.columns = qMax(sheet.columns, col + j + 1);
             }
@@ -116,7 +117,12 @@ struct Reader {
         int row = -1, col = -1, style = 0;
         QString type, value;
         bool reading = false, inCell = false;
-        return scan(name, [&](const QXmlStreamReader& x, QStringView n) {
+        struct Range {
+            int first, last;
+            double size;
+        };
+        QVector<Range> ranges;
+        const bool ok = scan(name, [&](const QXmlStreamReader& x, QStringView n) {
             if (x.isStartElement()) {
                 if (n == u"sheetFormatPr") {
                     auto& sheet = book.sheets.last();
@@ -132,12 +138,14 @@ struct Reader {
                     if (first < 1 || first > last)
                         return;
                     const auto hidden = attr(x, u"hidden");
-                    bool ok;
-                    const double size = attr(x, u"width").toDouble(&ok);
-                    if (hidden == u"1" || hidden == u"true")
-                        width(first - 1, last - first + 1, 0);
-                    else if (ok)
-                        width(first - 1, last - first + 1, size);
+                    bool valid;
+                    double size = attr(x, u"width").toDouble(&valid);
+                    if (hidden == u"1" || hidden == u"true") {
+                        size = 0;
+                        valid = true;
+                    }
+                    if (valid && query.isEmpty() && ranges.size() < 16384)
+                        ranges.append({first - 1, last, size});
                 } else if (n == u"row") {
                     const int r = attr(x, u"r").toInt();
                     row = r > 0 ? qMin(r - 1, 1048576) : qMin(row + 1, 1048576);
@@ -180,9 +188,52 @@ struct Reader {
                     value = value == u"1" ? u"TRUE"_s : u"FALSE"_s;
                 else if (type.isEmpty() || type == u"n")
                     value = formatted(value, formats.value(style), epoch1904);
-                cell(row, col, value);
+                cell(row, col, value, 1, 1, type == u"s" || type == u"inlineStr" || type == u"str");
             }
         });
+        if (!ok || !query.isEmpty())
+            return ok;
+
+        // A single width range can cover the entire unused tail of a sheet.
+        // Expand only the columns we show, including room for trailing text.
+        auto& sheet = book.sheets.last();
+        constexpr int extraColumns = 256;
+        widthsLeft = 16384;
+        for (const auto& range : ranges)
+            width(range.first, qMin(range.last, sheet.columns + extraColumns) - range.first, range.size);
+
+        if (sheet.defaultWidth == 0) {
+            // Keep dates and ordinary labels readable when the writer left widths unset.
+            // Estimate on the worker so opening a sheet never measures every cell in Qt.
+            const auto saved = sheet.widths;
+            for (auto [position, entry] : std::as_const(sheet.cells).asKeyValueRange()) {
+                const int column = position.second;
+                if (saved.contains(column))
+                    continue;
+                const double needed = qMin<qsizetype>(40, entry.value.size() + 1);
+                if (needed > sheet.baseWidth && needed > sheet.widths.value(column))
+                    sheet.widths.insert(column, needed);
+            }
+        }
+
+        const double fallback = sheet.defaultWidth > 0 ? sheet.defaultWidth : sheet.baseWidth;
+
+        for (auto it = sheet.cells.cbegin(); it != sheet.cells.cend(); ++it) {
+            if (!it->text)
+                continue;
+            const auto next = std::next(it);
+            if (next != sheet.cells.cend() && next.key().first == it.key().first)
+                continue;
+            int column = it.key().second;
+            if (sheet.widths.value(column, fallback) == 0)
+                continue;
+            const int limit = qMin(16384, column + extraColumns);
+            double remaining = qMin(Spreadsheet::Cell::PreviewLength, it->value.size()) + 1;
+            while (remaining > 0 && column < limit)
+                remaining -= sheet.widths.value(column++, fallback);
+            sheet.columns = qMax(sheet.columns, column);
+        }
+        return true;
     }
 
     bool xlsx()
@@ -246,19 +297,6 @@ struct Reader {
             sheet.baseWidth = 8;
             if (!worksheet(parts[i]))
                 return false;
-            if (sheet.defaultWidth > 0 || !query.isEmpty())
-                continue;
-            // Keep dates and ordinary labels readable when the writer left widths unset.
-            // Estimate on the worker so opening a sheet never measures every cell in Qt.
-            const auto saved = sheet.widths;
-            for (auto [position, value] : std::as_const(sheet.cells).asKeyValueRange()) {
-                const int column = position.second;
-                if (saved.contains(column))
-                    continue;
-                const double needed = qMin<qsizetype>(40, value.size() + 1);
-                if (needed > sheet.baseWidth && needed > sheet.widths.value(column))
-                    sheet.widths.insert(column, needed);
-            }
         }
         return true;
     }

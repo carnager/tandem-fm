@@ -18,6 +18,7 @@ public:
     void showPreview(std::shared_ptr<const Spreadsheet> book);
 
 private:
+    class Grid;
     class Model;
     Model* model;
     QTableView* grid;

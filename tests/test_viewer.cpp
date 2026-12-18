@@ -26,6 +26,7 @@
 #include "ui/viewer/PresentationView.h"
 #include "core/OfficeArchive.h"
 #include <QTableView>
+#include <QScrollBar>
 #include <QTabBar>
 #include <QImage>
 #include <QLineEdit>
@@ -424,6 +425,64 @@ private slots:
             QVERIFY(!officeContains(path, "Unused", Qt::CaseSensitive, nullptr));
             QVERIFY(!officeContains(path, "HiddenFormula", Qt::CaseSensitive, nullptr));
         }
+    }
+
+    void spreadsheetTextOverflow()
+    {
+        QVERIFY(QDir().mkpath(P("flow/xl/_rels")));
+        QVERIFY(QDir().mkpath(P("flow/xl/worksheets")));
+        writeFile(P("flow/xl/workbook.xml"), "<workbook><sheet name='Notes' id='a'/><sheet name='Data' id='b'/></workbook>");
+        writeFile(P("flow/xl/_rels/workbook.xml.rels"),
+                  "<Relationships><Relationship Id='a' Target='worksheets/notes.xml'/>"
+                  "<Relationship Id='b' Target='worksheets/data.xml'/></Relationships>");
+        const QByteArray label = QByteArray("Read these instructions carefully. ").repeated(5);
+        writeFile(P("flow/xl/worksheets/notes.xml"),
+                  "<worksheet><sheetFormatPr defaultColWidth='11.44'/><cols><col min='1' max='1' width='12.67'/>"
+                  "<col min='2' max='16384' width='11.44'/></cols><row><c t='inlineStr'><is><t>" + label +
+                  "</t></is></c></row></worksheet>");
+        writeFile(P("flow/xl/worksheets/data.xml"),
+                  "<worksheet><cols><col min='1' max='1' width='16'/><col min='2' max='4' width='10'/></cols>"
+                  "<row><c t='inlineStr'><is><t>" + label + "</t></is></c><c r='C1'><v>1</v></c>"
+                  "<c r='D1'><v>2</v></c></row><row><c r='C2'><v>1</v></c><c r='D2'><v>2</v></c></row></worksheet>");
+        PackJob pack({P("flow/xl")}, P("flow.zip"));
+        QSignalSpy done(&pack, &Job::finished);
+        pack.start();
+        QVERIFY(done.wait(5000));
+        QVERIFY(QFile::rename(P("flow.zip"), P("flow.xlsx")));
+        auto w = open({P("flow.xlsx")});
+        w->resize(520, 400);
+        auto* grid = w->findChild<QTableView*>();
+        auto* tabs = w->findChild<QTabBar*>();
+        QVERIFY(grid && tabs);
+        grid->clearSelection();
+        grid->clearFocus();
+        const auto cell = [&](int row, int col) {
+            const QRect rect = grid->visualRect(grid->model()->index(row, col)).adjusted(3, 2, -3, -2);
+            return grid->viewport()->grab(rect).toImage();
+        };
+        const auto hasText = [](const QImage& image) {
+            for (int y = 0; y < image.height(); ++y)
+                for (int x = 0; x < image.width(); ++x)
+                    if (image.pixelColor(x, y) != theme().imageBackground)
+                        return true;
+            return false;
+        };
+        int digit = 0;
+        for (auto ch : QStringLiteral("0123456789"))
+            digit = qMax(digit, grid->fontMetrics().horizontalAdvance(ch));
+        QCOMPARE(grid->columnWidth(0), qRound(12.67 * digit));
+        QVERIFY(grid->model()->columnCount() >= 4);
+        QVERIFY(hasText(cell(0, 1)));
+        grid->horizontalScrollBar()->setValue(grid->columnWidth(0) + grid->columnWidth(1));
+        QVERIFY(grid->columnViewportPosition(0) < 0);
+        QVERIFY(hasText(cell(0, 2)));
+        tabs->setCurrentIndex(1);
+        grid->clearSelection();
+        grid->clearFocus();
+        QCOMPARE(grid->columnWidth(0), 16 * digit);
+        QVERIFY(hasText(cell(0, 1)));
+        QVERIFY(!hasText(cell(1, 1)));
+        QCOMPARE(cell(0, 2), cell(1, 2));
     }
 
     void officeDocuments()

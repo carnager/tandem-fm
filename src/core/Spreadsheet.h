@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QHash>
+#include <QMap>
 #include <QString>
 #include <QVector>
 #include <atomic>
@@ -10,9 +11,15 @@ namespace tandem {
 struct OfficeArchive;
 
 struct Spreadsheet {
+    struct Cell {
+        static constexpr qsizetype PreviewLength = 1024;
+        QString value;
+        bool text = false;
+    };
     struct Sheet {
         QString name;
-        QHash<QPair<int, int>, QString> cells;
+        // Row order lets the view find text that starts left of the viewport.
+        QMap<QPair<int, int>, Cell> cells;
         QHash<int, double> widths;
         double defaultWidth = 0;
         int baseWidth = 0; // XLSX digit count before padding
