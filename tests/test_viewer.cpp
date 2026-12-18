@@ -327,6 +327,9 @@ private slots:
             QTest::keyClick(page, Qt::Key_Right);
             QCOMPARE(tabs->currentIndex(), 1);
             QTRY_COMPARE(page->grab().toImage().pixelColor(page->rect().center()), QColor(Qt::blue));
+            // The blue picture is letterboxed inside the slide.
+            const QPoint paper(page->width() / 2, tabs->y() / 10);
+            QCOMPARE(page->grab().toImage().pixelColor(paper), theme().imageBackground);
             QTest::keyClick(page, Qt::Key_Home);
             QCOMPARE(tabs->currentIndex(), 0);
             QStringList hits;

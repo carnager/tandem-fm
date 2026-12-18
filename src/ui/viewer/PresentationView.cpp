@@ -317,8 +317,8 @@ void PresentationView::render()
     current = {};
     update();
     QPointer<PresentationView> self(this);
-    mediaPool()->start([self, gen = ++generation, presentation = deck, index, font = font(), base = theme().base,
-                        text = theme().text] {
+    mediaPool()->start([self, gen = ++generation, presentation = deck, index, font = font(),
+                        base = theme().imageBackground, text = theme().documentText()] {
         auto image = renderSlide(*presentation, index, font, base, text);
         postToUi([self, gen, image = std::move(image)] {
             if (self && self->generation == gen) {
