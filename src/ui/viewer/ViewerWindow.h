@@ -16,6 +16,7 @@ class QCheckBox;
 class QLabel;
 class QLineEdit;
 class QPlainTextEdit;
+class QPushButton;
 class QShortcut;
 class QStackedWidget;
 class QTextBrowser;
@@ -29,6 +30,8 @@ class SyntaxHighlighter;
 namespace tandem {
 
 class BlockCache;
+class PresentationView;
+class SpreadsheetView;
 class DocumentPage;
 class HexView;
 
@@ -155,6 +158,7 @@ private:
     Mode m_mode = Mode::None;
     qint64 m_matchStart = -1;
     std::shared_ptr<std::atomic<bool>> m_searchCancel;
+    std::shared_ptr<std::atomic<bool>> m_conversionCancel;
 
     BlockCache* m_cache = nullptr;
     QStackedWidget* m_stack;
@@ -166,6 +170,8 @@ private:
     QList<QShortcut*> m_mediaKeys;  // ← → M: only while a video or song is shown
     QWidget* m_mediaPage;
     QLabel* m_info;
+    PresentationView* m_presentation = nullptr;
+    SpreadsheetView* m_spreadsheet = nullptr;
     DocumentPage* m_docPage;
     QTextBrowser* m_doc;
     QTreeWidget* m_list;
@@ -178,6 +184,9 @@ private:
     QLabel* m_message;
     QWidget* m_noteBox;
     QLabel* m_noteIcon;
+    QLabel* m_installCommand;
+    QPushButton* m_copyCommand;
+    QPushButton* m_retryConversion;
     QLabel* m_titleIcon;
     QFrame* m_sheet = nullptr;  // preview column: the inset surface content sits on
     // Preview column, as an inspector: type and size under the name, a

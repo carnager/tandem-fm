@@ -22,6 +22,14 @@
 #include <QTreeWidget>
 #include "core/FileOps.h"
 #include "core/Archive.h"
+#include "core/Search.h"
+#include "ui/viewer/PresentationView.h"
+#include "core/OfficeArchive.h"
+#include "core/OfficeInput.h"
+#include <QScopeGuard>
+#include <QTableView>
+#include <QScrollBar>
+#include <QTabBar>
 #include <QImage>
 #include <QLineEdit>
 #include <QPlainTextEdit>
@@ -265,6 +273,310 @@ private slots:
         QTRY_VERIFY(w->documentView()->toPlainText().startsWith("Title"));
         QTest::keyClick(w.get(), Qt::Key_1);  // the source is still there
         QTRY_VERIFY(w->textEdit()->toPlainText().startsWith("# Title"));
+    }
+
+    void presentations()
+    {
+        QVERIFY(QDir().mkpath(P("ppt/_rels")));
+        QVERIFY(QDir().mkpath(P("ppt/slides/_rels")));
+        QVERIFY(QDir().mkpath(P("ppt/media")));
+        QVERIFY(QDir().mkpath(P("Pictures")));
+        QVERIFY(QFile::copy(P("pic.png"), P("ppt/media/image.png")));
+        QVERIFY(QFile::copy(P("pic.png"), P("Pictures/slide.png")));
+        writeFile(P("ppt/presentation.xml"), "<presentation xmlns:r='urn:rel'><sldIdLst>"
+                  "<sldId id='256' r:id='a'/><sldId id='257' r:id='b'/></sldIdLst></presentation>");
+        writeFile(P("ppt/_rels/presentation.xml.rels"), "<Relationships>"
+                  "<Relationship Id='a' Target='slides/slide2.xml'/>"
+                  "<Relationship Id='b' Target='slides/slide1.xml'/></Relationships>");
+        // The second title blends into the paper. Recolouring both makes them overlap.
+        const QByteArray title = "<sp><ph type='title'/><xfrm><off x='100' y='100'/>"
+                                 "<ext cx='8500000' cy='572700'/></xfrm><p><r><rPr><solidFill>";
+        writeFile(P("ppt/slides/slide2.xml"), "<sld>" + title +
+                  "<srgbClr val='304FFE'/></solidFill></rPr><t>Spring</t></r><r><t> report</t></r></p></sp>" +
+                  title + "<srgbClr val='FAFAFA'/></solidFill></rPr><t>Old title</t></r></p></sp></sld>");
+        writeFile(P("ppt/slides/slide1.xml"), "<sld><pic><blip embed='image'/><xfrm><off x='0' y='0'/>"
+                  "<ext cx='9144000' cy='6858000'/></xfrm></pic></sld>");
+        writeFile(P("ppt/slides/_rels/slide1.xml.rels"), "<Relationships>"
+                  "<Relationship Id='image' Target='../media/image.png'/></Relationships>");
+        writeFile(P("content.xml"), "<presentation><page master-page-name='main'><frame class='title'><p>Spring <span>report</span></p>"
+                  "</frame></page><page><frame width='10in' height='7.5in'><image href='Pictures/slide.png'/>"
+                  "</frame></page></presentation>");
+        writeFile(P("styles.xml"), "<styles><page-layout name='slide'><page-layout-properties page-width='10in' "
+                  "page-height='7.5in'/></page-layout><page-layout name='notes'><page-layout-properties "
+                  "page-width='8in' page-height='11in'/></page-layout><master-page name='main' page-layout-name='slide'/>"
+                  "<master-page name='other' page-layout-name='notes'/></styles>");
+        for (bool powerPoint : {true, false}) {
+            const QString path = P(powerPoint ? "slides.PptX" : "slides.odp");
+            const QStringList sources = powerPoint ? QStringList{P("ppt")} :
+                QStringList{P("content.xml"), P("styles.xml"), P("Pictures")};
+            PackJob pack(sources, path + ".zip");
+            QSignalSpy done(&pack, &Job::finished);
+            pack.start();
+            QVERIFY(done.wait(5000));
+            QVERIFY(QFile::rename(path + ".zip", path));
+            auto result = presentationPreview(path);
+            QVERIFY2(result.presentation, qPrintable(result.error));
+            if (!powerPoint)
+                QCOMPARE(result.presentation->size, QSizeF(720, 540));
+            const auto& slides = result.presentation->slides;
+            QCOMPARE(slides.size(), 2);
+            const auto first = result.presentation->visibleSlide(0, Qt::white);
+            QCOMPARE(first.size(), 1);
+            QCOMPARE(first.first().text, "Spring report");
+            QVERIFY(first.first().title);
+            if (powerPoint) {
+                QCOMPARE(slides[0].size(), 2);
+                const auto dark = result.presentation->visibleSlide(0, Qt::black);
+                QCOMPARE(dark.size(), 1);
+                QCOMPARE(dark.first().text, "Old title");
+            }
+            QCOMPARE(slides[1].size(), 1);
+            QCOMPARE(slides[1].first().picture.size(), QSize(64, 32));
+            auto w = open({path});
+            QCOMPARE(w->kind(), PreviewKind::Presentation);
+            auto* tabs = w->findChild<QTabBar*>();
+            QVERIFY(tabs);
+            QCOMPARE(tabs->count(), 2);
+            auto* page = tabs->parentWidget();
+            QTest::keyClick(page, Qt::Key_Right);
+            QCOMPARE(tabs->currentIndex(), 1);
+            QTRY_COMPARE(page->grab().toImage().pixelColor(page->rect().center()), QColor(Qt::blue));
+            // The blue picture is letterboxed inside the slide.
+            const QPoint paper(page->width() / 2, tabs->y() / 10);
+            QCOMPARE(page->grab().toImage().pixelColor(paper), theme().imageBackground);
+            QTest::keyClick(page, Qt::Key_Home);
+            QCOMPARE(tabs->currentIndex(), 0);
+            QStringList hits;
+            QVERIFY(runSearch({m_tmp.path(), "spring report", true}, nullptr, 100,
+                              [&](const QStringList& batch) { hits += batch; }).isEmpty());
+            QVERIFY(hits.contains(QFileInfo(path).fileName()));
+            QWidget host;
+            ViewerWindow preview({path}, 0, &host, true);
+            host.show();
+            QTRY_VERIFY(preview.findChild<QTabBar*>());
+            QCOMPARE(preview.findChild<QTabBar*>()->count(), 2);
+        }
+    }
+
+    void spreadsheets()
+    {
+        QVERIFY(QDir().mkpath(P("xl/_rels")));
+        QVERIFY(QDir().mkpath(P("xl/worksheets")));
+        writeFile(P("xl/workbook.xml"), "<workbook><sheet name='Data' id='a'/><sheet name='More' id='b'/></workbook>");
+        writeFile(P("xl/_rels/workbook.xml.rels"),
+                  "<Relationships><Relationship Id='a' Target='worksheets/other.xml'/>"
+                  "<Relationship Id='b' Target='/xl/worksheets/next.xml'/></Relationships>");
+        writeFile(P("xl/sharedStrings.xml"), "<sst><si><r><t>Spring</t></r><r><t> sales</t></r></si>"
+                  "<si><t>Unused</t></si></sst>");
+        writeFile(P("xl/styles.xml"), "<styleSheet><numFmts><numFmt numFmtId='164' formatCode='yyyy-mm-dd'/>"
+                  "</numFmts><cellXfs><xf/><xf numFmtId='9'/><xf numFmtId='164'/></cellXfs></styleSheet>");
+        writeFile(P("xl/worksheets/other.xml"), "<worksheet><sheetFormatPr defaultColWidth='12.75'/>"
+                  "<cols><col min='1' max='2' width='6.375'/><col min='3' max='3' width='22.5'/>"
+                  "<col min='4' max='4' style='2'/><col min='6' max='6' hidden='1'/></cols>"
+                  "<row r='2'><c r='C2' t='s'><v>0</v></c>"
+                  "<c s='1'><f>HiddenFormula</f><v>0.42</v></c><c s='2'><v>45292</v></c>"
+                  "<c r='G2'><v>7</v></c></row></worksheet>");
+        writeFile(P("xl/worksheets/next.xml"), "<worksheet><sheetFormatPr baseColWidth='11'/>"
+                  "<row><c t='inlineStr'><is><t>Autumn</t></is></c>"
+                  "<c t='inlineStr'><is><t>Autumn forecast</t></is></c></row></worksheet>");
+        writeFile(P("content.xml"), "<spreadsheet><table name='Data'><table-row/><table-row>"
+                  "<table-cell number-columns-repeated='2'/><table-cell><p>Spring <span>sales</span></p></table-cell>"
+                  "<table-cell formula='HiddenFormula'><p>42%</p></table-cell></table-row></table>"
+                  "<table name='More'><table-row><table-cell number-columns-repeated='3'><p>Autumn</p></table-cell>"
+                  "</table-row></table></spreadsheet>");
+        for (bool excel : {true, false}) {
+            const QString path = P(excel ? "book.XlsX" : "book.ods");
+            PackJob pack({P(excel ? "xl" : "content.xml")}, path + ".zip");
+            QSignalSpy done(&pack, &Job::finished);
+            pack.start();
+            QVERIFY(done.wait(5000));
+            QVERIFY(QFile::rename(path + ".zip", path));
+            auto w = open({path});
+            QCOMPARE(w->kind(), PreviewKind::Spreadsheet);
+            auto* grid = w->findChild<QTableView*>();
+            auto* tabs = w->findChild<QTabBar*>();
+            QVERIFY(grid && tabs);
+            QCOMPARE(tabs->count(), 2);
+            QCOMPARE(tabs->tabText(0), "Data");
+            const auto paper = grid->viewport()->grab().toImage();
+            QCOMPARE(paper.pixelColor(4, grid->rowHeight(0) + 4), theme().imageBackground);
+            QVERIFY(qAbs(grid->palette().text().color().lightness() - theme().imageBackground.lightness()) > 100);
+            int digit = 0;
+            for (auto ch : QStringLiteral("0123456789"))
+                digit = qMax(digit, grid->fontMetrics().horizontalAdvance(ch));
+            if (excel) {
+                QCOMPARE(grid->columnWidth(0), qRound(6.375 * digit));
+                QCOMPARE(grid->columnWidth(1), grid->columnWidth(0));
+                QCOMPARE(grid->columnWidth(2), qRound(22.5 * digit));
+                QCOMPARE(grid->columnWidth(3), qRound(12.75 * digit));
+                QVERIFY(grid->isColumnHidden(5));
+                QCOMPARE(grid->columnWidth(6), grid->columnWidth(3));
+            }
+            QCOMPARE(grid->model()->index(1, 2).data().toString(), "Spring sales");
+            QCOMPARE(grid->model()->index(1, 3).data().toString(), "42%");
+            if (excel)
+                QCOMPARE(grid->model()->index(1, 4).data().toString(), "2024-01-01");
+            grid->setFocus();
+            QTest::keyClick(grid, Qt::Key_Tab);
+            QVERIFY(tabs->hasFocus());
+            QTest::keyClick(tabs, Qt::Key_Right);
+            if (excel) {
+                QCOMPARE(grid->columnWidth(0), 11 * digit + 5);
+                QVERIFY(grid->columnWidth(1) >= grid->fontMetrics().horizontalAdvance("Autumn forecast"));
+            }
+            QCOMPARE(grid->model()->index(0, excel ? 0 : 2).data().toString(), "Autumn");
+            QStringList hits;
+            QVERIFY(runSearch({m_tmp.path(), "spring sales", true}, nullptr, 100,
+                              [&](const QStringList& batch) { hits += batch; }).isEmpty());
+            QVERIFY(hits.contains(QFileInfo(path).fileName()));
+            QWidget host;
+            ViewerWindow preview({path}, 0, &host, true);
+            host.show();
+            QTRY_VERIFY(preview.findChild<QTableView*>());
+            QCOMPARE(preview.findChild<QTableView*>()->model()->index(1, 2).data().toString(), "Spring sales");
+            QVERIFY(officeContains(path, "Autumn", Qt::CaseSensitive, nullptr));
+            QVERIFY(!officeContains(path, "Unused", Qt::CaseSensitive, nullptr));
+            QVERIFY(!officeContains(path, "HiddenFormula", Qt::CaseSensitive, nullptr));
+        }
+    }
+
+    void spreadsheetTextOverflow()
+    {
+        QVERIFY(QDir().mkpath(P("flow/xl/_rels")));
+        QVERIFY(QDir().mkpath(P("flow/xl/worksheets")));
+        writeFile(P("flow/xl/workbook.xml"), "<workbook><sheet name='Notes' id='a'/><sheet name='Data' id='b'/></workbook>");
+        writeFile(P("flow/xl/_rels/workbook.xml.rels"),
+                  "<Relationships><Relationship Id='a' Target='worksheets/notes.xml'/>"
+                  "<Relationship Id='b' Target='worksheets/data.xml'/></Relationships>");
+        const QByteArray label = QByteArray("Read these instructions carefully. ").repeated(5);
+        writeFile(P("flow/xl/worksheets/notes.xml"),
+                  "<worksheet><sheetFormatPr defaultColWidth='11.44'/><cols><col min='1' max='1' width='12.67'/>"
+                  "<col min='2' max='16384' width='11.44'/></cols><row><c t='inlineStr'><is><t>" + label +
+                  "</t></is></c></row></worksheet>");
+        writeFile(P("flow/xl/worksheets/data.xml"),
+                  "<worksheet><cols><col min='1' max='1' width='16'/><col min='2' max='4' width='10'/></cols>"
+                  "<row><c t='inlineStr'><is><t>" + label + "</t></is></c><c r='C1'><v>1</v></c>"
+                  "<c r='D1'><v>2</v></c></row><row><c r='C2'><v>1</v></c><c r='D2'><v>2</v></c></row></worksheet>");
+        PackJob pack({P("flow/xl")}, P("flow.zip"));
+        QSignalSpy done(&pack, &Job::finished);
+        pack.start();
+        QVERIFY(done.wait(5000));
+        QVERIFY(QFile::rename(P("flow.zip"), P("flow.xlsx")));
+        auto w = open({P("flow.xlsx")});
+        w->resize(520, 400);
+        auto* grid = w->findChild<QTableView*>();
+        auto* tabs = w->findChild<QTabBar*>();
+        QVERIFY(grid && tabs);
+        grid->clearSelection();
+        grid->clearFocus();
+        const auto cell = [&](int row, int col) {
+            const QRect rect = grid->visualRect(grid->model()->index(row, col)).adjusted(3, 2, -3, -2);
+            return grid->viewport()->grab(rect).toImage();
+        };
+        const auto hasText = [](const QImage& image) {
+            for (int y = 0; y < image.height(); ++y)
+                for (int x = 0; x < image.width(); ++x)
+                    if (image.pixelColor(x, y) != theme().imageBackground)
+                        return true;
+            return false;
+        };
+        int digit = 0;
+        for (auto ch : QStringLiteral("0123456789"))
+            digit = qMax(digit, grid->fontMetrics().horizontalAdvance(ch));
+        QCOMPARE(grid->columnWidth(0), qRound(12.67 * digit));
+        QVERIFY(grid->model()->columnCount() >= 4);
+        QVERIFY(hasText(cell(0, 1)));
+        grid->horizontalScrollBar()->setValue(grid->columnWidth(0) + grid->columnWidth(1));
+        QVERIFY(grid->columnViewportPosition(0) < 0);
+        QVERIFY(hasText(cell(0, 2)));
+        tabs->setCurrentIndex(1);
+        grid->clearSelection();
+        grid->clearFocus();
+        QCOMPARE(grid->columnWidth(0), 16 * digit);
+        QVERIFY(hasText(cell(0, 1)));
+        QVERIFY(!hasText(cell(1, 1)));
+        QCOMPARE(cell(0, 2), cell(1, 2));
+    }
+
+    void legacyOffice()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const auto bin = tmp.filePath("bin");
+        const auto root = tmp.filePath("files");
+        QVERIFY(QDir().mkpath(bin));
+        QVERIFY(QDir().mkpath(root));
+        QVERIFY(QDir().mkpath(tmp.filePath("word")));
+        const auto source = root + "/Annual report.DoC";
+        writeFile(source, "original");
+        writeFile(tmp.filePath("word/document.xml"),
+                  "<document><body><p><r><t>Spring report</t></r></p></body></document>");
+        PackJob pack({tmp.filePath("word")}, source + ".zip");
+        QSignalSpy done(&pack, &Job::finished);
+        pack.start();
+        QVERIFY(done.wait(5000));
+
+        QVERIFY(QFile::link(QStandardPaths::findExecutable("grep"), bin + "/grep"));
+        QMap<QByteArray, QByteArray> saved;
+        for (auto key : {"HOME", "PATH", "UV_TOOL_BIN_DIR", "PIPX_BIN_DIR", "XDG_BIN_HOME", "XDG_DATA_HOME"}) {
+            saved.insert(key, qgetenv(key));
+            qputenv(key, QFile::encodeName(tmp.path()));
+        }
+        auto restore = qScopeGuard([&] {
+            for (auto it = saved.cbegin(); it != saved.cend(); ++it)
+                if (it.value().isNull())
+                    qunsetenv(it.key().constData());
+                else
+                    qputenv(it.key().constData(), it.value());
+        });
+        qputenv("PATH", QFile::encodeName(bin));
+        qputenv("XDG_DATA_HOME", QFile::encodeName(tmp.filePath("share")));
+        auto script = [&](const QString& name, const QByteArray& body) {
+            writeFile(name, "#!/bin/sh\n" + body + "\n");
+            QVERIFY(QFile::setPermissions(name, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        };
+        script(bin + "/pip", "exit 0");
+        script(bin + "/uv", "exit 1");
+        QVERIFY(OfficeInput(source, OfficeArchive::Preview, nullptr).installCommand.isEmpty());
+        script(bin + "/pipx", "test \"$*\" = --version");
+        QCOMPARE(OfficeInput("book.XLS", OfficeArchive::Preview, nullptr).installCommand, "pipx install msxls2xlsx");
+        script(bin + "/uv", "echo probe > probe; test \"$*\" = 'tool --help'");
+        QVERIFY(!officeContains(source, "spring", Qt::CaseInsensitive, nullptr));
+        QVERIFY(!QFile::exists(tmp.filePath("probe")));
+        QCOMPARE(OfficeInput("slides.Ppt", OfficeArchive::Preview, nullptr).installCommand, "uv tool install ppt2pptx");
+
+        QVERIFY(QFile::rename(bin + "/uv", tmp.filePath("uv")));
+        QCOMPARE(OfficeInput(source, OfficeArchive::Preview, nullptr).installCommand,
+                 "'" + tmp.filePath("uv") + "' tool install msdoc2docx");
+        QVERIFY(QFile::rename(tmp.filePath("uv"), bin + "/uv"));
+        auto w = open({source});
+        auto* copy = w->findChild<QPushButton*>("copyInstallCommand");
+        auto* retry = w->findChild<QPushButton*>("retryConversion");
+        QVERIFY(copy && retry);
+        QTRY_VERIFY(copy->isVisible() && retry->isVisible());
+        copy->click();
+        QCOMPARE(QGuiApplication::clipboard()->text(), "uv tool install msdoc2docx");
+
+        // Simulate installing outside PATH while the viewer stays open.
+        script(tmp.filePath("doc2docx"), "test \"$2\" = -o || exit 1\necho \"$3\" > \"$1.log\"\n/bin/cp \"$1.zip\" \"$3\"");
+        retry->click();
+        QTRY_VERIFY(w->documentView()->isVisible());
+        QVERIFY(w->documentView()->toPlainText().contains("Spring report"));
+        QVERIFY(!copy->isVisible() && !retry->isVisible());
+        QFile log(source + ".log");
+        QVERIFY(log.open(QIODevice::ReadOnly));
+        const auto output = QString::fromUtf8(log.readAll().trimmed());
+        QVERIFY(output.endsWith(".docx"));
+        QVERIFY(!QFileInfo(output).dir().exists());
+        QFile original(source);
+        QVERIFY(original.open(QIODevice::ReadOnly));
+        QCOMPARE(original.readAll(), "original");
+        QStringList hits;
+        QVERIFY(runSearch({root, "spring report", true}, nullptr, 100,
+                          [&](const QStringList& batch) { hits += batch; }).isEmpty());
+        QVERIFY(hits.contains("Annual report.DoC"));
+        std::atomic<bool> cancelled{true};
+        QVERIFY(OfficeInput(source, OfficeArchive::Preview, &cancelled).path.isEmpty());
     }
 
     void officeDocuments()

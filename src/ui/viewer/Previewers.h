@@ -12,11 +12,12 @@
 #include <QThreadPool>
 #include <QUrl>
 
+#include <atomic>
 #include <memory>
 
 namespace tandem {
 
-enum class PreviewKind { Text, Binary, Json, Markdown, Document, Image, Pdf, Video, Audio, Font, Folder, Archive, Special };
+enum class PreviewKind { Text, Binary, Json, Markdown, Document, Presentation, Spreadsheet, Image, Pdf, Video, Audio, Font, Folder, Archive, Special };
 
 // What a file is, for viewing. Name and content based; no extra disk access.
 PreviewKind classifyPreview(const QString& path, const QString& mimeName, bool isDir, bool isSpecial,
@@ -30,6 +31,8 @@ struct RichPreview {
     QString info;        // one or more lines shown under the image
     QString markdown;    // Markdown source to render
     std::shared_ptr<const struct OfficeDocument> office;
+    std::shared_ptr<const struct Presentation> presentation;
+    std::shared_ptr<const struct Spreadsheet> spreadsheet;
     QHash<QUrl, QImage> pictures;
     QByteArray fontData; // font file contents (rendered on the UI thread)
     struct Item {
@@ -40,12 +43,15 @@ struct RichPreview {
     };
     QList<Item> items;   // folder or archive contents
     QString error;
+    QString installCommand;
+    bool retryConversion = false;
 };
 
 // Blocking: runs on the media pool. maxSize limits decoded pictures (the
 // preview column doesn't need a 50-megapixel image); invalid = full size.
 RichPreview officePreview(const QString& path);
-RichPreview produceRichPreview(const QString& path, PreviewKind kind, QSize maxSize);
+RichPreview produceRichPreview(const QString& path, PreviewKind kind, QSize maxSize,
+                               const std::atomic<bool>* cancel = nullptr);
 // UI thread only (fonts and painting): a sample sheet for a font file.
 QImage renderFontSample(const QByteArray& fontData, QString* familyOut);
 

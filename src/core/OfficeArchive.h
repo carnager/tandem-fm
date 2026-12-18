@@ -6,8 +6,12 @@
 
 namespace tandem {
 
-// DOCX and ODT are ZIP packages. The main XML part can have a nonstandard name.
+// Office documents are ZIP packages. The main XML part can have a nonstandard name.
 struct OfficeArchive {
+    bool presentation = false;
+    bool pptx = false;
+    bool spreadsheet = false;
+    bool xlsx = false;
     bool word = false;
     QString name;
     QHash<QString, QByteArray> parts;

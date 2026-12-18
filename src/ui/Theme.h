@@ -31,6 +31,7 @@ struct Theme {
     QFont listFont;     // file list
     QFont numberFont;   // tabular digits for sizes and dates
 
+    QColor documentText() const;
     QString css(const QString& tmpl) const;  // replaces @window, @accent, ...
     // A row under the mouse (@hover): the selection's colour, half as strong.
     QColor hover() const

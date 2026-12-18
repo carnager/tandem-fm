@@ -141,18 +141,22 @@ static QString rgba(const QColor& c)
     return QStringLiteral("rgba(%1,%2,%3,%4)").arg(c.red()).arg(c.green()).arg(c.blue()).arg(c.alphaF(), 0, 'f', 3);
 }
 
+QColor Theme::documentText() const
+{
+    // Document paper can be light even in a dark theme.
+    const int paper = qGray(imageBackground.rgb());
+    return qAbs(qGray(text.rgb()) - paper) >= qAbs(qGray(base.rgb()) - paper) ? text : base;
+}
+
 QString Theme::css(const QString& tmpl) const
 {
     QString s = tmpl;
-    // Document paper can be light even in a dark theme.
-    const int paper = qGray(imageBackground.rgb());
-    const QColor documentText = qAbs(qGray(text.rgb()) - paper) >= qAbs(qGray(base.rgb()) - paper) ? text : base;
     const std::pair<const char*, QColor> vars[] = {
         {"@window", window},   {"@base", base},         {"@altBase", altBase},     {"@text", text},
         {"@dimText", dimText}, {"@accentText", accentText}, {"@accent", accent},   {"@border", border},
         {"@headerActive", headerActive}, {"@header", header}, {"@error", error},    {"@success", success},
         {"@mark", mark},       {"@control", control},       {"@cursorActive", cursorActive},
-        {"@hover", hover()}, {"@imageBackground", imageBackground}, {"@documentText", documentText},
+        {"@hover", hover()}, {"@imageBackground", imageBackground}, {"@documentText", documentText()},
     };
     for (const auto& [name, color] : vars)
         s.replace(QLatin1String(name), rgba(color));

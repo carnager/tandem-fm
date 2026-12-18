@@ -17,7 +17,7 @@ copying in the background, and talks to SFTP and SMB servers on its own.
 - Copy, move and delete in the background, with queues, pause and undo
 - SFTP (jump hosts included) and SMB built in, other protocols through GVfs
 - Archives you can open like folders and update
-- A viewer and previews for text, images, PDF, Markdown, DOCX, ODT, video and music
+- A viewer and previews for text, images, PDF, Markdown, DOCX, ODT, XLSX, ODS, PPTX, ODP, video and music
 - Batch rename with a live preview, folder sync, duplicate finder, disk usage,
   checksums, permissions and ACLs
 - Themes, rebindable keys, optional vim-style keys, and [plugins](docs/plugins.md)
@@ -51,11 +51,17 @@ Anywhere else, [build from source](#build-from-source).
 | F7 / F8 | New folder / move to trash |
 | F2 | Rename |
 | Ctrl+F | Filter the folder |
-| Alt+F7 | Search file contents, including text in DOCX and ODT documents |
+| Alt+F7 | Search file contents, including text in DOCX, ODT, XLSX, ODS, PPTX and ODP files |
 | Ctrl+J | Jump to a folder you've visited |
 | Ctrl+Shift+P | Command palette |
 
 F1 lists every key. Ctrl+, opens the settings, where you can change them.
+
+XLSX and ODS previews have a read-only grid and tabs for switching sheets.
+Formulas show their last saved results. Tandem does not recalculate them.
+
+PPTX and ODP previews show slide text and embedded pictures. Use the arrow
+keys to move between slides. Slide layouts are approximate.
 
 For DOCX and ODT, F3 shows a continuous sheet with the document’s margins.
 Use W to fit the window width, + and − to zoom, and 0 to reset. The preview
@@ -64,6 +70,20 @@ reference to jump to the notes at the end, then click its label to return.
 Tandem shows header and footer text once and marks explicit page breaks.
 Fonts depend on what’s installed, and automatic pagination can differ from
 your office application.
+
+For older DOC, XLS and PPT files, F3 and the preview panel use optional
+converters. Open a file to copy the suggested command, run it in a terminal
+and choose **Retry**. Tandem prefers uv and falls back to pipx. It never
+installs anything itself.
+
+| Format | Install with uv | Install with pipx |
+| --- | --- | --- |
+| DOC | `uv tool install msdoc2docx` | `pipx install msdoc2docx` |
+| XLS | `uv tool install msxls2xlsx` | `pipx install msxls2xlsx` |
+| PPT | `uv tool install ppt2pptx` | `pipx install ppt2pptx` |
+
+Alt+F7 also uses installed converters and skips formats without one.
+Tandem removes the temporary converted file after reading it.
 
 ## Build from source
 

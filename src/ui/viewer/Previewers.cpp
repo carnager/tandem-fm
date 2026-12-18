@@ -3,6 +3,9 @@
 #include "core/DirLister.h"
 
 #include "core/Archive.h"
+#include "core/OfficeInput.h"
+#include "ui/viewer/PresentationView.h"
+#include "ui/viewer/SpreadsheetView.h"
 #include "core/DirLister.h"
 #include "core/Util.h"
 #include "ui/Theme.h"
@@ -154,9 +157,15 @@ PreviewKind classifyPreview(const QString& path, const QString& mime, bool isDir
     if (mime.startsWith(QLatin1String("font/")) || mime == QLatin1String("application/x-font-ttf") ||
         mime == QLatin1String("application/x-font-otf") || mime == QLatin1String("application/vnd.ms-opentype"))
         return PreviewKind::Font;
-    if (path.endsWith(QLatin1String(".docx"), Qt::CaseInsensitive) ||
+    if (path.endsWith(u".doc", Qt::CaseInsensitive) || path.endsWith(u".docx", Qt::CaseInsensitive) ||
         path.endsWith(QLatin1String(".odt"), Qt::CaseInsensitive))
         return PreviewKind::Document;
+    if (path.endsWith(u".ppt", Qt::CaseInsensitive) || path.endsWith(u".pptx", Qt::CaseInsensitive) ||
+        path.endsWith(u".odp", Qt::CaseInsensitive))
+        return PreviewKind::Presentation;
+    if (path.endsWith(u".xls", Qt::CaseInsensitive) || path.endsWith(u".xlsx", Qt::CaseInsensitive) ||
+        path.endsWith(u".ods", Qt::CaseInsensitive))
+        return PreviewKind::Spreadsheet;
     if (isReadableImage(path, mime))
         return PreviewKind::Image;
     if (mime == QLatin1String("text/markdown"))
@@ -174,6 +183,8 @@ bool hasRichView(PreviewKind k)
     case PreviewKind::Video:
     case PreviewKind::Audio:
     case PreviewKind::Font:
+    case PreviewKind::Presentation:
+    case PreviewKind::Spreadsheet:
     case PreviewKind::Document:
     case PreviewKind::Markdown:
     case PreviewKind::Folder:
@@ -192,6 +203,8 @@ QString richViewLabel(PreviewKind k)
     case PreviewKind::Video: return QObject::tr("Video");
     case PreviewKind::Audio: return QObject::tr("Audio");
     case PreviewKind::Font: return QObject::tr("Font");
+    case PreviewKind::Presentation:
+    case PreviewKind::Spreadsheet:
     case PreviewKind::Document:
     case PreviewKind::Markdown: return QObject::tr("Rendered");
     case PreviewKind::Folder:
@@ -200,7 +213,8 @@ QString richViewLabel(PreviewKind k)
     }
 }
 
-RichPreview produceRichPreview(const QString& path, PreviewKind kind, QSize maxSize)
+RichPreview produceRichPreview(const QString& path, PreviewKind kind, QSize maxSize,
+                               const std::atomic<bool>* cancel)
 {
     RichPreview r;
     const int maxWidth = maxSize.isValid() ? maxSize.width() : 1920;
@@ -316,7 +330,24 @@ RichPreview produceRichPreview(const QString& path, PreviewKind kind, QSize maxS
     }
 
     case PreviewKind::Document:
-        return officePreview(path);
+    case PreviewKind::Presentation:
+    case PreviewKind::Spreadsheet: {
+        const OfficeInput input(path, OfficeArchive::Preview, cancel);
+        if (input.path.isEmpty()) {
+            r.error = input.error;
+            r.installCommand = input.installCommand;
+            r.retryConversion = true;
+            return r;
+        }
+        if (kind == PreviewKind::Presentation)
+            r = presentationPreview(input.path);
+        else if (kind == PreviewKind::Spreadsheet)
+            r = spreadsheetPreview(input.path);
+        else
+            r = officePreview(input.path);
+        r.retryConversion = input.path != path && !r.error.isEmpty();
+        return r;
+    }
     case PreviewKind::Markdown: {
         QFile f(path);
         if (!f.open(QIODevice::ReadOnly))
