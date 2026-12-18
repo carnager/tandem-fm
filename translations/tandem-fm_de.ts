@@ -901,6 +901,26 @@
         <source>Only part of this workbook is shown.</source>
         <translation>Nur ein Teil dieser Arbeitsmappe wird angezeigt.</translation>
     </message>
+    <message>
+        <source>To preview %1 files, run this command in a terminal, then retry.</source>
+        <translation>Um %1-Dateien anzuzeigen, führe diesen Befehl im Terminal aus und versuche es erneut.</translation>
+    </message>
+    <message>
+        <source>To preview %1 files, install uv with your package manager, then retry.</source>
+        <translation>Um %1-Dateien anzuzeigen, installiere uv über deine Paketverwaltung und versuche es erneut.</translation>
+    </message>
+    <message>
+        <source>Could not create a temporary folder for the preview.</source>
+        <translation>Für die Vorschau konnte kein temporärer Ordner erstellt werden.</translation>
+    </message>
+    <message>
+        <source>The preview took too long.</source>
+        <translation>Die Vorschau hat zu lange gedauert.</translation>
+    </message>
+    <message>
+        <source>%1 could not convert this file. It may be damaged or password-protected.</source>
+        <translation>%1 konnte diese Datei nicht umwandeln. Sie ist möglicherweise beschädigt oder passwortgeschützt.</translation>
+    </message>
 </context>
 <context>
     <name>SettingsDialog</name>
@@ -6766,6 +6786,18 @@ F3 lädt es herunter und öffnet es</translation>
     <message>
         <source>Everything about the file (%1)</source>
         <translation>Alles über die Datei (%1)</translation>
+    </message>
+    <message>
+        <source>Copy command</source>
+        <translation>Befehl kopieren</translation>
+    </message>
+    <message>
+        <source>Command copied</source>
+        <translation>Befehl kopiert</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Erneut versuchen</translation>
     </message>
     <message>
         <source>%1: hide</source>

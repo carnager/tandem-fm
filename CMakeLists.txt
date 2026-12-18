@@ -46,6 +46,7 @@ add_library(tandem_core STATIC
   src/core/Search.h src/core/Search.cpp
   src/core/Spreadsheet.h src/core/Spreadsheet.cpp
   src/core/OfficeArchive.h src/core/OfficeArchive.cpp
+  src/core/OfficeInput.h src/core/OfficeInput.cpp
   src/core/FolderCompare.h src/core/FolderCompare.cpp
   src/core/Remote.h src/core/Remote.cpp
   src/core/Servers.h src/core/Servers.cpp

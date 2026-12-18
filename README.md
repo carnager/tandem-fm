@@ -71,6 +71,20 @@ Tandem shows header and footer text once and marks explicit page breaks.
 Fonts depend on what’s installed, and automatic pagination can differ from
 your office application.
 
+For older DOC, XLS and PPT files, F3 and the preview panel use optional
+converters. Open a file to copy the suggested command, run it in a terminal
+and choose **Retry**. Tandem prefers uv and falls back to pipx. It never
+installs anything itself.
+
+| Format | Install with uv | Install with pipx |
+| --- | --- | --- |
+| DOC | `uv tool install msdoc2docx` | `pipx install msdoc2docx` |
+| XLS | `uv tool install msxls2xlsx` | `pipx install msxls2xlsx` |
+| PPT | `uv tool install ppt2pptx` | `pipx install ppt2pptx` |
+
+Alt+F7 also uses installed converters and skips formats without one.
+Tandem removes the temporary converted file after reading it.
+
 ## Build from source
 
 You need a C++20 compiler, CMake 3.24+, Ninja, Qt 6.5+ (Core, Gui, Widgets,

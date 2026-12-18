@@ -1,5 +1,6 @@
 #include "core/OfficeArchive.h"
 
+#include "core/OfficeInput.h"
 #include "core/Spreadsheet.h"
 #include "core/Util.h"
 
@@ -192,7 +193,10 @@ OfficeArchive OfficeArchive::read(const QString& path, Purpose purpose, const st
 
 bool officeContains(const QString& path, const QString& query, Qt::CaseSensitivity cs, const std::atomic<bool>* cancel)
 {
-    const auto doc = OfficeArchive::read(path, OfficeArchive::Search, cancel);
+    const OfficeInput input(path, OfficeArchive::Search, cancel);
+    if (input.path.isEmpty())
+        return false;
+    const auto doc = OfficeArchive::read(input.path, OfficeArchive::Search, cancel);
     if (!doc.parts.contains(doc.name))
         return false;
     if (doc.pptx) {

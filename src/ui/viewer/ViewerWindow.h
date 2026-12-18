@@ -16,6 +16,7 @@ class QCheckBox;
 class QLabel;
 class QLineEdit;
 class QPlainTextEdit;
+class QPushButton;
 class QShortcut;
 class QStackedWidget;
 class QTextBrowser;
@@ -157,6 +158,7 @@ private:
     Mode m_mode = Mode::None;
     qint64 m_matchStart = -1;
     std::shared_ptr<std::atomic<bool>> m_searchCancel;
+    std::shared_ptr<std::atomic<bool>> m_conversionCancel;
 
     BlockCache* m_cache = nullptr;
     QStackedWidget* m_stack;
@@ -182,6 +184,9 @@ private:
     QLabel* m_message;
     QWidget* m_noteBox;
     QLabel* m_noteIcon;
+    QLabel* m_installCommand;
+    QPushButton* m_copyCommand;
+    QPushButton* m_retryConversion;
     QLabel* m_titleIcon;
     QFrame* m_sheet = nullptr;  // preview column: the inset surface content sits on
     // Preview column, as an inspector: type and size under the name, a

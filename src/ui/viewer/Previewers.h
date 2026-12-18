@@ -12,6 +12,7 @@
 #include <QThreadPool>
 #include <QUrl>
 
+#include <atomic>
 #include <memory>
 
 namespace tandem {
@@ -42,12 +43,15 @@ struct RichPreview {
     };
     QList<Item> items;   // folder or archive contents
     QString error;
+    QString installCommand;
+    bool retryConversion = false;
 };
 
 // Blocking: runs on the media pool. maxSize limits decoded pictures (the
 // preview column doesn't need a 50-megapixel image); invalid = full size.
 RichPreview officePreview(const QString& path);
-RichPreview produceRichPreview(const QString& path, PreviewKind kind, QSize maxSize);
+RichPreview produceRichPreview(const QString& path, PreviewKind kind, QSize maxSize,
+                               const std::atomic<bool>* cancel = nullptr);
 // UI thread only (fonts and painting): a sample sheet for a font file.
 QImage renderFontSample(const QByteArray& fontData, QString* familyOut);
 

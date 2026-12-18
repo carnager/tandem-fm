@@ -191,22 +191,22 @@ QString runSearch(const SearchSpec& spec, const std::atomic<bool>* cancel, int l
     const auto matchesDocument = [&](const QString& name) {
         return officeContains(joinPath(spec.root, name), spec.query, cs, cancel);
     };
-    const QString docx = QStringLiteral("*.[dD][oO][cC][xX]");
-    const QString odt = QStringLiteral("*.[oO][dD][tT]");
-    const QString pptx = QStringLiteral("*.[pP][pP][tT][xX]");
-    const QString odp = QStringLiteral("*.[oO][dD][pP]");
-    const QString xlsx = QStringLiteral("*.[xX][lL][sS][xX]");
-    const QString ods = QStringLiteral("*.[oO][dD][sS]");
+    const QStringList extensions{QStringLiteral("doc"), QStringLiteral("docx"), QStringLiteral("odt"),
+                                 QStringLiteral("xls"), QStringLiteral("xlsx"), QStringLiteral("ods"),
+                                 QStringLiteral("ppt"), QStringLiteral("pptx"), QStringLiteral("odp")};
+    QStringList patterns;
+    for (const QString& extension : extensions) {
+        QString pattern = QStringLiteral("*.");
+        for (const auto c : extension)
+            pattern += QStringLiteral("[%1%2]").arg(c).arg(c.toUpper());
+        patterns << pattern;
+    }
     if (!rg.isEmpty()) {
         // Type filters preserve ignore rules. Positive --glob patterns would
         // also include documents the user explicitly ignored.
-        QStringList common{QStringLiteral("--null"), QStringLiteral("--no-messages"),
-                           QStringLiteral("--type-add"), QStringLiteral("officefiles:") + docx,
-                           QStringLiteral("--type-add"), QStringLiteral("officefiles:") + odt,
-                           QStringLiteral("--type-add"), QStringLiteral("officefiles:") + pptx,
-                           QStringLiteral("--type-add"), QStringLiteral("officefiles:") + odp,
-                           QStringLiteral("--type-add"), QStringLiteral("officefiles:") + xlsx,
-                           QStringLiteral("--type-add"), QStringLiteral("officefiles:") + ods};
+        QStringList common{QStringLiteral("--null"), QStringLiteral("--no-messages")};
+        for (const auto& pattern : patterns)
+            common << QStringLiteral("--type-add") << QStringLiteral("officefiles:") + pattern;
         if (spec.all)
             common << QStringLiteral("--hidden") << QStringLiteral("--no-ignore");
         auto args = common;
@@ -226,10 +226,9 @@ QString runSearch(const SearchSpec& spec, const std::atomic<bool>* cancel, int l
                           });
     }
 
-    QStringList args{QStringLiteral("-rlIF"), QStringLiteral("--null"),
-                     QStringLiteral("--exclude=") + docx, QStringLiteral("--exclude=") + odt,
-                     QStringLiteral("--exclude=") + pptx, QStringLiteral("--exclude=") + odp,
-                     QStringLiteral("--exclude=") + xlsx, QStringLiteral("--exclude=") + ods};
+    QStringList args{QStringLiteral("-rlIF"), QStringLiteral("--null")};
+    for (const auto& pattern : patterns)
+        args << QStringLiteral("--exclude=") + pattern;
     if (cs == Qt::CaseInsensitive)
         args << QStringLiteral("-i");
     if (!spec.all)
@@ -257,12 +256,7 @@ QString runSearch(const SearchSpec& spec, const std::atomic<bool>* cancel, int l
         if (cancel && cancel->load())
             return {};
         const QString path = it.next();
-        if (!path.endsWith(QLatin1String(".docx"), Qt::CaseInsensitive) &&
-            !path.endsWith(QLatin1String(".pptx"), Qt::CaseInsensitive) &&
-            !path.endsWith(QLatin1String(".odp"), Qt::CaseInsensitive) &&
-            !path.endsWith(QLatin1String(".xlsx"), Qt::CaseInsensitive) &&
-            !path.endsWith(QLatin1String(".ods"), Qt::CaseInsensitive) &&
-            !path.endsWith(QLatin1String(".odt"), Qt::CaseInsensitive))
+        if (!extensions.contains(QFileInfo(path).suffix(), Qt::CaseInsensitive))
             continue;
         const QString name = root.relativeFilePath(path);
         if (matchesDocument(name)) {

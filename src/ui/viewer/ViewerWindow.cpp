@@ -595,6 +595,27 @@ ViewerWindow::ViewerWindow(const QStringList& files, int index, QWidget* parent,
     setThemeStyle(m_message, QStringLiteral("color: @dimText; padding: 8px 24px;"));
     nl->addWidget(m_noteIcon);
     nl->addWidget(m_message);
+    m_installCommand = new QLabel(m_noteBox);
+    m_installCommand->setTextFormat(Qt::PlainText);
+    m_installCommand->setAlignment(Qt::AlignCenter);
+    m_installCommand->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    m_installCommand->setFont(mono);
+    m_installCommand->setWordWrap(true);
+    nl->addWidget(m_installCommand);
+    m_copyCommand = new QPushButton(tr("Copy command"), m_noteBox);
+    m_copyCommand->setObjectName(QStringLiteral("copyInstallCommand"));
+    connect(m_copyCommand, &QPushButton::clicked, this, [this] {
+        QGuiApplication::clipboard()->setText(m_installCommand->text());
+        flashStatus(tr("Command copied"));
+    });
+    m_retryConversion = new QPushButton(tr("Retry"), m_noteBox);
+    m_retryConversion->setObjectName(QStringLiteral("retryConversion"));
+    connect(m_retryConversion, &QPushButton::clicked, this, [this] { setMode(Mode::Image); });
+    m_installCommand->hide();
+    m_copyCommand->hide();
+    m_retryConversion->hide();
+    nl->addWidget(m_copyCommand, 0, Qt::AlignHCenter);
+    nl->addWidget(m_retryConversion, 0, Qt::AlignHCenter);
     nl->addStretch(1);
     for (QWidget* w : {static_cast<QWidget*>(m_text), static_cast<QWidget*>(m_big), static_cast<QWidget*>(m_hex),
                        m_mediaPage, static_cast<QWidget*>(m_docPage),
@@ -760,6 +781,8 @@ ViewerWindow::ViewerWindow(const QStringList& files, int index, QWidget* parent,
 
 ViewerWindow::~ViewerWindow()
 {
+    if (m_conversionCancel)
+        m_conversionCancel->store(true);
     if (m_searchCancel)
         m_searchCancel->store(true);
 }
@@ -1004,6 +1027,8 @@ void ViewerWindow::scrollPage(int direction)
 
 void ViewerWindow::showNote(const QString& text)
 {
+    if (m_conversionCancel)
+        m_conversionCancel->store(true);
     ++m_gen;
     m_index = -1;
     m_path.clear();
@@ -1042,6 +1067,8 @@ void ViewerWindow::openIndex(int index)
         return;
     m_index = index;
     m_path = m_files[index];
+    if (m_conversionCancel)
+        m_conversionCancel->store(true);
     updateSameKindButton();
     ++m_gen;
     if (m_searchCancel)
@@ -1154,6 +1181,8 @@ void ViewerWindow::setMode(Mode mode)
         return;
     }
     m_mode = mode;
+    if (m_conversionCancel)
+        m_conversionCancel->store(true);
     updateModeButtons();
     if (mode != Mode::Image)
         m_media->pause();
@@ -1493,13 +1522,14 @@ void ViewerWindow::loadRich()
     const QSize maxSize = richMaxSize();
     QPointer<ViewerWindow> self(this);
     PreviewCache::instance().beginLoad(key);
-    mediaPool()->start([self, gen, path, kind, maxSize, key] {
-        auto result = std::make_shared<RichPreview>(produceRichPreview(path, kind, maxSize));
-        postToUi([self, gen, key, result] {
+    m_conversionCancel = std::make_shared<std::atomic<bool>>(false);
+    mediaPool()->start([self, gen, path, kind, maxSize, key, cancel = m_conversionCancel] {
+        auto result = std::make_shared<RichPreview>(produceRichPreview(path, kind, maxSize, cancel.get()));
+        postToUi([self, gen, key, result, cancel] {
             PreviewCache::instance().endLoad(key);
             if (result->error.isEmpty())
                 PreviewCache::instance().put(key, result);
-            if (self && gen == self->m_gen && self->m_mode == Mode::Image)
+            if (!cancel->load() && self && gen == self->m_gen && self->m_mode == Mode::Image)
                 self->showRich(*result);
         });
     });
@@ -1511,6 +1541,16 @@ void ViewerWindow::showRich(const RichPreview& r)
     m_imageLoaded = true;
     if (!r.error.isEmpty()) {
         showMessage(r.error);
+        if (r.retryConversion) {
+            if (!r.installCommand.isEmpty()) {
+                m_installCommand->setText(r.installCommand);
+                m_installCommand->show();
+                m_copyCommand->show();
+            }
+            m_retryConversion->show();
+            if (!m_embedded)
+                (r.installCommand.isEmpty() ? m_retryConversion : m_copyCommand)->setFocus();
+        }
         emit loaded();
         return;
     }
@@ -1622,6 +1662,9 @@ void ViewerWindow::preload(const QStringList& paths)
 void ViewerWindow::showMessage(const QString& text)
 {
     m_message->setText(text);
+    m_installCommand->hide();
+    m_copyCommand->hide();
+    m_retryConversion->hide();
     m_noteIcon->hide();
     m_stack->setCurrentWidget(m_noteBox);
     updateSheet();

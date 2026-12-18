@@ -25,6 +25,8 @@
 #include "core/Search.h"
 #include "ui/viewer/PresentationView.h"
 #include "core/OfficeArchive.h"
+#include "core/OfficeInput.h"
+#include <QScopeGuard>
 #include <QTableView>
 #include <QScrollBar>
 #include <QTabBar>
@@ -494,6 +496,87 @@ private slots:
         QVERIFY(hasText(cell(0, 1)));
         QVERIFY(!hasText(cell(1, 1)));
         QCOMPARE(cell(0, 2), cell(1, 2));
+    }
+
+    void legacyOffice()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const auto bin = tmp.filePath("bin");
+        const auto root = tmp.filePath("files");
+        QVERIFY(QDir().mkpath(bin));
+        QVERIFY(QDir().mkpath(root));
+        QVERIFY(QDir().mkpath(tmp.filePath("word")));
+        const auto source = root + "/Annual report.DoC";
+        writeFile(source, "original");
+        writeFile(tmp.filePath("word/document.xml"),
+                  "<document><body><p><r><t>Spring report</t></r></p></body></document>");
+        PackJob pack({tmp.filePath("word")}, source + ".zip");
+        QSignalSpy done(&pack, &Job::finished);
+        pack.start();
+        QVERIFY(done.wait(5000));
+
+        QVERIFY(QFile::link(QStandardPaths::findExecutable("grep"), bin + "/grep"));
+        QMap<QByteArray, QByteArray> saved;
+        for (auto key : {"HOME", "PATH", "UV_TOOL_BIN_DIR", "PIPX_BIN_DIR", "XDG_BIN_HOME", "XDG_DATA_HOME"}) {
+            saved.insert(key, qgetenv(key));
+            qputenv(key, QFile::encodeName(tmp.path()));
+        }
+        auto restore = qScopeGuard([&] {
+            for (auto it = saved.cbegin(); it != saved.cend(); ++it)
+                if (it.value().isNull())
+                    qunsetenv(it.key().constData());
+                else
+                    qputenv(it.key().constData(), it.value());
+        });
+        qputenv("PATH", QFile::encodeName(bin));
+        qputenv("XDG_DATA_HOME", QFile::encodeName(tmp.filePath("share")));
+        auto script = [&](const QString& name, const QByteArray& body) {
+            writeFile(name, "#!/bin/sh\n" + body + "\n");
+            QVERIFY(QFile::setPermissions(name, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        };
+        script(bin + "/pip", "exit 0");
+        script(bin + "/uv", "exit 1");
+        QVERIFY(OfficeInput(source, OfficeArchive::Preview, nullptr).installCommand.isEmpty());
+        script(bin + "/pipx", "test \"$*\" = --version");
+        QCOMPARE(OfficeInput("book.XLS", OfficeArchive::Preview, nullptr).installCommand, "pipx install msxls2xlsx");
+        script(bin + "/uv", "echo probe > probe; test \"$*\" = 'tool --help'");
+        QVERIFY(!officeContains(source, "spring", Qt::CaseInsensitive, nullptr));
+        QVERIFY(!QFile::exists(tmp.filePath("probe")));
+        QCOMPARE(OfficeInput("slides.Ppt", OfficeArchive::Preview, nullptr).installCommand, "uv tool install ppt2pptx");
+
+        QVERIFY(QFile::rename(bin + "/uv", tmp.filePath("uv")));
+        QCOMPARE(OfficeInput(source, OfficeArchive::Preview, nullptr).installCommand,
+                 "'" + tmp.filePath("uv") + "' tool install msdoc2docx");
+        QVERIFY(QFile::rename(tmp.filePath("uv"), bin + "/uv"));
+        auto w = open({source});
+        auto* copy = w->findChild<QPushButton*>("copyInstallCommand");
+        auto* retry = w->findChild<QPushButton*>("retryConversion");
+        QVERIFY(copy && retry);
+        QTRY_VERIFY(copy->isVisible() && retry->isVisible());
+        copy->click();
+        QCOMPARE(QGuiApplication::clipboard()->text(), "uv tool install msdoc2docx");
+
+        // Simulate installing outside PATH while the viewer stays open.
+        script(tmp.filePath("doc2docx"), "test \"$2\" = -o || exit 1\necho \"$3\" > \"$1.log\"\n/bin/cp \"$1.zip\" \"$3\"");
+        retry->click();
+        QTRY_VERIFY(w->documentView()->isVisible());
+        QVERIFY(w->documentView()->toPlainText().contains("Spring report"));
+        QVERIFY(!copy->isVisible() && !retry->isVisible());
+        QFile log(source + ".log");
+        QVERIFY(log.open(QIODevice::ReadOnly));
+        const auto output = QString::fromUtf8(log.readAll().trimmed());
+        QVERIFY(output.endsWith(".docx"));
+        QVERIFY(!QFileInfo(output).dir().exists());
+        QFile original(source);
+        QVERIFY(original.open(QIODevice::ReadOnly));
+        QCOMPARE(original.readAll(), "original");
+        QStringList hits;
+        QVERIFY(runSearch({root, "spring report", true}, nullptr, 100,
+                          [&](const QStringList& batch) { hits += batch; }).isEmpty());
+        QVERIFY(hits.contains("Annual report.DoC"));
+        std::atomic<bool> cancelled{true};
+        QVERIFY(OfficeInput(source, OfficeArchive::Preview, &cancelled).path.isEmpty());
     }
 
     void officeDocuments()
