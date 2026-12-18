@@ -893,6 +893,10 @@
         <source>Cannot preview this document. It may be damaged, encrypted or too large.</source>
         <translation>Keine Vorschau möglich. Das Dokument ist möglicherweise beschädigt, verschlüsselt oder zu groß.</translation>
     </message>
+    <message>
+        <source>Only part of this presentation is shown.</source>
+        <translation>Nur ein Teil dieser Präsentation wird angezeigt.</translation>
+    </message>
 </context>
 <context>
     <name>SettingsDialog</name>

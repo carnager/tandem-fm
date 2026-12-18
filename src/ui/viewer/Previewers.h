@@ -16,7 +16,7 @@
 
 namespace tandem {
 
-enum class PreviewKind { Text, Binary, Json, Markdown, Document, Image, Pdf, Video, Audio, Font, Folder, Archive, Special };
+enum class PreviewKind { Text, Binary, Json, Markdown, Document, Presentation, Image, Pdf, Video, Audio, Font, Folder, Archive, Special };
 
 // What a file is, for viewing. Name and content based; no extra disk access.
 PreviewKind classifyPreview(const QString& path, const QString& mimeName, bool isDir, bool isSpecial,
@@ -30,6 +30,7 @@ struct RichPreview {
     QString info;        // one or more lines shown under the image
     QString markdown;    // Markdown source to render
     std::shared_ptr<const struct OfficeDocument> office;
+    std::shared_ptr<const struct Presentation> presentation;
     QHash<QUrl, QImage> pictures;
     QByteArray fontData; // font file contents (rendered on the UI thread)
     struct Item {

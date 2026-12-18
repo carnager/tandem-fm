@@ -29,6 +29,7 @@ class SyntaxHighlighter;
 namespace tandem {
 
 class BlockCache;
+class PresentationView;
 class DocumentPage;
 class HexView;
 
@@ -166,6 +167,7 @@ private:
     QList<QShortcut*> m_mediaKeys;  // ← → M: only while a video or song is shown
     QWidget* m_mediaPage;
     QLabel* m_info;
+    PresentationView* m_presentation = nullptr;
     DocumentPage* m_docPage;
     QTextBrowser* m_doc;
     QTreeWidget* m_list;

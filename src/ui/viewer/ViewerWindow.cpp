@@ -1,4 +1,5 @@
 #include "ui/viewer/ViewerWindow.h"
+#include "ui/viewer/PresentationView.h"
 #include "ui/viewer/OfficeDocument.h"
 
 #include "ui/KeyButton.h"
@@ -1515,6 +1516,14 @@ void ViewerWindow::showRich(const RichPreview& r)
     m_richInfo = r.info;
     QWidget* page = m_mediaPage;
     switch (m_kind) {
+    case PreviewKind::Presentation:
+        if (!m_presentation) {
+            m_presentation = new PresentationView(m_stack);
+            m_stack->addWidget(m_presentation);
+        }
+        m_presentation->showPreview(r.presentation);
+        page = m_presentation;
+        break;
     case PreviewKind::Document:
     case PreviewKind::Markdown:
         m_docPage->showPreview(r);

@@ -3,6 +3,7 @@
 #include "core/DirLister.h"
 
 #include "core/Archive.h"
+#include "ui/viewer/PresentationView.h"
 #include "core/DirLister.h"
 #include "core/Util.h"
 #include "ui/Theme.h"
@@ -157,6 +158,8 @@ PreviewKind classifyPreview(const QString& path, const QString& mime, bool isDir
     if (path.endsWith(QLatin1String(".docx"), Qt::CaseInsensitive) ||
         path.endsWith(QLatin1String(".odt"), Qt::CaseInsensitive))
         return PreviewKind::Document;
+    if (path.endsWith(u".pptx", Qt::CaseInsensitive) || path.endsWith(u".odp", Qt::CaseInsensitive))
+        return PreviewKind::Presentation;
     if (isReadableImage(path, mime))
         return PreviewKind::Image;
     if (mime == QLatin1String("text/markdown"))
@@ -174,6 +177,7 @@ bool hasRichView(PreviewKind k)
     case PreviewKind::Video:
     case PreviewKind::Audio:
     case PreviewKind::Font:
+    case PreviewKind::Presentation:
     case PreviewKind::Document:
     case PreviewKind::Markdown:
     case PreviewKind::Folder:
@@ -192,6 +196,7 @@ QString richViewLabel(PreviewKind k)
     case PreviewKind::Video: return QObject::tr("Video");
     case PreviewKind::Audio: return QObject::tr("Audio");
     case PreviewKind::Font: return QObject::tr("Font");
+    case PreviewKind::Presentation:
     case PreviewKind::Document:
     case PreviewKind::Markdown: return QObject::tr("Rendered");
     case PreviewKind::Folder:
@@ -317,6 +322,8 @@ RichPreview produceRichPreview(const QString& path, PreviewKind kind, QSize maxS
 
     case PreviewKind::Document:
         return officePreview(path);
+    case PreviewKind::Presentation:
+        return presentationPreview(path);
     case PreviewKind::Markdown: {
         QFile f(path);
         if (!f.open(QIODevice::ReadOnly))

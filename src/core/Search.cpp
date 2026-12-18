@@ -193,12 +193,16 @@ QString runSearch(const SearchSpec& spec, const std::atomic<bool>* cancel, int l
     };
     const QString docx = QStringLiteral("*.[dD][oO][cC][xX]");
     const QString odt = QStringLiteral("*.[oO][dD][tT]");
+    const QString pptx = QStringLiteral("*.[pP][pP][tT][xX]");
+    const QString odp = QStringLiteral("*.[oO][dD][pP]");
     if (!rg.isEmpty()) {
         // Type filters preserve ignore rules. Positive --glob patterns would
         // also include documents the user explicitly ignored.
         QStringList common{QStringLiteral("--null"), QStringLiteral("--no-messages"),
                            QStringLiteral("--type-add"), QStringLiteral("officefiles:") + docx,
-                           QStringLiteral("--type-add"), QStringLiteral("officefiles:") + odt};
+                           QStringLiteral("--type-add"), QStringLiteral("officefiles:") + odt,
+                           QStringLiteral("--type-add"), QStringLiteral("officefiles:") + pptx,
+                           QStringLiteral("--type-add"), QStringLiteral("officefiles:") + odp};
         if (spec.all)
             common << QStringLiteral("--hidden") << QStringLiteral("--no-ignore");
         auto args = common;
@@ -219,7 +223,8 @@ QString runSearch(const SearchSpec& spec, const std::atomic<bool>* cancel, int l
     }
 
     QStringList args{QStringLiteral("-rlIF"), QStringLiteral("--null"),
-                     QStringLiteral("--exclude=") + docx, QStringLiteral("--exclude=") + odt};
+                     QStringLiteral("--exclude=") + docx, QStringLiteral("--exclude=") + odt,
+                     QStringLiteral("--exclude=") + pptx, QStringLiteral("--exclude=") + odp};
     if (cs == Qt::CaseInsensitive)
         args << QStringLiteral("-i");
     if (!spec.all)
@@ -248,6 +253,8 @@ QString runSearch(const SearchSpec& spec, const std::atomic<bool>* cancel, int l
             return {};
         const QString path = it.next();
         if (!path.endsWith(QLatin1String(".docx"), Qt::CaseInsensitive) &&
+            !path.endsWith(QLatin1String(".pptx"), Qt::CaseInsensitive) &&
+            !path.endsWith(QLatin1String(".odp"), Qt::CaseInsensitive) &&
             !path.endsWith(QLatin1String(".odt"), Qt::CaseInsensitive))
             continue;
         const QString name = root.relativeFilePath(path);

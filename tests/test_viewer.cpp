@@ -22,6 +22,9 @@
 #include <QTreeWidget>
 #include "core/FileOps.h"
 #include "core/Archive.h"
+#include "core/Search.h"
+#include "ui/viewer/PresentationView.h"
+#include <QTabBar>
 #include <QImage>
 #include <QLineEdit>
 #include <QPlainTextEdit>
@@ -265,6 +268,74 @@ private slots:
         QTRY_VERIFY(w->documentView()->toPlainText().startsWith("Title"));
         QTest::keyClick(w.get(), Qt::Key_1);  // the source is still there
         QTRY_VERIFY(w->textEdit()->toPlainText().startsWith("# Title"));
+    }
+
+    void presentations()
+    {
+        QVERIFY(QDir().mkpath(P("ppt/_rels")));
+        QVERIFY(QDir().mkpath(P("ppt/slides/_rels")));
+        QVERIFY(QDir().mkpath(P("ppt/media")));
+        QVERIFY(QDir().mkpath(P("Pictures")));
+        QVERIFY(QFile::copy(P("pic.png"), P("ppt/media/image.png")));
+        QVERIFY(QFile::copy(P("pic.png"), P("Pictures/slide.png")));
+        writeFile(P("ppt/presentation.xml"), "<presentation xmlns:r='urn:rel'><sldIdLst>"
+                  "<sldId id='256' r:id='a'/><sldId id='257' r:id='b'/></sldIdLst></presentation>");
+        writeFile(P("ppt/_rels/presentation.xml.rels"), "<Relationships>"
+                  "<Relationship Id='a' Target='slides/slide2.xml'/>"
+                  "<Relationship Id='b' Target='slides/slide1.xml'/></Relationships>");
+        writeFile(P("ppt/slides/slide2.xml"), "<sld><sp><ph type='title'/><p><r><t>Spring</t></r>"
+                  "<r><t> report</t></r></p></sp></sld>");
+        writeFile(P("ppt/slides/slide1.xml"), "<sld><pic><blip embed='image'/><xfrm><off x='0' y='0'/>"
+                  "<ext cx='9144000' cy='6858000'/></xfrm></pic></sld>");
+        writeFile(P("ppt/slides/_rels/slide1.xml.rels"), "<Relationships>"
+                  "<Relationship Id='image' Target='../media/image.png'/></Relationships>");
+        writeFile(P("content.xml"), "<presentation><page><frame class='title'><p>Spring <span>report</span></p>"
+                  "</frame></page><page><frame width='10in' height='7.5in'><image href='Pictures/slide.png'/>"
+                  "</frame></page></presentation>");
+        writeFile(P("styles.xml"), "<styles><page-layout name='slide'><page-layout-properties page-width='10in' "
+                  "page-height='7.5in'/></page-layout><page-layout name='notes'><page-layout-properties "
+                  "page-width='8in' page-height='11in'/></page-layout><master-page page-layout-name='slide'/></styles>");
+        for (bool powerPoint : {true, false}) {
+            const QString path = P(powerPoint ? "slides.PptX" : "slides.odp");
+            const QStringList sources = powerPoint ? QStringList{P("ppt")} :
+                QStringList{P("content.xml"), P("styles.xml"), P("Pictures")};
+            PackJob pack(sources, path + ".zip");
+            QSignalSpy done(&pack, &Job::finished);
+            pack.start();
+            QVERIFY(done.wait(5000));
+            QVERIFY(QFile::rename(path + ".zip", path));
+            auto result = presentationPreview(path);
+            QVERIFY2(result.presentation, qPrintable(result.error));
+            if (!powerPoint)
+                QCOMPARE(result.presentation->size, QSizeF(720, 540));
+            const auto& slides = result.presentation->slides;
+            QCOMPARE(slides.size(), 2);
+            QCOMPARE(slides[0].size(), 1);
+            QCOMPARE(slides[0].first().text, "Spring report");
+            QVERIFY(slides[0].first().title);
+            QCOMPARE(slides[1].size(), 1);
+            QCOMPARE(slides[1].first().picture.size(), QSize(64, 32));
+            auto w = open({path});
+            QCOMPARE(w->kind(), PreviewKind::Presentation);
+            auto* tabs = w->findChild<QTabBar*>();
+            QVERIFY(tabs);
+            QCOMPARE(tabs->count(), 2);
+            auto* page = tabs->parentWidget();
+            QTest::keyClick(page, Qt::Key_Right);
+            QCOMPARE(tabs->currentIndex(), 1);
+            QTRY_COMPARE(page->grab().toImage().pixelColor(page->rect().center()), QColor(Qt::blue));
+            QTest::keyClick(page, Qt::Key_Home);
+            QCOMPARE(tabs->currentIndex(), 0);
+            QStringList hits;
+            QVERIFY(runSearch({m_tmp.path(), "spring report", true}, nullptr, 100,
+                              [&](const QStringList& batch) { hits += batch; }).isEmpty());
+            QVERIFY(hits.contains(QFileInfo(path).fileName()));
+            QWidget host;
+            ViewerWindow preview({path}, 0, &host, true);
+            host.show();
+            QTRY_VERIFY(preview.findChild<QTabBar*>());
+            QCOMPARE(preview.findChild<QTabBar*>()->count(), 2);
+        }
     }
 
     void officeDocuments()
