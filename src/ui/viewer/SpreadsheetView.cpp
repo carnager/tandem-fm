@@ -68,6 +68,7 @@ SpreadsheetView::SpreadsheetView(QWidget* parent)
     layout->addWidget(tabs);
     grid->setModel(model);
     grid->setWordWrap(false);
+    grid->setTabKeyNavigation(false);  // Tab reaches the sheet tabs.
     grid->setFrameShape(QFrame::NoFrame);
     grid->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
     tabs->setExpanding(false);

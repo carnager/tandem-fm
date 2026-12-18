@@ -380,7 +380,10 @@ private slots:
             QCOMPARE(grid->model()->index(1, 3).data().toString(), "42%");
             if (excel)
                 QCOMPARE(grid->model()->index(1, 4).data().toString(), "2024-01-01");
-            tabs->setCurrentIndex(1);
+            grid->setFocus();
+            QTest::keyClick(grid, Qt::Key_Tab);
+            QVERIFY(tabs->hasFocus());
+            QTest::keyClick(tabs, Qt::Key_Right);
             QCOMPARE(grid->model()->index(0, excel ? 0 : 2).data().toString(), "Autumn");
             QStringList hits;
             QVERIFY(runSearch({m_tmp.path(), "spring sales", true}, nullptr, 100,

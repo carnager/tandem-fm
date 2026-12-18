@@ -1,6 +1,7 @@
 #include "core/Spreadsheet.h"
 #include "core/OfficeArchive.h"
 
+#include <QBitArray>
 #include <QDate>
 #include <QDir>
 #include <QXmlStreamReader>
@@ -54,6 +55,7 @@ struct Reader {
     int charsLeft = 4000000;
     int widthsLeft = 16384;
     QStringList strings;
+    QBitArray searched;
     QVector<int> formats;
     bool epoch1904 = false;
 
@@ -148,7 +150,15 @@ struct Reader {
                 if (type == u"s") {
                     bool ok;
                     const int id = value.toInt(&ok);
-                    value = ok ? strings.value(id) : QString();
+                    if (!ok || id < 0 || id >= strings.size())
+                        return;
+                    // Repeated references must not rescan a long string for every cell.
+                    if (!query.isEmpty()) {
+                        if (searched.testBit(id))
+                            return;
+                        searched.setBit(id);
+                    }
+                    value = strings[id];
                 } else if (type == u"b" && !value.isEmpty())
                     value = value == u"1" ? u"TRUE"_s : u"FALSE"_s;
                 else if (type.isEmpty() || type == u"n")
@@ -177,6 +187,8 @@ struct Reader {
             if (text && x.isCharacters() && !strings.isEmpty())
                 strings.last() += x.text();
         });
+        if (!query.isEmpty())
+            searched.resize(strings.size());
         QHash<int, int> customFormats;
         bool xf = false;
         scan(doc.folder() + u"styles.xml", [&](const QXmlStreamReader& x, QStringView n) {
