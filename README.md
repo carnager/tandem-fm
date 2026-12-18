@@ -17,7 +17,7 @@ copying in the background, and talks to SFTP and SMB servers on its own.
 - Copy, move and delete in the background, with queues, pause and undo
 - SFTP (jump hosts included) and SMB built in, other protocols through GVfs
 - Archives you can open like folders and update
-- A viewer and previews for text, images, PDF, Markdown, DOCX, ODT, PPTX, ODP, video and music
+- A viewer and previews for text, images, PDF, Markdown, DOCX, ODT, XLSX, ODS, PPTX, ODP, video and music
 - Batch rename with a live preview, folder sync, duplicate finder, disk usage,
   checksums, permissions and ACLs
 - Themes, rebindable keys, optional vim-style keys, and [plugins](docs/plugins.md)
@@ -51,11 +51,14 @@ Anywhere else, [build from source](#build-from-source).
 | F7 / F8 | New folder / move to trash |
 | F2 | Rename |
 | Ctrl+F | Filter the folder |
-| Alt+F7 | Search file contents, including text in DOCX, ODT, PPTX and ODP files |
+| Alt+F7 | Search file contents, including text in DOCX, ODT, XLSX, ODS, PPTX and ODP files |
 | Ctrl+J | Jump to a folder you've visited |
 | Ctrl+Shift+P | Command palette |
 
 F1 lists every key. Ctrl+, opens the settings, where you can change them.
+
+XLSX and ODS previews have a read-only grid and tabs for switching sheets.
+Formulas show their last saved results. Tandem does not recalculate them.
 
 PPTX and ODP previews show slide text and embedded pictures. Use the arrow
 keys to move between slides. Slide layouts are approximate.

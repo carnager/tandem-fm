@@ -44,6 +44,7 @@ add_library(tandem_core STATIC
   src/core/Undo.h src/core/Undo.cpp
   src/core/GitStatus.h src/core/GitStatus.cpp
   src/core/Search.h src/core/Search.cpp
+  src/core/Spreadsheet.h src/core/Spreadsheet.cpp
   src/core/OfficeArchive.h src/core/OfficeArchive.cpp
   src/core/FolderCompare.h src/core/FolderCompare.cpp
   src/core/Remote.h src/core/Remote.cpp
@@ -128,6 +129,7 @@ add_library(tandem_ui STATIC
   src/ui/viewer/MediaControls.h
   src/ui/viewer/ViewerWindow.h src/ui/viewer/ViewerWindow.cpp
   src/ui/viewer/PresentationView.h src/ui/viewer/PresentationView.cpp
+  src/ui/viewer/SpreadsheetView.h src/ui/viewer/SpreadsheetView.cpp
   src/ui/viewer/OfficePreview.cpp
   src/ui/viewer/OfficeDocument.h src/ui/viewer/OfficeDocument.cpp
   src/ui/viewer/Previewers.h src/ui/viewer/Previewers.cpp

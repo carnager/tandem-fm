@@ -24,6 +24,8 @@
 #include "core/Archive.h"
 #include "core/Search.h"
 #include "ui/viewer/PresentationView.h"
+#include "core/OfficeArchive.h"
+#include <QTableView>
 #include <QTabBar>
 #include <QImage>
 #include <QLineEdit>
@@ -336,6 +338,59 @@ private slots:
             host.show();
             QTRY_VERIFY(preview.findChild<QTabBar*>());
             QCOMPARE(preview.findChild<QTabBar*>()->count(), 2);
+        }
+    }
+
+    void spreadsheets()
+    {
+        QVERIFY(QDir().mkpath(P("xl/_rels")));
+        QVERIFY(QDir().mkpath(P("xl/worksheets")));
+        writeFile(P("xl/workbook.xml"), "<workbook><sheet name='Data' id='a'/><sheet name='More' id='b'/></workbook>");
+        writeFile(P("xl/_rels/workbook.xml.rels"),
+                  "<Relationships><Relationship Id='a' Target='worksheets/other.xml'/>"
+                  "<Relationship Id='b' Target='/xl/worksheets/next.xml'/></Relationships>");
+        writeFile(P("xl/sharedStrings.xml"), "<sst><si><r><t>Spring</t></r><r><t> sales</t></r></si>"
+                  "<si><t>Unused</t></si></sst>");
+        writeFile(P("xl/styles.xml"), "<styleSheet><cellXfs><xf/><xf numFmtId='9'/></cellXfs></styleSheet>");
+        writeFile(P("xl/worksheets/other.xml"), "<worksheet><row r='2'><c r='C2' t='s'><v>0</v></c>"
+                  "<c s='1'><f>HiddenFormula</f><v>0.42</v></c></row></worksheet>");
+        writeFile(P("xl/worksheets/next.xml"), "<worksheet><row><c t='inlineStr'><is><t>Autumn</t></is></c>"
+                  "</row></worksheet>");
+        writeFile(P("content.xml"), "<spreadsheet><table name='Data'><table-row/><table-row>"
+                  "<table-cell number-columns-repeated='2'/><table-cell><p>Spring <span>sales</span></p></table-cell>"
+                  "<table-cell formula='HiddenFormula'><p>42%</p></table-cell></table-row></table>"
+                  "<table name='More'><table-row><table-cell number-columns-repeated='3'><p>Autumn</p></table-cell>"
+                  "</table-row></table></spreadsheet>");
+        for (bool excel : {true, false}) {
+            const QString path = P(excel ? "book.XlsX" : "book.ods");
+            PackJob pack({P(excel ? "xl" : "content.xml")}, path + ".zip");
+            QSignalSpy done(&pack, &Job::finished);
+            pack.start();
+            QVERIFY(done.wait(5000));
+            QVERIFY(QFile::rename(path + ".zip", path));
+            auto w = open({path});
+            QCOMPARE(w->kind(), PreviewKind::Spreadsheet);
+            auto* grid = w->findChild<QTableView*>();
+            auto* tabs = w->findChild<QTabBar*>();
+            QVERIFY(grid && tabs);
+            QCOMPARE(tabs->count(), 2);
+            QCOMPARE(tabs->tabText(0), "Data");
+            QCOMPARE(grid->model()->index(1, 2).data().toString(), "Spring sales");
+            QCOMPARE(grid->model()->index(1, 3).data().toString(), "42%");
+            tabs->setCurrentIndex(1);
+            QCOMPARE(grid->model()->index(0, excel ? 0 : 2).data().toString(), "Autumn");
+            QStringList hits;
+            QVERIFY(runSearch({m_tmp.path(), "spring sales", true}, nullptr, 100,
+                              [&](const QStringList& batch) { hits += batch; }).isEmpty());
+            QVERIFY(hits.contains(QFileInfo(path).fileName()));
+            QWidget host;
+            ViewerWindow preview({path}, 0, &host, true);
+            host.show();
+            QTRY_VERIFY(preview.findChild<QTableView*>());
+            QCOMPARE(preview.findChild<QTableView*>()->model()->index(1, 2).data().toString(), "Spring sales");
+            QVERIFY(officeContains(path, "Autumn", Qt::CaseSensitive, nullptr));
+            QVERIFY(!officeContains(path, "Unused", Qt::CaseSensitive, nullptr));
+            QVERIFY(!officeContains(path, "HiddenFormula", Qt::CaseSensitive, nullptr));
         }
     }
 

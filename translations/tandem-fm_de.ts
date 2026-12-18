@@ -897,6 +897,10 @@
         <source>Only part of this presentation is shown.</source>
         <translation>Nur ein Teil dieser Präsentation wird angezeigt.</translation>
     </message>
+    <message>
+        <source>Only part of this workbook is shown.</source>
+        <translation>Nur ein Teil dieser Arbeitsmappe wird angezeigt.</translation>
+    </message>
 </context>
 <context>
     <name>SettingsDialog</name>

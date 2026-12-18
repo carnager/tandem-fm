@@ -1,5 +1,6 @@
 #include "core/OfficeArchive.h"
 
+#include "core/Spreadsheet.h"
 #include "core/Util.h"
 
 #include <QDir>
@@ -52,13 +53,15 @@ void readParts(OfficeArchive& doc, const QString& path, OfficeArchive::Purpose p
     const QString header = folder + u"header";
     const QString footer = folder + u"footer";
     QSet<QString> xmlNames{doc.name};
-    if (doc.pptx) {
+    if (doc.pptx || doc.xlsx) {
         xmlNames << u"_rels/.rels"_s << doc.relationships();
+        if (doc.xlsx)
+            xmlNames << folder + u"sharedStrings.xml" << folder + u"styles.xml";
     } else if (doc.word) {
         xmlNames << u"_rels/.rels"_s << folder + u"footnotes.xml" << folder + u"endnotes.xml";
         if (purpose == OfficeArchive::Preview)
             xmlNames << doc.relationships() << folder + u"styles.xml" << folder + u"numbering.xml";
-    } else if (!doc.presentation || purpose == OfficeArchive::Preview) {
+    } else if (!doc.spreadsheet && (!doc.presentation || purpose == OfficeArchive::Preview)) {
         xmlNames << u"styles.xml"_s;  // ODT keeps headers and footers here.
     }
 
@@ -69,10 +72,11 @@ void readParts(OfficeArchive& doc, const QString& path, OfficeArchive::Purpose p
         if ((cancel && cancel->load()) || archive_read_next_header(zip.get(), &entry) != ARCHIVE_OK)
             break;
         const QString name = QString::fromUtf8(archive_entry_pathname_utf8(entry));
-        const bool picture = purpose == OfficeArchive::Preview && name.startsWith(media);
+        const bool picture = !doc.spreadsheet && purpose == OfficeArchive::Preview && name.startsWith(media);
         const bool pageText = doc.word && name.endsWith(u".xml") && (name.startsWith(header) || name.startsWith(footer));
-        const bool child = doc.pptx && name.startsWith(folder + u"slides/") &&
-                           (name.endsWith(u".xml") || (purpose == OfficeArchive::Preview && name.endsWith(u".rels")));
+        const bool child = (doc.pptx && name.startsWith(folder + u"slides/") &&
+                           (name.endsWith(u".xml") || (purpose == OfficeArchive::Preview && name.endsWith(u".rels")))) ||
+                           (doc.xlsx && name.startsWith(folder + u"worksheets/") && name.endsWith(u".xml"));
         if ((!picture && !child && !pageText && !xmlNames.contains(name)) || archive_entry_filetype(entry) != AE_IFREG)
             continue;
         const auto size = archive_entry_size(entry);
@@ -168,11 +172,13 @@ OfficeArchive OfficeArchive::read(const QString& path, Purpose purpose, const st
 {
     OfficeArchive doc;
     doc.word = path.endsWith(u".docx", Qt::CaseInsensitive);
+    doc.xlsx = path.endsWith(u".xlsx", Qt::CaseInsensitive);
+    doc.spreadsheet = doc.xlsx || path.endsWith(u".ods", Qt::CaseInsensitive);
     doc.pptx = path.endsWith(u".pptx", Qt::CaseInsensitive);
     doc.presentation = doc.pptx || path.endsWith(u".odp", Qt::CaseInsensitive);
-    doc.name = doc.pptx ? u"ppt/presentation.xml"_s : doc.word ? u"word/document.xml"_s : u"content.xml"_s;
+    doc.name = doc.xlsx ? u"xl/workbook.xml"_s : doc.pptx ? u"ppt/presentation.xml"_s : doc.word ? u"word/document.xml"_s : u"content.xml"_s;
     readParts(doc, path, purpose, cancel);
-    if ((doc.word || doc.pptx) && !(cancel && cancel->load())) {
+    if ((doc.word || doc.pptx || doc.xlsx) && !(cancel && cancel->load())) {
         const QString target = mainPart(doc.parts.take(u"_rels/.rels"_s), cancel);
         if (!target.isEmpty() && target != doc.name) {
             doc.parts.clear();
@@ -196,6 +202,8 @@ bool officeContains(const QString& path, const QString& query, Qt::CaseSensitivi
                 return true;
         return false;
     }
+    if (doc.spreadsheet)
+        return spreadsheetContains(doc, query, cs, cancel);
     for (const auto& data : doc.parts)
         if (matchesXml(data, doc.word, query, cs, cancel))
             return true;

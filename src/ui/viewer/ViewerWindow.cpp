@@ -1,5 +1,6 @@
 #include "ui/viewer/ViewerWindow.h"
 #include "ui/viewer/PresentationView.h"
+#include "ui/viewer/SpreadsheetView.h"
 #include "ui/viewer/OfficeDocument.h"
 
 #include "ui/KeyButton.h"
@@ -1523,6 +1524,14 @@ void ViewerWindow::showRich(const RichPreview& r)
         }
         m_presentation->showPreview(r.presentation);
         page = m_presentation;
+        break;
+    case PreviewKind::Spreadsheet:
+        if (!m_spreadsheet) {
+            m_spreadsheet = new SpreadsheetView(m_stack);
+            m_stack->addWidget(m_spreadsheet);
+        }
+        m_spreadsheet->showPreview(r.spreadsheet);
+        page = m_spreadsheet;
         break;
     case PreviewKind::Document:
     case PreviewKind::Markdown:

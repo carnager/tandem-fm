@@ -195,6 +195,8 @@ QString runSearch(const SearchSpec& spec, const std::atomic<bool>* cancel, int l
     const QString odt = QStringLiteral("*.[oO][dD][tT]");
     const QString pptx = QStringLiteral("*.[pP][pP][tT][xX]");
     const QString odp = QStringLiteral("*.[oO][dD][pP]");
+    const QString xlsx = QStringLiteral("*.[xX][lL][sS][xX]");
+    const QString ods = QStringLiteral("*.[oO][dD][sS]");
     if (!rg.isEmpty()) {
         // Type filters preserve ignore rules. Positive --glob patterns would
         // also include documents the user explicitly ignored.
@@ -202,7 +204,9 @@ QString runSearch(const SearchSpec& spec, const std::atomic<bool>* cancel, int l
                            QStringLiteral("--type-add"), QStringLiteral("officefiles:") + docx,
                            QStringLiteral("--type-add"), QStringLiteral("officefiles:") + odt,
                            QStringLiteral("--type-add"), QStringLiteral("officefiles:") + pptx,
-                           QStringLiteral("--type-add"), QStringLiteral("officefiles:") + odp};
+                           QStringLiteral("--type-add"), QStringLiteral("officefiles:") + odp,
+                           QStringLiteral("--type-add"), QStringLiteral("officefiles:") + xlsx,
+                           QStringLiteral("--type-add"), QStringLiteral("officefiles:") + ods};
         if (spec.all)
             common << QStringLiteral("--hidden") << QStringLiteral("--no-ignore");
         auto args = common;
@@ -224,7 +228,8 @@ QString runSearch(const SearchSpec& spec, const std::atomic<bool>* cancel, int l
 
     QStringList args{QStringLiteral("-rlIF"), QStringLiteral("--null"),
                      QStringLiteral("--exclude=") + docx, QStringLiteral("--exclude=") + odt,
-                     QStringLiteral("--exclude=") + pptx, QStringLiteral("--exclude=") + odp};
+                     QStringLiteral("--exclude=") + pptx, QStringLiteral("--exclude=") + odp,
+                     QStringLiteral("--exclude=") + xlsx, QStringLiteral("--exclude=") + ods};
     if (cs == Qt::CaseInsensitive)
         args << QStringLiteral("-i");
     if (!spec.all)
@@ -255,6 +260,8 @@ QString runSearch(const SearchSpec& spec, const std::atomic<bool>* cancel, int l
         if (!path.endsWith(QLatin1String(".docx"), Qt::CaseInsensitive) &&
             !path.endsWith(QLatin1String(".pptx"), Qt::CaseInsensitive) &&
             !path.endsWith(QLatin1String(".odp"), Qt::CaseInsensitive) &&
+            !path.endsWith(QLatin1String(".xlsx"), Qt::CaseInsensitive) &&
+            !path.endsWith(QLatin1String(".ods"), Qt::CaseInsensitive) &&
             !path.endsWith(QLatin1String(".odt"), Qt::CaseInsensitive))
             continue;
         const QString name = root.relativeFilePath(path);

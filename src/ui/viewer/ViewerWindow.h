@@ -30,6 +30,7 @@ namespace tandem {
 
 class BlockCache;
 class PresentationView;
+class SpreadsheetView;
 class DocumentPage;
 class HexView;
 
@@ -168,6 +169,7 @@ private:
     QWidget* m_mediaPage;
     QLabel* m_info;
     PresentationView* m_presentation = nullptr;
+    SpreadsheetView* m_spreadsheet = nullptr;
     DocumentPage* m_docPage;
     QTextBrowser* m_doc;
     QTreeWidget* m_list;

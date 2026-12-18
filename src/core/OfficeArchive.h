@@ -10,6 +10,8 @@ namespace tandem {
 struct OfficeArchive {
     bool presentation = false;
     bool pptx = false;
+    bool spreadsheet = false;
+    bool xlsx = false;
     bool word = false;
     QString name;
     QHash<QString, QByteArray> parts;
