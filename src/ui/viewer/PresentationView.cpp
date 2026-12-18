@@ -22,7 +22,7 @@ using office::attr;
 using office::length;
 using office::parse;
 
-QHash<QString, QString> relationships(const OfficeArchive& doc, const QString& part)
+QHash<QString, QString> relationships(const OfficeArchive& doc, const QString& part, QString* parent = nullptr)
 {
     const auto folder = part.left(part.lastIndexOf('/') + 1);
     QHash<QString, QString> links;
@@ -30,44 +30,151 @@ QHash<QString, QString> relationships(const OfficeArchive& doc, const QString& p
         if (!x.isStartElement() || x.name() != u"Relationship" || attr(x, u"TargetMode") == u"External")
             return;
         const auto target = attr(x, u"Target");
-        links.insert(attr(x, u"Id"), QDir::cleanPath(target.startsWith('/') ? target.mid(1) : folder + target));
+        const auto path = QDir::cleanPath(target.startsWith('/') ? target.mid(1) : folder + target);
+        links.insert(attr(x, u"Id"), path);
+        const auto type = attr(x, u"Type");
+        if (parent && (type.endsWith(u"/slideLayout") || type.endsWith(u"/slideMaster")))
+            *parent = path;
     });
     return links;
 }
 
+bool showMaster(const QXmlStreamReader& x)
+{
+    const auto value = attr(x, u"showMasterSp");
+    return value != u"0" && value != u"false";
+}
+
+void readGeometry(const QXmlStreamReader& x, Presentation::Shape& shape, const QHash<QString, QString>& links)
+{
+    const auto n = x.name();
+    if (n == u"off")
+        shape.bounds.moveTo(attr(x, u"x").toInt(), attr(x, u"y").toInt());
+    else if (n == u"ext" && !attr(x, u"cx").isEmpty())
+        shape.bounds.setSize(QSizeF(attr(x, u"cx").toInt(), attr(x, u"cy").toInt()));
+    else if (n == u"blip")
+        shape.picturePath = links.value(attr(x, u"embed"));
+    else if (n == u"stretch")
+        shape.stretch = true;
+    else if (n == u"xfrm") {
+        const auto enabled = [&](QStringView key) {
+            const auto v = attr(x, key);
+            return v == u"1" || v == u"true";
+        };
+        shape.flipX = enabled(u"flipH");
+        shape.flipY = enabled(u"flipV");
+    } else if (n == u"srcRect") {
+        const auto crop = [&](QStringView key) { return attr(x, key).toInt() / 100000.; };
+        shape.source = QRectF(0, 0, 1, 1).adjusted(crop(u"l"), crop(u"t"), -crop(u"r"), -crop(u"b"));
+    }
+}
+
+struct Layout {
+    QRectF number;
+    Presentation::Shape background;
+    Presentation::Slide pictures;
+};
+
 struct Reader {
     const OfficeArchive& doc;
     Presentation& deck;
-    QHash<QString, QImage> pictures;
     QHash<QString, QSizeF> masters;
-    int pixelsLeft = 4000000;
+    QHash<QString, Layout> layouts;
     int charsLeft = 250000;
     bool truncated = false;
 
-    QImage picture(const QString& path)
+    bool keepPicture(const QString& path)
     {
-        if (pictures.contains(path))
-            return pictures.value(path);
-        if (!doc.parts.contains(path) || pictures.size() >= 64 || pixelsLeft <= 0)
+        if (path.isEmpty() || !doc.parts.contains(path))
+            return false;
+        deck.pictures.insert(path, doc.parts.value(path));
+        return true;
+    }
+
+    Layout readLayout(const QString& part, bool master = false)
+    {
+        if (part.isEmpty() || !doc.parts.contains(part))
             return {};
-        const auto image = office::picture(doc.parts.value(path), pixelsLeft);
-        pictures.insert(path, image);
-        return image;
+        if (layouts.contains(part))
+            return layouts.value(part);
+        QString parent;
+        const auto links = relationships(doc, part, &parent);
+        Layout result;
+        if (!master)
+            result = readLayout(parent, true);
+        Presentation::Shape shape;
+        QString container;
+        bool number = false, placeholder = false;
+        parse(doc.parts.value(part), [&](const QXmlStreamReader& x) {
+            const auto n = x.name();
+            if (x.isStartElement()) {
+                if (n == u"sldLayout" && !showMaster(x))
+                    result.pictures.clear();
+                if (container.isEmpty() && (n == u"bg" || n == u"pic" || n == u"sp")) {
+                    container = n.toString();
+                    shape = {};
+                    number = placeholder = false;
+                } else if (n == u"ph") {
+                    placeholder = true;
+                    number = attr(x, u"type") == u"sldNum";
+                } else if (!container.isEmpty())
+                    readGeometry(x, shape, links);
+            } else if (x.isEndElement() && !container.isEmpty() && n == container) {
+                if (number && !shape.bounds.isEmpty())
+                    result.number = shape.bounds;
+                if (n == u"bg") {
+                    result.background = {};
+                    if (keepPicture(shape.picturePath))
+                        result.background = shape;
+                } else if (!placeholder && !shape.bounds.isEmpty() && keepPicture(shape.picturePath)) {
+                    if (result.pictures.size() < 128)
+                        result.pictures.append(shape);
+                    else
+                        truncated = true;
+                }
+                container.clear();
+            }
+        });
+        layouts.insert(part, result);
+        return result;
     }
 
     bool readSlides(const QString& part)
     {
-        const auto links = doc.pptx ? relationships(doc, part) : QHash<QString, QString>();
+        QString layout;
+        const auto links = doc.pptx ? relationships(doc, part, &layout) : QHash<QString, QString>();
+        auto inherited = readLayout(layout);
         bool page = false, notes = false, paragraph = false, text = false;
         bool runProperties = false, solidFill = false;
+        bool number = false, table = false;
+        QVector<qreal> columns, rows;
+        int column = 0;
+        QRectF cellGrid;
         Presentation::Shape shape;
         QString container;
         auto finish = [&] {
             auto& slide = deck.slides.last();
-            if (!shape.text.isEmpty() || !shape.picture.isNull()) {
-                if (slide.size() < 128)
+            if (container == u"bg") {
+                inherited.background = {};
+                if (keepPicture(shape.picturePath))
+                    inherited.background = shape;
+                shape = {};
+                container.clear();
+                return;
+            }
+            if (number && shape.bounds.isEmpty()) {
+                shape.bounds = inherited.number;
+                if (shape.bounds.isEmpty())
+                    shape.bounds = QRectF(deck.size.width() * .88, deck.size.height() * .91,
+                                          deck.size.width() * .08, deck.size.height() * .05);
+            }
+            number = table = false;
+            if (!keepPicture(shape.picturePath))
+                shape.picturePath.clear();
+            if (!shape.text.isEmpty() || !shape.picturePath.isEmpty() || !shape.cells.isEmpty()) {
+                if (slide.size() < 128) {
                     slide.append(std::move(shape));
-                else
+                } else
                     truncated = true;
             }
             shape = {};
@@ -82,6 +189,8 @@ struct Reader {
                 return;
             if (n == (doc.pptx ? u"sld" : u"page")) {
                 if (start) {
+                    if (doc.pptx && !showMaster(x))
+                        inherited.pictures.clear();
                     if (!doc.pptx && deck.slides.isEmpty())
                         deck.size = masters.value(attr(x, u"master-page-name"), deck.size);
                     page = deck.slides.size() < 256;
@@ -91,6 +200,17 @@ struct Reader {
                         truncated = true;
                 } else if (page) {
                     finish();
+                    if (doc.pptx) {
+                        auto& slide = deck.slides.last();
+                        if (!inherited.pictures.isEmpty())
+                            slide = inherited.pictures + slide;
+                        auto& background = inherited.background;
+                        if (!background.picturePath.isEmpty()) {
+                            background.bounds = QRectF(QPointF(), deck.size);
+                            background.stretch = true;
+                            slide.prepend(background);
+                        }
+                    }
                     page = false;
                 }
                 return;
@@ -98,7 +218,7 @@ struct Reader {
             if (!page)
                 return;
             if (start && container.isEmpty() &&
-                (n == u"sp" || n == u"pic" || n == u"graphicFrame" || n == u"frame" || n == u"custom-shape" ||
+                ((doc.pptx && n == u"bg") || n == u"sp" || n == u"pic" || n == u"graphicFrame" || n == u"frame" || n == u"custom-shape" ||
                  n == u"rect")) {
                 finish();
                 container = n.toString();
@@ -111,7 +231,50 @@ struct Reader {
                 finish();
             } else if (start && n == u"ph") {
                 const auto type = attr(x, u"type");
+                number = doc.pptx && type == u"sldNum";
                 shape.title = type == u"title" || type == u"ctrTitle";
+            } else if (doc.pptx && container == u"graphicFrame" && n == u"tbl") {
+                table = start;
+                if (start) {
+                    cellGrid = {};
+                    shape.cells.clear();
+                    columns = {0};
+                    rows = {0};
+                } else {
+                    // Convert grid indices after all row heights are known, including merged cells.
+                    for (auto& cell : shape.cells) {
+                        const auto grid = cell.bounds;
+                        const int right = qMin(int(grid.right()), int(columns.size()) - 1);
+                        const int bottom = qMin(int(grid.bottom()), int(rows.size()) - 1);
+                        const QPointF origin(columns[int(grid.x())] / columns.last(), rows[int(grid.y())] / rows.last());
+                        cell.bounds = QRectF(origin, QPointF(columns[right] / columns.last(), rows[bottom] / rows.last()));
+                    }
+                }
+            } else if (table && start && n == u"gridCol") {
+                columns.append(columns.last() + qMax(1, attr(x, u"w").toInt()));
+            } else if (table && start && n == u"tr") {
+                column = 0;
+                rows.append(rows.last() + qMax(1, attr(x, u"h").toInt()));
+            } else if (table && n == u"tc") {
+                if (start) {
+                    shape.text.clear();
+                    const auto merged = [&](QStringView key) {
+                        const auto value = attr(x, key);
+                        return value == u"1" || value == u"true";
+                    };
+                    cellGrid = {};
+                    if (shape.cells.size() >= 1024 || column + 1 >= columns.size() || rows.size() < 2)
+                        truncated = true;
+                    else if (!merged(u"hMerge") && !merged(u"vMerge"))
+                        cellGrid = QRectF(column, rows.size() - 2, qBound(1, attr(x, u"gridSpan").toInt(), 1024),
+                                          qBound(1, attr(x, u"rowSpan").toInt(), 1024));
+                    ++column;
+                } else {
+                    if (!cellGrid.isEmpty())
+                        shape.cells.append({cellGrid, std::move(shape.text)});
+                    cellGrid = {};
+                    shape.text.clear();
+                }
             } else if (doc.pptx && n == u"rPr") {
                 runProperties = start;
             } else if (runProperties && n == u"solidFill") {
@@ -120,14 +283,8 @@ struct Reader {
                 const auto rgb = attr(x, u"val");
                 if (rgb.size() == 6)
                     shape.titleColor = QColor('#' + rgb);
-            } else if (start && doc.pptx && n == u"off") {
-                shape.bounds.moveTo(attr(x, u"x").toInt(), attr(x, u"y").toInt());
-            } else if (start && doc.pptx && n == u"ext" && !attr(x, u"cx").isEmpty()) {
-                shape.bounds.setSize(QSizeF(attr(x, u"cx").toInt(), attr(x, u"cy").toInt()));
-            } else if (start && n == u"blip") {
-                shape.picture = picture(links.value(attr(x, u"embed")));
             } else if (start && n == u"image") {
-                shape.picture = picture(QDir::cleanPath(attr(x, u"href")));
+                shape.picturePath = QDir::cleanPath(attr(x, u"href"));
             } else if (n == u"p" || n == u"h") {
                 paragraph = start;
                 if (start && !shape.text.isEmpty())
@@ -144,6 +301,8 @@ struct Reader {
                 charsLeft -= count;
                 if (count < x.text().size())
                     truncated = true;
+            } else if (start && doc.pptx && !container.isEmpty()) {
+                readGeometry(x, shape, links);
             }
         });
     }
@@ -274,9 +433,9 @@ Presentation::Slide Presentation::visibleSlide(int index, const QColor& paper) c
     // both as document text would make the otherwise invisible one show through.
     Slide result;
     for (const auto& shape : slides[index]) {
-        if (shape.title && shape.titleColor.isValid() && !shape.bounds.isEmpty() && shape.picture.isNull()) {
+        if (shape.title && shape.titleColor.isValid() && !shape.bounds.isEmpty() && shape.picturePath.isEmpty()) {
             auto other = std::find_if(result.begin(), result.end(), [&](const Shape& item) {
-                return item.title && item.titleColor.isValid() && item.bounds == shape.bounds && item.picture.isNull();
+                return item.title && item.titleColor.isValid() && item.bounds == shape.bounds && item.picturePath.isEmpty();
             });
             if (other != result.end()) {
                 const auto contrast = [&](const QColor& c) { return qAbs(qGray(c.rgb()) - qGray(paper.rgb())); };
@@ -288,6 +447,47 @@ Presentation::Slide Presentation::visibleSlide(int index, const QColor& paper) c
         result.append(shape);
     }
     return result;
+}
+
+static void drawTable(QPainter& p, const QRectF& box, const QVector<Presentation::Cell>& cells, QFont font)
+{
+    QTransform grid;
+    grid.translate(box.x(), box.y());
+    grid.scale(box.width(), box.height());
+    const qreal padding = qMin(6., box.width() * .015);
+    const auto content = [&](const Presentation::Cell& cell) {
+        return grid.mapRect(cell.bounds).adjusted(padding, 1, -padding, -1);
+    };
+    const int flags = Qt::TextWordWrap | Qt::AlignVCenter | Qt::AlignLeft;
+    // Keep a consistent type size across rows and columns.
+    int size = qMax(6, qRound(p.device()->height() * .032));
+    font.setPixelSize(size);
+    p.save();
+    p.setFont(font);
+    for (const auto& cell : cells) {
+        const auto area = content(cell);
+        if (area.isEmpty() || cell.text.isEmpty())
+            continue;
+        while (size > 6) {
+            const auto used = p.boundingRect(area, flags, cell.text);
+            if (used.width() <= area.width() && used.height() <= area.height())
+                break;
+            font.setPixelSize(--size);
+            p.setFont(font);
+        }
+    }
+    const auto ink = p.pen();
+    auto line = ink.color();
+    line.setAlphaF(.25);
+    for (const auto& cell : cells) {
+        p.setPen(line);
+        p.drawRect(grid.mapRect(cell.bounds));
+        p.setPen(ink);
+        const auto area = content(cell);
+        if (!area.isEmpty())
+            p.drawText(area, flags, cell.text);
+    }
+    p.restore();
 }
 
 static QImage renderSlide(const Presentation& deck, int index, QFont font, QColor base, QColor text)
@@ -302,6 +502,9 @@ static QImage renderSlide(const Presentation& deck, int index, QFont font, QColo
     p.setRenderHint(QPainter::SmoothPixmapTransform);
     p.setPen(text);
     const auto slide = deck.visibleSlide(index, base);
+    // Decode only the current slide so earlier slides cannot exhaust its pixel budget.
+    int pixelsLeft = 4000000;
+    QHash<QString, QImage> pictures;
     // Placeholders often inherit positions from a master. Give each missing box a row.
     int missing = 0, row = 0;
     for (const auto& shape : slide)
@@ -314,14 +517,39 @@ static QImage renderSlide(const Presentation& deck, int index, QFont font, QColo
             box = QRectF(page.width() * .05, page.height() * .05 + h * row++, page.width() * .9, h);
         }
         box.translate(page.topLeft());
-        box = box.intersected(page);
-        if (box.isEmpty())
+        if (!shape.cells.isEmpty() && box.intersects(page))
+            drawTable(p, box, shape.cells, font);
+        if (!box.intersects(page))
             continue;
-        if (!shape.picture.isNull()) {
-            QRectF image(QPointF(), shape.picture.size().scaled(box.size().toSize(), Qt::KeepAspectRatio));
-            image.moveCenter(box.center());
-            p.drawImage(image, shape.picture);
+        if (!shape.picturePath.isEmpty()) {
+            const auto& path = shape.picturePath;
+            auto picture = pictures.value(path);
+            if (!pictures.contains(path)) {
+                // A full cache must not hide the rest of the slide.
+                int limit = 800 * 800;
+                picture = office::picture(deck.pictures.value(path), limit);
+                const int pixels = picture.width() * picture.height();
+                if (pictures.size() < 64 && pixels <= pixelsLeft) {
+                    pictures.insert(path, picture);
+                    pixelsLeft -= pixels;
+                }
+            }
+            if (!picture.isNull() && !shape.source.isEmpty()) {
+                const auto source = QTransform::fromScale(picture.width(), picture.height()).mapRect(shape.source);
+                QRectF image = box;
+                if (!shape.stretch) {
+                    image.setSize(source.size().scaled(box.size(), Qt::KeepAspectRatio));
+                    image.moveCenter(box.center());
+                }
+                p.save();
+                p.translate(image.center());
+                p.scale(shape.flipX ? -1 : 1, shape.flipY ? -1 : 1);
+                image.moveCenter(QPointF());
+                p.drawImage(image, picture, source);
+                p.restore();
+            }
         }
+        box = box.intersected(page);
         if (shape.text.isEmpty())
             continue;
         QFont f = font;

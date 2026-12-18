@@ -275,6 +275,120 @@ private slots:
         QTRY_VERIFY(w->textEdit()->toPlainText().startsWith("# Title"));
     }
 
+    void powerPointLayout()
+    {
+        const auto root = P("layout/ppt");
+        for (const auto& dir : {"/_rels", "/slides/_rels", "/slideLayouts/_rels", "/slideMasters"})
+            QVERIFY(QDir().mkpath(root + dir));
+        writeFile(root + "/presentation.xml", "<presentation xmlns:r='urn:rel'><sldId r:id='a'/></presentation>");
+        writeFile(root + "/_rels/presentation.xml.rels", "<Relationships>"
+                  "<Relationship Id='a' Target='slides/s.xml'/></Relationships>");
+        writeFile(root + "/slides/s.xml", "<sld><sp><ph type='sldNum' idx='12'/><p><fld><t>1</t></fld></p></sp>"
+                  "<graphicFrame><xfrm><off x='100' y='200'/><ext cx='600' cy='300'/></xfrm>"
+                  "<tbl><tblGrid><gridCol w='400'/><gridCol w='200'/></tblGrid>"
+                  "<tr h='200'><tc/><tc><p><t>Count</t></p></tc></tr>"
+                  "<tr h='100'><tc><p><t>Total</t></p></tc><tc><p><t>42</t></p></tc></tr></tbl></graphicFrame>"
+                  "<sp><ph type='sldNum'/><xfrm><off x='10' y='20'/><ext cx='30' cy='40'/></xfrm>"
+                  "<p><t>1</t></p></sp><graphicFrame><tbl><tblGrid><gridCol w='1'/><gridCol w='1'/></tblGrid>"
+                  "<tr h='1'><tc gridSpan='2'><p><t>Heading</t></p></tc><tc hMerge='1'/></tr>"
+                  "</tbl></graphicFrame></sld>");
+        writeFile(root + "/slides/_rels/s.xml.rels", "<Relationships><Relationship Id='l' "
+                  "Type='urn:rel/slideLayout' Target='../slideLayouts/l.xml'/></Relationships>");
+        writeFile(root + "/slideLayouts/l.xml", "<sldLayout><sp><ph type='sldNum' idx='12'/></sp></sldLayout>");
+        writeFile(root + "/slideLayouts/_rels/l.xml.rels", "<Relationships><Relationship Id='m' "
+                  "Type='urn:rel/slideMaster' Target='../slideMasters/m.xml'/></Relationships>");
+        writeFile(root + "/slideMasters/m.xml", "<sldMaster><sp><ph type='sldNum' idx='4'/>"
+                  "<xfrm><off x='8500000' y='6200000'/><ext cx='300000' cy='200000'/></xfrm></sp></sldMaster>");
+        const auto path = P("layout.pptx");
+        PackJob pack({root}, path + ".zip");
+        QSignalSpy done(&pack, &Job::finished);
+        pack.start();
+        QVERIFY(done.wait(5000));
+        QVERIFY(QFile::rename(path + ".zip", path));
+        const auto result = presentationPreview(path);
+        QVERIFY2(result.presentation, qPrintable(result.error));
+        const auto& slide = result.presentation->slides.first();
+        QCOMPARE(slide.size(), 4);
+        QCOMPARE(slide[0].bounds, QRectF(8500000, 6200000, 300000, 200000));
+        QCOMPARE(slide[2].bounds, QRectF(10, 20, 30, 40));
+        QVERIFY(slide[1].text.isEmpty());
+        const auto& cells = slide[1].cells;
+        QCOMPARE(cells.size(), 4);
+        QVERIFY(cells[0].text.isEmpty());
+        QCOMPARE(cells[1].text, "Count");
+        QCOMPARE(cells[1].bounds, QRectF(2. / 3, 0, 1. / 3, 2. / 3));
+        QCOMPARE(cells[2].text, "Total");
+        QCOMPARE(cells[3].text, "42");
+        QCOMPARE(cells[3].bounds, QRectF(2. / 3, 2. / 3, 1. / 3, 1. / 3));
+        QCOMPARE(slide[3].cells.size(), 1);
+        QCOMPARE(slide[3].cells.first().bounds, QRectF(0, 0, 1, 1));
+        QCOMPARE(slide[3].cells.first().text, "Heading");
+    }
+
+    void lateSlidePictures()
+    {
+        const auto root = P("plots/ppt");
+        for (const auto& dir : {"/_rels", "/slides/_rels", "/media", "/slideLayouts/_rels", "/slideMasters/_rels"})
+            QVERIFY(QDir().mkpath(root + dir));
+        writeFile(root + "/presentation.xml", "<presentation xmlns:r='urn:rel'>"
+                  "<sldId r:id='a'/><sldId r:id='b'/></presentation>");
+        writeFile(root + "/_rels/presentation.xml.rels", "<Relationships>"
+                  "<Relationship Id='a' Target='slides/a.xml'/><Relationship Id='b' Target='slides/b.xml'/>"
+                  "</Relationships>");
+        // Six large images leave too little room for the next slide in a deck-wide pixel budget.
+        QImage plot(800, 800, QImage::Format_RGB32);
+        QByteArray first, links;
+        for (int i = 0; i < 7; ++i) {
+            plot.fill(i == 6 ? Qt::blue : Qt::red);
+            const auto id = QByteArray::number(i);
+            QVERIFY(plot.save(root + "/media/" + QString::number(i) + ".png"));
+            if (i < 6)
+                first += "<pic><blip embed='" + id + "'/></pic>";
+            links += "<Relationship Id='" + id + "' Target='../media/" + id + ".png'/>";
+        }
+        writeFile(root + "/slideLayouts/l.xml", "<sldLayout/>");
+        writeFile(root + "/slideLayouts/_rels/l.xml.rels", "<Relationships><Relationship Id='m' "
+                  "Type='urn:rel/slideMaster' Target='../slideMasters/m.xml'/></Relationships>");
+        writeFile(root + "/slideMasters/m.xml", "<sldMaster><bg><blip embed='paper'/></bg>"
+                  "<pic><blip embed='logo'/><srcRect t='25000'/><xfrm flipV='1'><off x='0' y='0'/>"
+                  "<ext cx='1500000' cy='1200000'/></xfrm></pic></sldMaster>");
+        writeFile(root + "/slideMasters/_rels/m.xml.rels", "<Relationships>"
+                  "<Relationship Id='paper' Target='../media/0.png'/>"
+                  "<Relationship Id='logo' Target='../media/6.png'/></Relationships>");
+        links += "<Relationship Id='l' Type='urn:rel/slideLayout' Target='../slideLayouts/l.xml'/>";
+        writeFile(root + "/slides/a.xml", "<sld showMasterSp='0'><bg><blip embed='6'/></bg>" + first + "</sld>");
+        writeFile(root + "/slides/b.xml", "<sld><pic><blip embed='6'/></pic></sld>");
+        for (const auto& name : {"/slides/_rels/a.xml.rels", "/slides/_rels/b.xml.rels"})
+            writeFile(root + name, "<Relationships>" + links + "</Relationships>");
+        const auto path = P("plots.pptx");
+        PackJob pack({root}, path + ".zip");
+        QSignalSpy done(&pack, &Job::finished);
+        pack.start();
+        QVERIFY(done.wait(5000));
+        QVERIFY(QFile::rename(path + ".zip", path));
+        const auto result = presentationPreview(path);
+        QVERIFY(result.presentation);
+        QCOMPARE(result.presentation->slides.size(), 2);
+        const auto& firstSlide = result.presentation->slides.first();
+        QCOMPARE(firstSlide.size(), 7);
+        QCOMPARE(firstSlide.first().picturePath, "ppt/media/6.png");
+        const auto& last = result.presentation->slides.last();
+        QCOMPARE(last.size(), 3);
+        QCOMPARE(last[0].picturePath, "ppt/media/0.png");
+        QCOMPARE(last[0].bounds.size(), result.presentation->size);
+        QCOMPARE(last[1].source, QRectF(0, .25, 1, .75));
+        QVERIFY(last[1].flipY);
+        QCOMPARE(last[2].picturePath, "ppt/media/6.png");
+        PresentationView view(nullptr);
+        view.resize(640, 480);
+        view.showPreview(result.presentation);
+        view.show();
+        QTRY_COMPARE(view.grab().toImage().pixelColor(view.rect().center()), QColor(Qt::red));
+        QTest::keyClick(&view, Qt::Key_End);
+        QTRY_COMPARE(view.grab().toImage().pixelColor(view.rect().center()), QColor(Qt::blue));
+        QCOMPARE(view.grab().toImage().pixelColor(60, 220), QColor(Qt::red));
+    }
+
     void presentations()
     {
         QVERIFY(QDir().mkpath(P("ppt/_rels")));
@@ -331,7 +445,8 @@ private slots:
                 QCOMPARE(dark.first().text, "Old title");
             }
             QCOMPARE(slides[1].size(), 1);
-            QCOMPARE(slides[1].first().picture.size(), QSize(64, 32));
+            const auto image = result.presentation->pictures.value(slides[1].first().picturePath);
+            QCOMPARE(QImage::fromData(image).size(), QSize(64, 32));
             auto w = open({path});
             QCOMPARE(w->kind(), PreviewKind::Presentation);
             auto* tabs = w->findChild<QTabBar*>();

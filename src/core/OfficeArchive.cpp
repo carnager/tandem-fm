@@ -75,7 +75,9 @@ void readParts(OfficeArchive& doc, const QString& path, OfficeArchive::Purpose p
         const QString name = QString::fromUtf8(archive_entry_pathname_utf8(entry));
         const bool picture = !doc.spreadsheet && purpose == OfficeArchive::Preview && name.startsWith(media);
         const bool pageText = doc.word && name.endsWith(u".xml") && (name.startsWith(header) || name.startsWith(footer));
-        const bool child = (doc.pptx && name.startsWith(folder + u"slides/") &&
+        const bool layout = doc.pptx && purpose == OfficeArchive::Preview &&
+                            (name.startsWith(folder + u"slideLayouts/") || name.startsWith(folder + u"slideMasters/"));
+        const bool child = (doc.pptx && (name.startsWith(folder + u"slides/") || layout) &&
                            (name.endsWith(u".xml") || (purpose == OfficeArchive::Preview && name.endsWith(u".rels")))) ||
                            (doc.xlsx && name.startsWith(folder + u"worksheets/") && name.endsWith(u".xml"));
         if ((!picture && !child && !pageText && !xmlNames.contains(name)) || archive_entry_filetype(entry) != AE_IFREG)
