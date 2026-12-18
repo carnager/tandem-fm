@@ -351,9 +351,10 @@ private slots:
                   "<Relationship Id='b' Target='/xl/worksheets/next.xml'/></Relationships>");
         writeFile(P("xl/sharedStrings.xml"), "<sst><si><r><t>Spring</t></r><r><t> sales</t></r></si>"
                   "<si><t>Unused</t></si></sst>");
-        writeFile(P("xl/styles.xml"), "<styleSheet><cellXfs><xf/><xf numFmtId='9'/></cellXfs></styleSheet>");
+        writeFile(P("xl/styles.xml"), "<styleSheet><numFmts><numFmt numFmtId='164' formatCode='yyyy-mm-dd'/>"
+                  "</numFmts><cellXfs><xf/><xf numFmtId='9'/><xf numFmtId='164'/></cellXfs></styleSheet>");
         writeFile(P("xl/worksheets/other.xml"), "<worksheet><row r='2'><c r='C2' t='s'><v>0</v></c>"
-                  "<c s='1'><f>HiddenFormula</f><v>0.42</v></c></row></worksheet>");
+                  "<c s='1'><f>HiddenFormula</f><v>0.42</v></c><c s='2'><v>45292</v></c></row></worksheet>");
         writeFile(P("xl/worksheets/next.xml"), "<worksheet><row><c t='inlineStr'><is><t>Autumn</t></is></c>"
                   "</row></worksheet>");
         writeFile(P("content.xml"), "<spreadsheet><table name='Data'><table-row/><table-row>"
@@ -377,6 +378,8 @@ private slots:
             QCOMPARE(tabs->tabText(0), "Data");
             QCOMPARE(grid->model()->index(1, 2).data().toString(), "Spring sales");
             QCOMPARE(grid->model()->index(1, 3).data().toString(), "42%");
+            if (excel)
+                QCOMPARE(grid->model()->index(1, 4).data().toString(), "2024-01-01");
             tabs->setCurrentIndex(1);
             QCOMPARE(grid->model()->index(0, excel ? 0 : 2).data().toString(), "Autumn");
             QStringList hits;

@@ -177,12 +177,22 @@ struct Reader {
             if (text && x.isCharacters() && !strings.isEmpty())
                 strings.last() += x.text();
         });
+        QHash<int, int> customFormats;
         bool xf = false;
         scan(doc.folder() + u"styles.xml", [&](const QXmlStreamReader& x, QStringView n) {
             if (n == u"cellXfs")
                 xf = x.isStartElement();
-            if (xf && x.isStartElement() && n == u"xf")
-                formats.append(attr(x, u"numFmtId").toInt());
+            if (!x.isStartElement() || (n != u"numFmt" && n != u"xf"))
+                return;
+            const int id = attr(x, u"numFmtId").toInt();
+            if (n == u"numFmt") {
+                // Many writers give even plain dates a custom format id.
+                const auto code = attr(x, u"formatCode").toLower();
+                if (code.contains('y') && code.contains('d') && !code.contains('"'))
+                    customFormats.insert(id, code.contains('h') ? 22 : 14);
+            } else if (xf) {
+                formats.append(customFormats.value(id, id));
+            }
         });
         QStringList parts, names;
         if (!scan(doc.name, [&](const QXmlStreamReader& x, QStringView n) {
