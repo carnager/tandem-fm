@@ -38,6 +38,7 @@ struct Reader {
     const OfficeArchive& doc;
     Presentation& deck;
     QHash<QString, QImage> pictures;
+    QHash<QString, QSizeF> masters;
     int pixelsLeft = 4000000;
     int charsLeft = 250000;
     bool truncated = false;
@@ -79,6 +80,8 @@ struct Reader {
                 return;
             if (n == (doc.pptx ? u"sld" : u"page")) {
                 if (start) {
+                    if (!doc.pptx && deck.slides.isEmpty())
+                        deck.size = masters.value(attr(x, u"master-page-name"), deck.size);
                     page = deck.slides.size() < 256;
                     if (page)
                         deck.slides.emplaceBack();
@@ -152,7 +155,7 @@ struct Reader {
                     if (!size.isEmpty())
                         layouts.insert(layout, size);
                 } else if (x.name() == u"master-page") {
-                    deck.size = layouts.value(attr(x, u"page-layout-name"), deck.size);
+                    masters.insert(attr(x, u"name"), layouts.value(attr(x, u"page-layout-name"), deck.size));
                 }
             });
             return readSlides(doc.name);
@@ -194,7 +197,7 @@ RichPreview presentationPreview(const QString& path)
     RichPreview result;
     const auto doc = OfficeArchive::read(path, OfficeArchive::Preview);
     auto deck = std::make_shared<Presentation>();
-    Reader reader{doc, *deck, {}};
+    Reader reader{doc, *deck, {}, {}};
     if (!reader.read() || deck->slides.isEmpty())
         result.error = QObject::tr("Cannot preview this document. It may be damaged, encrypted or too large.");
     else {

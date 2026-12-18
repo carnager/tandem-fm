@@ -289,12 +289,13 @@ private slots:
                   "<ext cx='9144000' cy='6858000'/></xfrm></pic></sld>");
         writeFile(P("ppt/slides/_rels/slide1.xml.rels"), "<Relationships>"
                   "<Relationship Id='image' Target='../media/image.png'/></Relationships>");
-        writeFile(P("content.xml"), "<presentation><page><frame class='title'><p>Spring <span>report</span></p>"
+        writeFile(P("content.xml"), "<presentation><page master-page-name='main'><frame class='title'><p>Spring <span>report</span></p>"
                   "</frame></page><page><frame width='10in' height='7.5in'><image href='Pictures/slide.png'/>"
                   "</frame></page></presentation>");
         writeFile(P("styles.xml"), "<styles><page-layout name='slide'><page-layout-properties page-width='10in' "
                   "page-height='7.5in'/></page-layout><page-layout name='notes'><page-layout-properties "
-                  "page-width='8in' page-height='11in'/></page-layout><master-page page-layout-name='slide'/></styles>");
+                  "page-width='8in' page-height='11in'/></page-layout><master-page name='main' page-layout-name='slide'/>"
+                  "<master-page name='other' page-layout-name='notes'/></styles>");
         for (bool powerPoint : {true, false}) {
             const QString path = P(powerPoint ? "slides.PptX" : "slides.odp");
             const QStringList sources = powerPoint ? QStringList{P("ppt")} :
