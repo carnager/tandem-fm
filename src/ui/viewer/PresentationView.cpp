@@ -12,6 +12,7 @@
 #include <QKeyEvent>
 #include <QPainter>
 #include <QTabBar>
+#include <algorithm>
 
 namespace tandem {
 namespace {
@@ -58,6 +59,7 @@ struct Reader {
     {
         const auto links = doc.pptx ? relationships(doc, part) : QHash<QString, QString>();
         bool page = false, notes = false, paragraph = false, text = false;
+        bool runProperties = false, solidFill = false;
         Presentation::Shape shape;
         QString container;
         auto finish = [&] {
@@ -110,6 +112,14 @@ struct Reader {
             } else if (start && n == u"ph") {
                 const auto type = attr(x, u"type");
                 shape.title = type == u"title" || type == u"ctrTitle";
+            } else if (doc.pptx && n == u"rPr") {
+                runProperties = start;
+            } else if (runProperties && n == u"solidFill") {
+                solidFill = start;
+            } else if (start && solidFill && shape.title && !shape.titleColor.isValid() && n == u"srgbClr") {
+                const auto rgb = attr(x, u"val");
+                if (rgb.size() == 6)
+                    shape.titleColor = QColor('#' + rgb);
             } else if (start && doc.pptx && n == u"off") {
                 shape.bounds.moveTo(attr(x, u"x").toInt(), attr(x, u"y").toInt());
             } else if (start && doc.pptx && n == u"ext" && !attr(x, u"cx").isEmpty()) {
@@ -258,6 +268,28 @@ void PresentationView::keyPressEvent(QKeyEvent* event)
     }
 }
 
+Presentation::Slide Presentation::visibleSlide(int index, const QColor& paper) const
+{
+    // Some exports put a light and a dark title in the same box. Recolouring
+    // both as document text would make the otherwise invisible one show through.
+    Slide result;
+    for (const auto& shape : slides[index]) {
+        if (shape.title && shape.titleColor.isValid() && !shape.bounds.isEmpty() && shape.picture.isNull()) {
+            auto other = std::find_if(result.begin(), result.end(), [&](const Shape& item) {
+                return item.title && item.titleColor.isValid() && item.bounds == shape.bounds && item.picture.isNull();
+            });
+            if (other != result.end()) {
+                const auto contrast = [&](const QColor& c) { return qAbs(qGray(c.rgb()) - qGray(paper.rgb())); };
+                if (contrast(shape.titleColor) > contrast(other->titleColor))
+                    *other = shape;
+                continue;
+            }
+        }
+        result.append(shape);
+    }
+    return result;
+}
+
 static QImage renderSlide(const Presentation& deck, int index, QFont font, QColor base, QColor text)
 {
     const QSize size = deck.size.scaled(1600, 1200, Qt::KeepAspectRatio).toSize();
@@ -269,7 +301,7 @@ static QImage renderSlide(const Presentation& deck, int index, QFont font, QColo
     const QRectF page(output.rect());
     p.setRenderHint(QPainter::SmoothPixmapTransform);
     p.setPen(text);
-    const auto& slide = deck.slides[index];
+    const auto slide = deck.visibleSlide(index, base);
     // Placeholders often inherit positions from a master. Give each missing box a row.
     int missing = 0, row = 0;
     for (const auto& shape : slide)

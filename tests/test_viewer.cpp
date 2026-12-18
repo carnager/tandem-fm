@@ -286,8 +286,12 @@ private slots:
         writeFile(P("ppt/_rels/presentation.xml.rels"), "<Relationships>"
                   "<Relationship Id='a' Target='slides/slide2.xml'/>"
                   "<Relationship Id='b' Target='slides/slide1.xml'/></Relationships>");
-        writeFile(P("ppt/slides/slide2.xml"), "<sld><sp><ph type='title'/><p><r><t>Spring</t></r>"
-                  "<r><t> report</t></r></p></sp></sld>");
+        // The second title blends into the paper. Recolouring both makes them overlap.
+        const QByteArray title = "<sp><ph type='title'/><xfrm><off x='100' y='100'/>"
+                                 "<ext cx='8500000' cy='572700'/></xfrm><p><r><rPr><solidFill>";
+        writeFile(P("ppt/slides/slide2.xml"), "<sld>" + title +
+                  "<srgbClr val='304FFE'/></solidFill></rPr><t>Spring</t></r><r><t> report</t></r></p></sp>" +
+                  title + "<srgbClr val='FAFAFA'/></solidFill></rPr><t>Old title</t></r></p></sp></sld>");
         writeFile(P("ppt/slides/slide1.xml"), "<sld><pic><blip embed='image'/><xfrm><off x='0' y='0'/>"
                   "<ext cx='9144000' cy='6858000'/></xfrm></pic></sld>");
         writeFile(P("ppt/slides/_rels/slide1.xml.rels"), "<Relationships>"
@@ -314,9 +318,16 @@ private slots:
                 QCOMPARE(result.presentation->size, QSizeF(720, 540));
             const auto& slides = result.presentation->slides;
             QCOMPARE(slides.size(), 2);
-            QCOMPARE(slides[0].size(), 1);
-            QCOMPARE(slides[0].first().text, "Spring report");
-            QVERIFY(slides[0].first().title);
+            const auto first = result.presentation->visibleSlide(0, Qt::white);
+            QCOMPARE(first.size(), 1);
+            QCOMPARE(first.first().text, "Spring report");
+            QVERIFY(first.first().title);
+            if (powerPoint) {
+                QCOMPARE(slides[0].size(), 2);
+                const auto dark = result.presentation->visibleSlide(0, Qt::black);
+                QCOMPARE(dark.size(), 1);
+                QCOMPARE(dark.first().text, "Old title");
+            }
             QCOMPARE(slides[1].size(), 1);
             QCOMPARE(slides[1].first().picture.size(), QSize(64, 32));
             auto w = open({path});

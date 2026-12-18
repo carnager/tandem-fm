@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QColor>
 #include <QImage>
 #include <QWidget>
 #include <memory>
@@ -16,10 +17,13 @@ struct Presentation {
         QString text;
         QImage picture;
         bool title = false;
+        QColor titleColor;
     };
     using Slide = QVector<Shape>;
     QSizeF size;
     QVector<Slide> slides;
+
+    Slide visibleSlide(int index, const QColor& paper) const;
 };
 
 RichPreview presentationPreview(const QString& path);
