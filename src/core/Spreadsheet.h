@@ -13,7 +13,9 @@ struct Spreadsheet {
     struct Sheet {
         QString name;
         QHash<QPair<int, int>, QString> cells;
-        QHash<int, int> widths; // in average characters
+        QHash<int, double> widths;
+        double defaultWidth = 0;
+        int baseWidth = 0; // XLSX digit count before padding
         int rows = 0, columns = 0;
     };
     QVector<Sheet> sheets;

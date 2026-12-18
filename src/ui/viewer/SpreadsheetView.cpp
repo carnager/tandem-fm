@@ -2,6 +2,7 @@
 
 #include "core/OfficeArchive.h"
 #include "core/Spreadsheet.h"
+#include "ui/Theme.h"
 #include "ui/viewer/Previewers.h"
 
 #include <QHeaderView>
@@ -67,6 +68,7 @@ SpreadsheetView::SpreadsheetView(QWidget* parent)
     layout->addWidget(grid);
     layout->addWidget(tabs);
     grid->setModel(model);
+    setThemeStyle(grid, QStringLiteral("QTableView { background: @imageBackground; color: @documentText; }"));
     grid->setWordWrap(false);
     grid->setTabKeyNavigation(false);  // Tab reaches the sheet tabs.
     grid->setFrameShape(QFrame::NoFrame);
@@ -82,10 +84,27 @@ void SpreadsheetView::selectSheet(int index)
     model->select(nullptr);
     model->select(&model->book->sheets[index]);
     auto* header = grid->horizontalHeader();
-    const int unit = grid->fontMetrics().averageCharWidth();
-    header->setDefaultSectionSize(14 * unit);
-    for (auto [col, size] : model->sheet->widths.asKeyValueRange())
-        header->resizeSection(col, size * unit + 12);
+    const auto& sheet = *model->sheet;
+    const auto metrics = grid->fontMetrics();
+    int unit = metrics.averageCharWidth();
+    int defaultSize = 14 * unit;
+    if (sheet.baseWidth) {
+        // XLSX widths include padding, except for baseColWidth.
+        unit = 1;
+        for (auto ch : QStringLiteral("0123456789"))
+            unit = qMax(unit, metrics.horizontalAdvance(ch));
+        defaultSize = sheet.defaultWidth > 0 ? qRound(sheet.defaultWidth * unit) : sheet.baseWidth * unit + 5;
+    }
+    header->setMinimumSectionSize(1);
+    header->setDefaultSectionSize(qMax(1, defaultSize));
+    for (auto [col, size] : sheet.widths.asKeyValueRange()) {
+        if (col >= sheet.columns)
+            continue;
+        if (size == 0)
+            header->hideSection(col);
+        else
+            header->resizeSection(col, qMax(1, qRound(size * unit) + (sheet.baseWidth ? 0 : 12)));
+    }
     grid->scrollToTop();
     if (model->sheet->rows)
         grid->setCurrentIndex(model->index(0, 0));

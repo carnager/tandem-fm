@@ -5,6 +5,7 @@
 #include <QDate>
 #include <QDir>
 #include <QXmlStreamReader>
+#include <utility>
 
 namespace tandem {
 namespace {
@@ -102,12 +103,12 @@ struct Reader {
         }
     }
 
-    void width(int col, int count, int size)
+    void width(int col, int count, double size)
     {
-        if (size <= 0 || !query.isEmpty())
+        if (!qIsFinite(size) || size < 0 || !query.isEmpty())
             return;
         for (int i = 0; i < count && widthsLeft > 0 && col + i < 16384; ++i, --widthsLeft)
-            book.sheets.last().widths.insert(col + i, qBound(3, size, 80));
+            book.sheets.last().widths.insert(col + i, qMin(size, 255.));
     }
 
     bool worksheet(const QString& name)
@@ -117,10 +118,26 @@ struct Reader {
         bool reading = false, inCell = false;
         return scan(name, [&](const QXmlStreamReader& x, QStringView n) {
             if (x.isStartElement()) {
-                if (n == u"col") {
-                    const int first = qBound(1, attr(x, u"min").toInt(), 16384);
-                    width(first - 1, qBound(0, attr(x, u"max").toInt(), 16384) - first + 1,
-                          qRound(qBound(0., attr(x, u"width").toDouble(), 80.)));
+                if (n == u"sheetFormatPr") {
+                    auto& sheet = book.sheets.last();
+                    const int base = attr(x, u"baseColWidth").toInt();
+                    if (base > 0)
+                        sheet.baseWidth = qMin(base, 255);
+                    const double size = attr(x, u"defaultColWidth").toDouble();
+                    if (size > 0 && qIsFinite(size))
+                        sheet.defaultWidth = qMin(size, 255.);
+                } else if (n == u"col") {
+                    const int first = attr(x, u"min").toInt();
+                    const int last = qMin(16384, attr(x, u"max").toInt());
+                    if (first < 1 || first > last)
+                        return;
+                    const auto hidden = attr(x, u"hidden");
+                    bool ok;
+                    const double size = attr(x, u"width").toDouble(&ok);
+                    if (hidden == u"1" || hidden == u"true")
+                        width(first - 1, last - first + 1, 0);
+                    else if (ok)
+                        width(first - 1, last - first + 1, size);
                 } else if (n == u"row") {
                     const int r = attr(x, u"r").toInt();
                     row = r > 0 ? qMin(r - 1, 1048576) : qMin(row + 1, 1048576);
@@ -224,9 +241,24 @@ struct Reader {
             }))
             return false;
         for (int i = 0; i < parts.size(); ++i) {
-            book.sheets.emplaceBack().name = names[i];
+            auto& sheet = book.sheets.emplaceBack();
+            sheet.name = names[i];
+            sheet.baseWidth = 8;
             if (!worksheet(parts[i]))
                 return false;
+            if (sheet.defaultWidth > 0 || !query.isEmpty())
+                continue;
+            // Keep dates and ordinary labels readable when the writer left widths unset.
+            // Estimate on the worker so opening a sheet never measures every cell in Qt.
+            const auto saved = sheet.widths;
+            for (auto [position, value] : std::as_const(sheet.cells).asKeyValueRange()) {
+                const int column = position.second;
+                if (saved.contains(column))
+                    continue;
+                const double needed = qMin<qsizetype>(40, value.size() + 1);
+                if (needed > sheet.baseWidth && needed > sheet.widths.value(column))
+                    sheet.widths.insert(column, needed);
+            }
         }
         return true;
     }
@@ -260,7 +292,9 @@ struct Reader {
                     return;
                 if (n == u"table-column") {
                     int count = qBound(1, attr(x, u"number-columns-repeated").toInt(), 16384);
-                    width(column, count, widths.value(attr(x, u"style-name")));
+                    const int size = widths.value(attr(x, u"style-name"));
+                    if (size > 0)
+                        width(column, count, qMax(3, size));
                     column = qMin(16384, column + count);
                 } else if (n == u"table-row") {
                     col = 0;

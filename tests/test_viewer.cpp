@@ -356,10 +356,15 @@ private slots:
                   "<si><t>Unused</t></si></sst>");
         writeFile(P("xl/styles.xml"), "<styleSheet><numFmts><numFmt numFmtId='164' formatCode='yyyy-mm-dd'/>"
                   "</numFmts><cellXfs><xf/><xf numFmtId='9'/><xf numFmtId='164'/></cellXfs></styleSheet>");
-        writeFile(P("xl/worksheets/other.xml"), "<worksheet><row r='2'><c r='C2' t='s'><v>0</v></c>"
-                  "<c s='1'><f>HiddenFormula</f><v>0.42</v></c><c s='2'><v>45292</v></c></row></worksheet>");
-        writeFile(P("xl/worksheets/next.xml"), "<worksheet><row><c t='inlineStr'><is><t>Autumn</t></is></c>"
-                  "</row></worksheet>");
+        writeFile(P("xl/worksheets/other.xml"), "<worksheet><sheetFormatPr defaultColWidth='12.75'/>"
+                  "<cols><col min='1' max='2' width='6.375'/><col min='3' max='3' width='22.5'/>"
+                  "<col min='4' max='4' style='2'/><col min='6' max='6' hidden='1'/></cols>"
+                  "<row r='2'><c r='C2' t='s'><v>0</v></c>"
+                  "<c s='1'><f>HiddenFormula</f><v>0.42</v></c><c s='2'><v>45292</v></c>"
+                  "<c r='G2'><v>7</v></c></row></worksheet>");
+        writeFile(P("xl/worksheets/next.xml"), "<worksheet><sheetFormatPr baseColWidth='11'/>"
+                  "<row><c t='inlineStr'><is><t>Autumn</t></is></c>"
+                  "<c t='inlineStr'><is><t>Autumn forecast</t></is></c></row></worksheet>");
         writeFile(P("content.xml"), "<spreadsheet><table name='Data'><table-row/><table-row>"
                   "<table-cell number-columns-repeated='2'/><table-cell><p>Spring <span>sales</span></p></table-cell>"
                   "<table-cell formula='HiddenFormula'><p>42%</p></table-cell></table-row></table>"
@@ -379,6 +384,20 @@ private slots:
             QVERIFY(grid && tabs);
             QCOMPARE(tabs->count(), 2);
             QCOMPARE(tabs->tabText(0), "Data");
+            const auto paper = grid->viewport()->grab().toImage();
+            QCOMPARE(paper.pixelColor(4, grid->rowHeight(0) + 4), theme().imageBackground);
+            QVERIFY(qAbs(grid->palette().text().color().lightness() - theme().imageBackground.lightness()) > 100);
+            int digit = 0;
+            for (auto ch : QStringLiteral("0123456789"))
+                digit = qMax(digit, grid->fontMetrics().horizontalAdvance(ch));
+            if (excel) {
+                QCOMPARE(grid->columnWidth(0), qRound(6.375 * digit));
+                QCOMPARE(grid->columnWidth(1), grid->columnWidth(0));
+                QCOMPARE(grid->columnWidth(2), qRound(22.5 * digit));
+                QCOMPARE(grid->columnWidth(3), qRound(12.75 * digit));
+                QVERIFY(grid->isColumnHidden(5));
+                QCOMPARE(grid->columnWidth(6), grid->columnWidth(3));
+            }
             QCOMPARE(grid->model()->index(1, 2).data().toString(), "Spring sales");
             QCOMPARE(grid->model()->index(1, 3).data().toString(), "42%");
             if (excel)
@@ -387,6 +406,10 @@ private slots:
             QTest::keyClick(grid, Qt::Key_Tab);
             QVERIFY(tabs->hasFocus());
             QTest::keyClick(tabs, Qt::Key_Right);
+            if (excel) {
+                QCOMPARE(grid->columnWidth(0), 11 * digit + 5);
+                QVERIFY(grid->columnWidth(1) >= grid->fontMetrics().horizontalAdvance("Autumn forecast"));
+            }
             QCOMPARE(grid->model()->index(0, excel ? 0 : 2).data().toString(), "Autumn");
             QStringList hits;
             QVERIFY(runSearch({m_tmp.path(), "spring sales", true}, nullptr, 100,
