@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QByteArray>
 #include <QString>
 #include <QStringList>
 
@@ -13,6 +14,23 @@ namespace tandem {
 // xdg-desktop-portal (org.freedesktop.impl.portal.FileChooser). D-Bus starts
 // it for a request; it quits once no dialog is left. Linux only.
 int runPortal(QApplication& app);
+
+// Alive while --portal creates its QApplication. xdg-desktop-portal waits for
+// this backend while it starts, and Qt's portal platform theme (used by qt6ct
+// too, if set so) waits for xdg-desktop-portal: both would hang for 25 seconds.
+// So Qt gets no session bus here, but only if the portal isn't running yet.
+class PortalStartGuard {
+public:
+    PortalStartGuard();
+    ~PortalStartGuard();
+    PortalStartGuard(const PortalStartGuard&) = delete;
+    PortalStartGuard& operator=(const PortalStartGuard&) = delete;
+
+private:
+    bool m_active = false;
+    bool m_wasSet = false;
+    QByteArray m_address;
+};
 
 // Whether this platform supports configuring xdg-desktop-portal (Linux only).
 bool portalConfigSupported();

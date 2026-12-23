@@ -6761,6 +6761,49 @@ private slots:
         QVERIFY(!bar->isEditing());
     }
 
+    // xdg-desktop-portal starts Tandem's file dialog and waits for it. Qt's portal
+    // theme must not wait for the portal in turn: both hung for 25 seconds.
+    void portalStartsWhilePortalWaits()
+    {
+        const QString daemon = QStandardPaths::findExecutable("dbus-daemon");
+        const QString send = QStandardPaths::findExecutable("dbus-send");
+        if (daemon.isEmpty() || send.isEmpty())
+            QSKIP("dbus-daemon and dbus-send are needed");
+        QTemporaryDir dir;
+        // A portal that never gets ready.
+        QVERIFY(QDir().mkpath(dir.filePath("data/dbus-1/services")));
+        QFile service(dir.filePath("data/dbus-1/services/org.freedesktop.portal.Desktop.service"));
+        QVERIFY(service.open(QIODevice::WriteOnly));
+        service.write("[D-BUS Service]\nName=org.freedesktop.portal.Desktop\nExec=/bin/sleep 20\n");
+        service.close();
+
+        QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+        env.insert("XDG_DATA_HOME", dir.filePath("data"));
+        env.insert("QT_QPA_PLATFORMTHEME", "xdgdesktopportal");
+        QProcess bus;
+        bus.setProcessEnvironment(env);
+        bus.start(daemon, {"--session", "--nofork", "--print-address"});
+        QVERIFY(bus.waitForReadyRead(5000));
+        const QString address = QString::fromUtf8(bus.readLine()).trimmed();
+        env.insert("DBUS_SESSION_BUS_ADDRESS", address);
+
+        QProcess tandem;
+        tandem.setProcessEnvironment(env);
+        tandem.start(QStringLiteral(TANDEM_BIN), {"--config-dir", dir.filePath("config"), "--portal"});
+        auto ready = [&] {
+            QProcess p;
+            p.start(send, {"--bus=" + address, "--print-reply=literal", "--dest=org.freedesktop.DBus", "/",
+                           "org.freedesktop.DBus.NameHasOwner", "string:org.freedesktop.impl.portal.desktop.tandem"});
+            return p.waitForFinished(2000) && p.readAllStandardOutput().contains("true");
+        };
+        const bool inTime = QTest::qWaitFor(ready, 8000);
+        tandem.kill();
+        tandem.waitForFinished(2000);
+        bus.terminate();
+        bus.waitForFinished(2000);
+        QVERIFY(inTime);
+    }
+
     // Settings -> Behaviour -> Other apps: copy the desktop's portals.conf and
     // toggle Tandem as the xdg-desktop-portal FileChooser backend.
     void portalFileChooserSetting()

@@ -33,6 +33,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <optional>
 
 namespace {
 
@@ -259,7 +260,11 @@ int main(int argc, char** argv)
     if (pick && !takeShelfFlag(paths, pickShelf))
         return 2;
 
+    std::optional<tandem::PortalStartGuard> portalStart;
+    if (portal)
+        portalStart.emplace();
     QApplication app(argc, argv);
+    portalStart.reset();
     QApplication::setApplicationDisplayName(QStringLiteral("Tandem"));
     QApplication::setApplicationVersion(QStringLiteral("0.1.0"));
     QGuiApplication::setDesktopFileName(QStringLiteral("tandem-fm"));
