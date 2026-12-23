@@ -341,24 +341,26 @@ void ThumbGrid::contextMenuEvent(QContextMenuEvent* e)
     emit m_view->contextMenuRequested(e->globalPos(), row);
 }
 
+// Drags go straight to the list's handlers. Sent as events, Qt would hand
+// moves, leaves and drops back to the grid, the widget under the drag, forever.
 void ThumbGrid::dragEnterEvent(QDragEnterEvent* e)
 {
-    QApplication::sendEvent(m_view->viewport(), e);
+    m_view->dragEnterEvent(e);
 }
 
 void ThumbGrid::dragMoveEvent(QDragMoveEvent* e)
 {
-    QApplication::sendEvent(m_view->viewport(), e);
+    m_view->dragMoveEvent(e);
 }
 
 void ThumbGrid::dragLeaveEvent(QDragLeaveEvent* e)
 {
-    QApplication::sendEvent(m_view->viewport(), e);
+    m_view->dragLeaveEvent(e);
 }
 
 void ThumbGrid::dropEvent(QDropEvent* e)
 {
-    QApplication::sendEvent(m_view->viewport(), e);
+    m_view->dropEvent(e);
 }
 
 }  // namespace tandem

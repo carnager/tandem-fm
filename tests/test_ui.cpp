@@ -2811,6 +2811,53 @@ private slots:
         QTRY_COMPARE(leftModel()->path(), L());
     }
 
+    // Qt sends drag moves, leaves and drops to the widget under the drag, not
+    // to the one they are addressed to: a grid passing them on got them back
+    // until the stack ran out.
+    void dragOverGrid()
+    {
+        QVERIFY(QDir().mkpath(L("grid-drag/sub")));
+        writeFile(R("logo.svg"), "<svg xmlns='http://www.w3.org/2000/svg'/>");
+        m_left->navigate(L("grid-drag"));
+        QTRY_COMPARE(leftModel()->path(), L("grid-drag"));
+        FileView* v = m_left->view();
+        v->setThumbnails(true);
+        auto restore = qScopeGuard([this, v] {
+            v->setThumbnails(false);
+            QFile::remove(R("logo.svg"));
+            m_left->navigate(L());
+            QTRY_COMPARE(leftModel()->path(), L());
+        });
+        ThumbGrid* grid = v->thumbGrid();
+        QTRY_VERIFY(grid->isVisible());
+
+        QMimeData data;
+        data.setUrls({QUrl::fromLocalFile(R("logo.svg"))});
+        const QPoint onSub = grid->cellRect(leftModel()->rowOf("sub")).center();
+        auto dragOnto = [&] {
+            QDragEnterEvent enter(onSub, Qt::CopyAction, &data, Qt::LeftButton, Qt::NoModifier);
+            QApplication::sendEvent(grid, &enter);
+            QVERIFY(enter.isAccepted());
+            QDragMoveEvent move(onSub, Qt::CopyAction, &data, Qt::LeftButton, Qt::NoModifier);
+            QApplication::sendEvent(grid, &move);
+            QVERIFY(move.isAccepted());
+            QCOMPARE(v->dropText(), QString("Copy logo.svg into sub"));
+        };
+
+        dragOnto();
+        QDragLeaveEvent leave;
+        QApplication::sendEvent(grid, &leave);
+        QVERIFY(v->dropText().isEmpty());
+
+        dragOnto();
+        QDropEvent drop(onSub, Qt::CopyAction, &data, Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(grid, &drop);
+        QVERIFY(drop.isAccepted());
+        QVERIFY(v->dropText().isEmpty());
+        QTRY_VERIFY(QFileInfo::exists(L("grid-drag/sub/logo.svg")));
+        QVERIFY(ioPool()->waitForDone(5000));
+    }
+
     void perFolderSettings()
     {
         auto restore = qScopeGuard([this] {
