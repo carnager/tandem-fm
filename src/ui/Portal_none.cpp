@@ -4,6 +4,9 @@
 
 namespace tandem {
 
+PortalStartGuard::PortalStartGuard() = default;
+PortalStartGuard::~PortalStartGuard() = default;
+
 int runPortal(QApplication&)
 {
     std::fputs("tandem-fm: --portal is for Linux desktops only\n", stderr);
