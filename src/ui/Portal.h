@@ -16,9 +16,9 @@ namespace tandem {
 int runPortal(QApplication& app);
 
 // Alive while --portal creates its QApplication. xdg-desktop-portal waits for
-// this backend while it starts, and Qt's portal platform theme (used by qt6ct
-// too, if set so) waits for xdg-desktop-portal: both would hang for 25 seconds.
-// So Qt gets no session bus here, but only if the portal isn't running yet.
+// this backend to start, at login and for every dialog, and Qt's portal
+// platform theme (used by qt6ct too, if set so) waits for xdg-desktop-portal:
+// both would hang for 25 seconds. So Qt gets no session bus here.
 class PortalStartGuard {
 public:
     PortalStartGuard();
@@ -27,7 +27,6 @@ public:
     PortalStartGuard& operator=(const PortalStartGuard&) = delete;
 
 private:
-    bool m_active = false;
     bool m_wasSet = false;
     QByteArray m_address;
 };

@@ -6762,13 +6762,25 @@ private slots:
     }
 
     // xdg-desktop-portal starts Tandem's file dialog and waits for it. Qt's portal
-    // theme must not wait for the portal in turn: both hung for 25 seconds.
+    // theme must not wait for the portal in turn: both hung for 25 seconds. At
+    // login the portal is still starting, for later dialogs it already runs.
+    void portalStartsWhilePortalWaits_data()
+    {
+        QTest::addColumn<bool>("running");
+        QTest::newRow("portal still starting") << false;
+        QTest::newRow("portal already running") << true;
+    }
+
     void portalStartsWhilePortalWaits()
     {
+        QFETCH(bool, running);
         const QString daemon = QStandardPaths::findExecutable("dbus-daemon");
         const QString send = QStandardPaths::findExecutable("dbus-send");
         if (daemon.isEmpty() || send.isEmpty())
             QSKIP("dbus-daemon and dbus-send are needed");
+        const QString testTool = QStandardPaths::findExecutable("dbus-test-tool");
+        if (running && testTool.isEmpty())
+            QSKIP("dbus-test-tool is needed");
         QTemporaryDir dir;
         // A portal that never gets ready.
         QVERIFY(QDir().mkpath(dir.filePath("data/dbus-1/services")));
@@ -6787,20 +6799,31 @@ private slots:
         const QString address = QString::fromUtf8(bus.readLine()).trimmed();
         env.insert("DBUS_SESSION_BUS_ADDRESS", address);
 
+        auto hasOwner = [&](const QString& service) {
+            QProcess p;
+            p.start(send, {"--bus=" + address, "--print-reply=literal", "--dest=org.freedesktop.DBus", "/",
+                           "org.freedesktop.DBus.NameHasOwner", "string:" + service});
+            return p.waitForFinished(2000) && p.readAllStandardOutput().contains("true");
+        };
+        QProcess portal;  // takes calls, never answers them
+        portal.setProcessEnvironment(env);
+        bool portalUp = true;
+        if (running) {
+            portal.start(testTool, {"black-hole", "--session", "--name=org.freedesktop.portal.Desktop"});
+            portalUp = QTest::qWaitFor([&] { return hasOwner("org.freedesktop.portal.Desktop"); }, 5000);
+        }
+
         QProcess tandem;
         tandem.setProcessEnvironment(env);
         tandem.start(QStringLiteral(TANDEM_BIN), {"--config-dir", dir.filePath("config"), "--portal"});
-        auto ready = [&] {
-            QProcess p;
-            p.start(send, {"--bus=" + address, "--print-reply=literal", "--dest=org.freedesktop.DBus", "/",
-                           "org.freedesktop.DBus.NameHasOwner", "string:org.freedesktop.impl.portal.desktop.tandem"});
-            return p.waitForFinished(2000) && p.readAllStandardOutput().contains("true");
-        };
-        const bool inTime = QTest::qWaitFor(ready, 8000);
+        const bool inTime = QTest::qWaitFor([&] { return hasOwner("org.freedesktop.impl.portal.desktop.tandem"); }, 8000);
         tandem.kill();
         tandem.waitForFinished(2000);
+        portal.kill();
+        portal.waitForFinished(2000);
         bus.terminate();
         bus.waitForFinished(2000);
+        QVERIFY(portalUp);
         QVERIFY(inTime);
     }
 

@@ -8,7 +8,6 @@
 #include <QApplication>
 #include <QDBusArgument>
 #include <QDBusConnection>
-#include <QDBusConnectionInterface>
 #include <QDBusContext>
 #include <QDBusMessage>
 #include <QDBusMetaType>
@@ -258,8 +257,8 @@ namespace {
 constexpr char kBusAddress[] = "DBUS_SESSION_BUS_ADDRESS";
 
 // libdbus reads the variable once and remembers it, for
-// QDBusConnection::SessionBus too: connections made around PortalStartGuard
-// name the address themselves.
+// QDBusConnection::SessionBus too: a connection made after PortalStartGuard
+// names the address itself.
 QDBusConnection connectToSessionBus(const QString& name)
 {
     QString address = qEnvironmentVariable(kBusAddress);
@@ -271,15 +270,6 @@ QDBusConnection connectToSessionBus(const QString& name)
 
 PortalStartGuard::PortalStartGuard()
 {
-    const QString name = QStringLiteral("tandem-portal-check");
-    {
-        const QDBusConnection bus = connectToSessionBus(name);
-        m_active = bus.isConnected()
-                   && !bus.interface()->isServiceRegistered(QStringLiteral("org.freedesktop.portal.Desktop"));
-    }
-    QDBusConnection::disconnectFromBus(name);
-    if (!m_active)
-        return;
     m_wasSet = qEnvironmentVariableIsSet(kBusAddress);
     m_address = qgetenv(kBusAddress);
     qputenv(kBusAddress, "disabled:");
@@ -287,8 +277,6 @@ PortalStartGuard::PortalStartGuard()
 
 PortalStartGuard::~PortalStartGuard()
 {
-    if (!m_active)
-        return;
     if (m_wasSet)
         qputenv(kBusAddress, m_address);
     else
@@ -307,9 +295,8 @@ int runPortal(QApplication& app)
     qDBusRegisterMetaType<PortalFilter>();
     qDBusRegisterMetaType<QList<PortalFilter>>();
     qDBusRegisterMetaType<QList<QByteArray>>();
-    QDBusConnection bus = QDBusConnection::sessionBus();
-    if (!bus.isConnected())  // PortalStartGuard hid it; Qt doesn't try again
-        bus = connectToSessionBus(QStringLiteral("tandem-portal"));
+    // Not sessionBus(): PortalStartGuard hid it, and Qt doesn't try again.
+    QDBusConnection bus = connectToSessionBus(QStringLiteral("tandem-portal"));
     auto* chooser = new FileChooser(&app);
     if (!bus.isConnected() || !bus.registerObject(QStringLiteral("/org/freedesktop/portal/desktop"), chooser,
                                                   QDBusConnection::ExportAllSlots)) {
