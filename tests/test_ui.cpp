@@ -4393,6 +4393,103 @@ private slots:
         QTRY_COMPARE(separators(), 1);  // "/ usr / share"
     }
 
+    // Dragging over the path selects that part of it, from beside the segments
+    // as well as from one of them. A plain click still selects everything.
+    void pathSelectPart()
+    {
+        QVERIFY(QDir().mkpath(L("sub/deep")));
+        m_left->navigate(L("sub/deep"));
+        QTRY_COMPARE(leftModel()->path(), L("sub/deep"));
+        auto back = qScopeGuard([this] {
+            m_left->view()->setFocus();
+            m_left->navigate(L());
+            QTRY_COMPARE(leftModel()->path(), L());
+        });
+        auto* bar = m_left->findChild<PathBar*>();
+        auto* edit = bar->findChild<QLineEdit*>();
+        QWindow* w = m_window->windowHandle();
+        auto crumb = [bar](const QString& path) -> QToolButton* {
+            for (auto* b : bar->findChildren<QToolButton*>("crumb"))
+                if (b->isVisible() && b->property("path").toString() == path)
+                    return b;
+            return nullptr;
+        };
+        auto drag = [&](QPoint from, QPoint to) {
+            QTest::mousePress(w, Qt::LeftButton, {}, from);
+            QTest::mouseMove(w, (from + to) / 2);
+            QTest::mouseMove(w, to);
+            QTest::mouseRelease(w, Qt::LeftButton, {}, to);
+        };
+        auto inBar = [&](int x) { return bar->mapTo(m_window.get(), QPoint(x, bar->height() / 2)); };
+        // The left edge of a character in the text field.
+        auto textX = [edit](int pos) {
+            int x = 0;
+            while (x < edit->width() && edit->cursorPositionAt(QPoint(x, edit->height() / 2)) < pos)
+                ++x;
+            return x;
+        };
+        const QString path = L("sub/deep");
+        const int deep = int(path.size()) - 4;
+
+        // From the empty space behind the path back to the start of "deep".
+        QTRY_VERIFY(crumb(path));
+        const int behind = bar->width() - 3;
+        QTest::mouseClick(w, Qt::LeftButton, {}, inBar(behind));
+        QVERIFY(bar->isEditing());
+        QCOMPARE(edit->selectedText(), path);
+        const int deepX = textX(deep);
+        QTest::keyClick(edit, Qt::Key_Escape);
+        m_left->view()->setFocus();
+        QTRY_VERIFY(!bar->isEditing() && crumb(path));
+        QTest::qWait(QApplication::doubleClickInterval() + 50);
+        drag(inBar(behind), inBar(deepX));
+        QVERIFY(bar->isEditing());
+        QCOMPARE(edit->selectedText(), QString("deep"));
+        QTest::keyClick(edit, Qt::Key_C, Qt::ControlModifier);
+        QCOMPARE(QGuiApplication::clipboard()->text(), QString("deep"));
+        m_left->view()->setFocus();
+        QTRY_VERIFY(!bar->isEditing() && crumb(path));
+
+        // From the start of the last segment to the end; that is no click on it.
+        QSignalSpy clicked(bar, &PathBar::segmentClicked);
+        QToolButton* last = crumb(path);
+        const QPoint start = last->mapTo(m_window.get(), QPoint(2, last->height() / 2));
+        drag(start, inBar(behind));
+        QVERIFY(bar->isEditing());
+        QCOMPARE(edit->selectedText(), QString("deep"));
+        QCOMPARE(clicked.size(), 0);
+        QCOMPARE(m_left->path(), path);
+        m_left->view()->setFocus();
+        QTRY_VERIFY(!bar->isEditing());
+
+        // A path too long for the bar: the text shows its end.
+        const QString far = L("sub/" + QString(60, 'm') + "/end of it");
+        QVERIFY(QDir().mkpath(far));
+        auto cleanup = qScopeGuard([this] { QDir(L("sub/" + QString(60, 'm'))).removeRecursively(); });
+        m_left->navigate(far);
+        QTRY_COMPARE(leftModel()->path(), far);
+        QTRY_VERIFY(crumb(far));
+        QTRY_VERIFY(!crumb(L("sub")));
+        last = crumb(far);
+        drag(last->mapTo(m_window.get(), QPoint(2, last->height() / 2)), inBar(behind));
+        QCOMPARE(edit->selectedText(), QString("end of it"));
+    }
+
+    // On the active panel's accent bar the selected part must stand out too.
+    void pathSelectionShows()
+    {
+        QVERIFY(FileView::highlightActiveHeader());
+        m_left->view()->setFocus();
+        QTRY_VERIFY(m_left->isActive());
+        auto* bar = m_left->findChild<PathBar*>();
+        bar->startEditing();
+        auto* edit = bar->findChild<QLineEdit*>();
+        QCOMPARE(edit->palette().color(QPalette::Highlight), theme().accentText);
+        QCOMPARE(edit->palette().color(QPalette::HighlightedText), theme().accent);
+        m_left->view()->setFocus();
+        QTRY_VERIFY(!bar->isEditing());
+    }
+
     void pathSegments()
     {
         m_left->navigate(L("sub/deep"));

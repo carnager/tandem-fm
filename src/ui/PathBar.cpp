@@ -8,6 +8,8 @@
 #include "ui/Theme.h"
 
 #include <QAbstractListModel>
+#include <QApplication>
+#include <QClipboard>
 #include <QDir>
 #include <QFrame>
 #include <QHBoxLayout>
@@ -24,6 +26,7 @@
 #include <QTextLayout>
 #include <QToolButton>
 #include <QVBoxLayout>
+#include <QWindow>
 
 #include <algorithm>
 #include <dirent.h>
@@ -265,6 +268,21 @@ private:
 
     QIcon m_folderIcon;
 };
+
+// Where in the whole path's text a spot on a segment is.
+int textPosition(const QToolButton* crumb, double x)
+{
+    const QString path = crumb->property("path").toString();
+    const QString label = crumb->text();
+    if (!path.endsWith(label))  // a server's name stands for its whole address
+        return 0;
+    const QFontMetricsF fm(crumb->font());
+    x -= (crumb->width() - fm.horizontalAdvance(label)) / 2;
+    int n = 0;
+    while (n < label.size() && (fm.horizontalAdvance(label.left(n)) + fm.horizontalAdvance(label.left(n + 1))) / 2 < x)
+        ++n;
+    return int(path.size() - label.size()) + n;
+}
 
 }  // namespace
 
@@ -606,12 +624,58 @@ void PathBar::resizeEvent(QResizeEvent* e)
 void PathBar::mousePressEvent(QMouseEvent* e)
 {
     // Clicks between/after the segments start typing.
-    if (e->button() == Qt::LeftButton)
-        startEditing();
+    if (e->button() != Qt::LeftButton)
+        return;
+    startEditing();
+    watchDrag(e, -1);
+}
+
+// The text field replaces the segments while the button is down, and Qt sends
+// a hidden widget no more mouse events. So the window is watched instead.
+void PathBar::watchDrag(QMouseEvent* press, int anchor)
+{
+    m_dragStart = press->globalPosition().toPoint();
+    m_dragAnchor = anchor;
+    m_dragging = false;
+    m_dragWindow = window()->windowHandle();
+    if (m_dragWindow)
+        m_dragWindow->installEventFilter(this);
+}
+
+void PathBar::dragSelect(QMouseEvent* e)
+{
+    const bool held = e->buttons() & Qt::LeftButton;
+    if (held && !m_dragging
+        && (e->globalPosition().toPoint() - m_dragStart).manhattanLength() >= QApplication::startDragDistance()) {
+        if (!isEditing())
+            startEditing();
+        m_edit->repaint();  // a long path scrolls to its end only when painted
+        if (m_dragAnchor < 0)
+            m_dragAnchor = m_edit->cursorPositionAt(m_edit->mapFromGlobal(m_dragStart));
+        m_dragging = true;
+    }
+    if (m_dragging) {
+        const int here = m_edit->cursorPositionAt(m_edit->mapFromGlobal(e->globalPosition().toPoint()));
+        m_edit->setSelection(m_dragAnchor, here - m_dragAnchor);
+        // For pasting with the middle button, as in any text field.
+        QClipboard* clipboard = QGuiApplication::clipboard();
+        if (!held && m_edit->hasSelectedText() && clipboard->supportsSelection())
+            clipboard->setText(m_edit->selectedText(), QClipboard::Selection);
+    }
+    if (!held) {
+        m_dragWindow->removeEventFilter(this);
+        m_dragWindow = nullptr;
+        m_dragging = false;
+    }
 }
 
 bool PathBar::eventFilter(QObject* obj, QEvent* e)
 {
+    if (obj == m_dragWindow) {
+        if (e->type() == QEvent::MouseMove || e->type() == QEvent::MouseButtonRelease)
+            dragSelect(static_cast<QMouseEvent*>(e));
+        return false;
+    }
     if (obj == m_popupWindow) {
         if (e->type() == QEvent::Resize && m_popup && m_popup->isVisible())
             placePopup();
@@ -681,6 +745,11 @@ bool PathBar::eventFilter(QObject* obj, QEvent* e)
                 }
             }
         }
+        return false;
+    }
+    if (e->type() == QEvent::MouseButtonPress && static_cast<QMouseEvent*>(e)->button() == Qt::LeftButton) {
+        auto* press = static_cast<QMouseEvent*>(e);
+        watchDrag(press, textPosition(static_cast<QToolButton*>(obj), press->position().x()));
         return false;
     }
     if (e->type() == QEvent::MouseButtonRelease && static_cast<QMouseEvent*>(e)->button() == Qt::MiddleButton) {
