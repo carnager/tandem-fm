@@ -13,6 +13,7 @@ class QLabel;
 class QLineEdit;
 class QListView;
 class QStackedLayout;
+class QWindow;
 
 namespace tandem {
 
@@ -21,7 +22,8 @@ class PathCompleteModel;
 
 // The panel's location: clickable path segments ("~ › Code › tandem-fm"),
 // which turn into a text field on click in empty space or Ctrl+L. Leading
-// segments collapse into a "…" menu when the path doesn't fit.
+// segments collapse into a "…" menu when the path doesn't fit. Dragging over
+// it selects that part of the path.
 class PathBar : public QWidget {
     Q_OBJECT
 public:
@@ -48,6 +50,8 @@ private:
     void scheduleRebuild();
     void rebuild();
     void stopEditing();
+    void watchDrag(QMouseEvent* press, int anchor);
+    void dragSelect(QMouseEvent* e);
     void cancelScan();
     void updateCompletion();
     void applyCompletionFilter();
@@ -59,6 +63,13 @@ private:
 
     bool m_rebuildPending = false;
     int m_fitWidth = -1;  // the room all crumbs need, while none is folded into "…"
+
+    // Selecting with the mouse: where the button went down, and that place in
+    // the path's text (-1: beside the segments, known once the text shows).
+    QPointer<QWindow> m_dragWindow;
+    QPoint m_dragStart;
+    int m_dragAnchor = -1;
+    bool m_dragging = false;
 
     QString m_path;
     QStackedLayout* m_stack;

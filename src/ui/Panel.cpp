@@ -1773,7 +1773,9 @@ void Panel::updateActiveStyle()
     const bool lit = m_active && FileView::highlightActiveHeader();
     setThemeStyle(m_header, lit ? QStringLiteral(
         "#panelHeader { background: @accent; }"
-        "QLineEdit { background: transparent; color: @accentText; font-weight: 600; }"
+        // Selected text the other way round: accent on accent would not show.
+        "QLineEdit { background: transparent; color: @accentText; font-weight: 600;"
+        "  selection-background-color: @accentText; selection-color: @accent; }"
         "QToolButton#crumb { color: @accentText; border: 1px solid transparent; padding: 1px 3px; border-radius: 0; font-weight: 700; }"
         "QToolButton#crumb::menu-indicator { image: none; width: 0px; }"
         "QToolButton#crumb:hover { border-color: @accentText; }"
