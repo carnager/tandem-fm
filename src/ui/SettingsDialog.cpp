@@ -55,6 +55,8 @@
 #include <QUrl>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 namespace tandem {
 
 // ------------------------------------------------------------ key bindings
@@ -1701,7 +1703,11 @@ bool SettingsDialog::modalOn() const
 void SettingsDialog::fillKeys()
 {
     const QString selected = m_keys->currentItem() ? m_keys->currentItem()->data(0, Qt::UserRole + 1).toString() : QString();
-    const QString q = m_keyFilter->text().trimmed();
+    // Words in any order: "folder copy" finds "Copy folder path". Only single
+    // letters are a key sequence like "g g", which has to match as typed.
+    QStringList words = m_keyFilter->text().split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    if (std::all_of(words.cbegin(), words.cend(), [](const QString& w) { return w.size() == 1; }))
+        words = {words.join(QLatin1Char(' '))};
     const bool modal = modalOn();
     m_keys->setColumnHidden(2, !modal);
     m_modalRow->setVisible(modal);
@@ -1710,8 +1716,8 @@ void SettingsDialog::fillKeys()
     auto add = [&](const QString& id, const QString& name, QAction* a) {
         const QString keys = a ? keysText(a->shortcuts()) : QString();
         const QString chains = modal ? modalText(id) : QString();
-        if (!q.isEmpty() && !name.contains(q, Qt::CaseInsensitive) && !keys.contains(q, Qt::CaseInsensitive) &&
-            !chains.contains(q, Qt::CaseInsensitive))
+        const QString all = name + QLatin1Char('\n') + keys + QLatin1Char('\n') + chains;
+        if (!std::all_of(words.cbegin(), words.cend(), [&](const QString& w) { return all.contains(w, Qt::CaseInsensitive); }))
             return;
         auto* it = new QTreeWidgetItem(m_keys, {name, keys, chains});
         it->setData(0, Qt::UserRole, QVariant::fromValue(a));
