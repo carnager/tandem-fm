@@ -4769,6 +4769,42 @@ private slots:
         QSettings().remove("tools/videoEditor");
     }
 
+    // Settings › Keys: the words to find come in any order, and may name the
+    // command and its key. A sequence of modal keys has to match as typed.
+    void keyFilterWords()
+    {
+        QAction* vim = nullptr;
+        for (QAction* a : m_window->actions())
+            if (a->property("commandId").toString() == "modal-keys-vim-yazi")
+                vim = a;
+        QVERIFY(vim && !vim->isChecked());
+        vim->trigger();
+        auto off = qScopeGuard([vim] { vim->trigger(); });
+
+        SettingsDialog dlg(m_window.get());
+        QLineEdit* filter = nullptr;
+        for (auto* e : dlg.findChildren<QLineEdit*>())
+            if (e->placeholderText() == SettingsDialog::tr("Find a command or a key"))
+                filter = e;
+        QVERIFY(filter);
+        auto found = [&](const QString& text) {
+            filter->setText(text);
+            QStringList names;
+            for (auto* t : dlg.findChildren<QTreeWidget*>())
+                if (t->columnCount() == 3 && t->headerItem()->text(0) == SettingsDialog::tr("Command"))
+                    for (int i = 0; i < t->topLevelItemCount(); ++i)
+                        names << t->topLevelItem(i)->text(0).section(QStringLiteral(" › "), 1);
+            return names;
+        };
+        const int all = int(found(QString()).size());
+        QVERIFY(found("copy folder").contains("Copy folder path as text"));
+        QCOMPARE(found("folder copy"), found("copy folder"));
+        QVERIFY(found("folder copy").size() < all);
+        QVERIFY(found("ctrl+c clipboard").contains("Copy to clipboard"));
+        QCOMPARE(found("folder nosuchword"), QStringList());
+        QCOMPARE(found("g g").size(), 1);
+    }
+
     // The built-in editor: F4 with it chosen; saving keeps the byte-order
     // mark, CRLF, permissions and links; other encodings are read-only;
     // closing with changes asks.
