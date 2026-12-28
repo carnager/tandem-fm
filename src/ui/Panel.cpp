@@ -466,6 +466,9 @@ Panel::Panel(QWidget* parent) : QFrame(parent)
     m_status->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     statusRow->addWidget(m_status, 1);
     // Zoom: the list's text and icons, or the grid's thumbnails.
+    m_zoomPercent = new QLabel(this);
+    m_zoomPercent->setObjectName(QStringLiteral("zoomPercent"));
+    statusRow->addWidget(m_zoomPercent);
     m_zoom = new QSlider(Qt::Horizontal, this);
     m_zoom->setFixedWidth(84);
     m_zoom->setFocusPolicy(Qt::NoFocus);  // the keys stay with the list
@@ -2117,6 +2120,9 @@ void Panel::syncZoom()
         m_zoom->setRange(FileView::kMinZoom, FileView::kMaxZoom);
         m_zoom->setValue(FileView::listZoom());
     }
+    const int percent = m_view->thumbnails() ? qRound(100.0 * m_zoom->value() / ThumbGrid::kDefaultSize)
+                                             : m_zoom->value();
+    m_zoomPercent->setText(tr("%1%").arg(percent));
 }
 
 void Panel::zoomBy(int step)

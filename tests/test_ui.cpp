@@ -78,6 +78,7 @@
 #include <QApplication>
 #include <QFileOpenEvent>
 #include <QLabel>
+#include <QSlider>
 #include <QComboBox>
 #include <QPlainTextEdit>
 #include <QSplitter>
@@ -926,9 +927,19 @@ private slots:
     {
         auto restore = qScopeGuard([this] { m_window->setZoom(false, 100); });
         m_left->view()->setFocus();
+        auto* percent = m_left->findChild<QLabel*>("zoomPercent");
+        auto* other = m_right->findChild<QLabel*>("zoomPercent");
+        auto* slider = m_left->findChild<QSlider*>(QString(), Qt::FindDirectChildrenOnly);
+        QVERIFY(percent && other && slider);
+        QCOMPARE(percent->text(), "100%");
+        slider->setValue(95);
+        QCOMPARE(percent->text(), "95%");
+        QCOMPARE(other->text(), "95%");
+        slider->setValue(100);
         const int row = m_left->view()->sizeHintForRow(0);
         QTest::keyClick(m_left->view(), Qt::Key_Equal, Qt::ControlModifier);
         QCOMPARE(FileView::listZoom(), 100 + FileView::kZoomStep);
+        QCOMPARE(percent->text(), "110%");
         QTRY_VERIFY(m_left->view()->sizeHintForRow(0) > row);
         QTRY_VERIFY(m_right->view()->sizeHintForRow(0) > row);
         QCOMPARE(QSettings().value("view/listZoom").toInt(), 110);
@@ -2798,11 +2809,15 @@ private slots:
         }
 
         // Zoom: the slider and Ctrl+= / Ctrl+0 change the grid of both panels.
+        auto* percent = m_left->findChild<QLabel*>("zoomPercent");
+        QVERIFY(percent);
         const int before = grid->cellSize();
         QTest::keyClick(m_left->view(), Qt::Key_Equal, Qt::ControlModifier);
         QCOMPARE(grid->cellSize(), before + ThumbGrid::kSizeStep);
+        QCOMPARE(percent->text(), "111%");
         QTest::keyClick(m_left->view(), Qt::Key_0, Qt::ControlModifier);
         QCOMPARE(grid->cellSize(), int(ThumbGrid::kDefaultSize));
+        QCOMPARE(percent->text(), "100%");
 
         QTest::keyClick(m_left->view(), Qt::Key_F1, Qt::ControlModifier | Qt::ShiftModifier);  // off again
         QVERIFY(!m_left->view()->thumbnails());
