@@ -216,6 +216,7 @@ private:
     QProgressBar* m_transferLine = nullptr;
     void placeTransferLine();
     QSlider* m_zoom = nullptr;
+    QLabel* m_zoomPercent = nullptr;
     QLineEdit* m_search;
     QWidget* m_filterBar;
     QLineEdit* m_filterEdit;

@@ -4395,6 +4395,10 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Wörter im Pfad oder *.ext – Alt+S nur dieser Ordner, Esc verlässt</translation>
     </message>
     <message>
+        <source>%1%</source>
+        <translation>%1%</translation>
+    </message>
+    <message>
         <source>Places</source>
         <translation>Orte</translation>
     </message>
