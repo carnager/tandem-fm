@@ -1902,11 +1902,15 @@ void Panel::updateStatus()
         color = t.accent;
     } else if (tb) {
         const FileModel::Stats s = tb->model()->stats();
-        if (tb->isLive())
-            m_filterInfo->setText(tr("%1 of %2 found").arg(tb->searchFound()).arg(tb->liveTotal()) +
-                                  (tb->isSearching() ? QStringLiteral(" …") : QString()));
-        else if (!tb->model()->filter().isEmpty())
+        if (tb->isLive()) {
+            const int found = tb->searchFound();
+            const QString count = found > DirTab::kLiveShown ? tr("first %L1 of %L2 found").arg(DirTab::kLiveShown).arg(found)
+                                  : tb->isRemote()           ? tr("%1 of %2 found").arg(found).arg(tb->liveTotal())
+                                                             : tr("%1 found").arg(found);
+            m_filterInfo->setText(count + (tb->isSearching() ? QStringLiteral(" …") : QString()));
+        } else if (!tb->model()->filter().isEmpty()) {
             m_filterInfo->setText(tr("%1 shown, %2 hidden").arg(s.files + s.dirs).arg(tb->model()->hiddenByFilter()));
+        }
         if (s.markedFiles + s.markedDirs > 0) {
             text = tr("%1 of %2 files, %3 of %4 folders marked   ·   %5 of %6")
                        .arg(s.markedFiles).arg(s.files).arg(s.markedDirs).arg(s.dirs)

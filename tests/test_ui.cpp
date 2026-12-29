@@ -5536,6 +5536,56 @@ private slots:
         QTRY_COMPARE(leftModel()->path(), L());
     }
 
+    // More matches than the list takes: all are counted, and more words get to
+    // any of them, however late the walk comes by it.
+    void deepFilterManyMatches()
+    {
+        QVERIFY(QDir().mkpath(L("many/sub")));
+        const int files = DirTab::kLiveShown + 200;
+        for (int i = 0; i < files; ++i)
+            writeFile(L(QStringLiteral("many/sub/item%1.txt").arg(i)), "");
+        DirTab tab;
+        tab.startLiveSearch(L("many"));
+        QVERIFY(!tab.isSearching());
+        tab.setLiveQuery("item");
+        QTRY_COMPARE_WITH_TIMEOUT(tab.searchFound(), files, 10000);
+        QTRY_VERIFY(!tab.isSearching());
+        QCOMPARE(tab.model()->stats().files, DirTab::kLiveShown);
+
+        for (const int i : {0, files / 2, files - 1}) {
+            const QString name = QStringLiteral("sub/item%1.txt").arg(i);
+            tab.setLiveQuery(name);
+            QTRY_VERIFY(tab.model()->rowOf(name) >= 0 && tab.model()->stats().files == 1);
+            QTRY_COMPARE(tab.searchFound(), 1);
+        }
+
+        // More letters narrow a complete list, fewer widen it again; nothing twice.
+        tab.setLiveQuery("item519");
+        QTRY_COMPARE(tab.model()->stats().files, 11);  // item519, item5190 … item5199
+        QTRY_VERIFY(!tab.isSearching());
+        tab.setLiveQuery("item5190");
+        QTRY_COMPARE(tab.model()->stats().files, 1);
+        QCOMPARE(tab.searchFound(), 1);
+        tab.setLiveQuery("item519");
+        QTRY_COMPARE(tab.model()->stats().files, 11);
+        QTRY_COMPARE(tab.searchFound(), 11);
+        // Deleted elsewhere: the next walk takes it off the list.
+        QTRY_VERIFY(!tab.isSearching());
+        QVERIFY(QFile::remove(L("many/sub/item5195.txt")));
+        tab.setLiveQuery("item51");
+        QTRY_VERIFY(!tab.isSearching() && tab.searchFound() == 110);  // 51, 510 … 519, 5100 … 5199 less one
+        QCOMPARE(tab.model()->rowOf("sub/item5195.txt"), -1);
+        // Another pattern adds matches.
+        tab.setLiveQuery("*5190.txt");
+        QTRY_COMPARE(tab.model()->stats().files, 1);
+        QTRY_VERIFY(!tab.isSearching());
+        tab.setLiveQuery("*5190.txt *5191.txt");
+        QTRY_COMPARE(tab.model()->stats().files, 2);
+        tab.setLiveQuery("");
+        QTRY_COMPARE(tab.model()->stats().files, 0);
+        QVERIFY(ioPool()->waitForDone(5000));
+    }
+
     // Ctrl+Shift+F on a server: the walk goes through the backend, off the
     // UI thread; the matches from all subfolders copy flat into a local folder.
     void deepFilterOnServer()

@@ -9,6 +9,7 @@
 #include <QDirIterator>
 #include <algorithm>
 #include <cstring>
+#include <limits>
 #include <QElapsedTimer>
 #include <QProcess>
 #include <QRegularExpression>
@@ -112,9 +113,11 @@ QString runProcess(const QString& program, const QStringList& args, const QStrin
     return {};
 }
 
-// No fd: walk the tree ourselves (substring or wildcard match on names).
+// No fd: walk the tree ourselves (substring or wildcard match on names, or
+// whatever `accept` says about the path).
 QString builtinNameSearch(const SearchSpec& spec, const std::atomic<bool>* cancel, int limit,
-                          const std::function<void(const QStringList&)>& onBatch)
+                          const std::function<void(const QStringList&)>& onBatch,
+                          const std::function<bool(const QString&)>& accept = {})
 {
     const bool wild = spec.query.contains(QLatin1Char('*')) || spec.query.contains(QLatin1Char('?'));
     const bool caseSensitive = spec.query != spec.query.toLower();  // smart case
@@ -128,9 +131,16 @@ QString builtinNameSearch(const SearchSpec& spec, const std::atomic<bool>* cance
     QDirIterator it(spec.root, filters, QDirIterator::Subdirectories);
     QStringList batch;
     int total = 0;
+    QElapsedTimer sinceFlush;
+    sinceFlush.start();
     while (it.hasNext()) {
         if (cancel && cancel->load())
             return {};
+        if (!batch.isEmpty() && (batch.size() >= 200 || sinceFlush.elapsed() > 250)) {
+            onBatch(batch);
+            batch.clear();
+            sinceFlush.restart();
+        }
         const QString path = it.next();
         const QString relative = path.mid(spec.root.size() + (spec.root.endsWith(QLatin1Char('/')) ? 0 : 1));
 #ifdef Q_OS_MACOS
@@ -141,15 +151,11 @@ QString builtinNameSearch(const SearchSpec& spec, const std::atomic<bool>* cance
                 continue;
         }
 #endif
-        if (!rx.match(it.fileName()).hasMatch())
+        if (accept ? !accept(relative) : !rx.match(it.fileName()).hasMatch())
             continue;
         batch.append(relative);
         if (++total >= limit)
             break;
-        if (batch.size() >= 200) {
-            onBatch(batch);
-            batch.clear();
-        }
     }
     onBatch(batch);
     return {};
@@ -274,44 +280,61 @@ QString runSearch(const SearchSpec& spec, const std::atomic<bool>* cancel, int l
     return {};
 }
 
-QString listTree(const QString& root, bool all, const std::atomic<bool>* cancel, int limit,
-                 const std::function<void(const QStringList&)>& onBatch)
+QString searchPaths(const QString& root, const QString& query, bool all, const std::atomic<bool>* cancel,
+                    const std::function<void(const QStringList&)>& onBatch)
 {
-    SearchSpec spec;
-    spec.root = root;
-    spec.query = QStringLiteral("*");  // every name
-    spec.all = all;
-    return runSearch(spec, cancel, limit, onBatch);
+    const PathMatcher matcher(query);
+    if (matcher.isEmpty() || (cancel && cancel->load()))
+        return {};
+    const auto accept = [&](const QString& path) { return matcher.matches(path); };
+    constexpr int kNoLimit = std::numeric_limits<int>::max();
+    const QString fd = findTool({"fd", "fdfind"});
+    if (fd.isEmpty()) {
+        SearchSpec spec;
+        spec.root = root;
+        spec.all = all;
+        return builtinNameSearch(spec, cancel, kNoLimit, onBatch, accept);
+    }
+    // The matcher decides; fd only leaves out most of the rest, by the longest
+    // plain word. Not by one with accents: macOS spells those differently on disk.
+    QString hint;
+    for (const QString& word : query.split(QLatin1Char(' '), Qt::SkipEmptyParts)) {
+        const bool plain = std::all_of(word.begin(), word.end(), [](QChar c) {
+            return c.unicode() < 128 && c != QLatin1Char('*') && c != QLatin1Char('?');
+        });
+        if (plain && word.size() > hint.size())
+            hint = word;
+    }
+    QStringList args{QStringLiteral("--color"), QStringLiteral("never"), QStringLiteral("--print0"),
+                     QStringLiteral("--full-path"), QStringLiteral("--fixed-strings"), QStringLiteral("--ignore-case")};
+    if (all)
+        args << QStringLiteral("--hidden") << QStringLiteral("--no-ignore");
+    args << QStringLiteral("--") << hint << QStringLiteral(".");
+    return runProcess(fd, args, root, cancel, kNoLimit, onBatch, QStringLiteral("./"), accept);
 }
 
-QString listServerTree(const QString& root, bool all, const std::atomic<bool>* cancel, int limit,
+QString listServerTree(const QString& root, bool all, const std::atomic<bool>* cancel,
                        const std::function<void(std::vector<FileEntry>&& batch)>& onBatch)
 {
     Backend* b = backendFor(root);
     if (!b)
         return QObject::tr("This server can't be reached");
-    int count = 0;
-    // Names relative to root; false once the limit is reached.
+    // Names relative to root.
     auto report = [&](const QString& folder, const std::vector<FileEntry>& entries) {
         std::vector<FileEntry> batch;
         batch.reserve(entries.size());
         for (const FileEntry& e : entries) {
-            if (count >= limit)
-                break;
             FileEntry r = e;
             r.name = folder.isEmpty() ? e.name : folder + QLatin1Char('/') + e.name;
             r.key = makeSortKey(r.name);
             batch.push_back(std::move(r));
-            ++count;
         }
         if (!batch.empty())
             onBatch(std::move(batch));
-        return count < limit;
     };
     if (Backend::Tree tree; b->listTree(root, all, tree, cancel)) {  // one request for all of it
-        for (auto it = tree.cbegin(); it != tree.cend(); ++it)
-            if ((cancel && cancel->load()) || !report(it.key(), it.value()))
-                break;
+        for (auto it = tree.cbegin(); it != tree.cend() && !(cancel && cancel->load()); ++it)
+            report(it.key(), it.value());
         return {};
     }
     // Folder by folder, level by level, so the first names come quickly.
@@ -329,8 +352,7 @@ QString listServerTree(const QString& root, bool all, const std::atomic<bool>* c
                     return l.errorText.isEmpty() ? QString::fromLocal8Bit(strerror(l.error)) : l.errorText;
                 continue;  // an unreadable subfolder: the rest still counts
             }
-            if (!report(folder, l.entries))
-                return {};
+            report(folder, l.entries);
             for (const FileEntry& e : l.entries)
                 if (e.isDir && !e.isLink)
                     deeper << (folder.isEmpty() ? e.name : folder + QLatin1Char('/') + e.name);

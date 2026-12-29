@@ -13,6 +13,7 @@
 #include "ui/FileModel.h"
 
 #include <QDir>
+#include <QElapsedTimer>
 #include <QPointer>
 #include <QTimer>
 
@@ -524,11 +525,6 @@ void DirTab::startSearch(const SearchSpec& spec)
     });
 }
 
-namespace {
-constexpr int kLiveNames = 500000;  // names read at most
-constexpr int kLiveShown = 5000;    // matches shown at most
-}  // namespace
-
 void DirTab::startLiveSearch(const QString& root, bool all)
 {
     SearchSpec spec;
@@ -536,43 +532,37 @@ void DirTab::startLiveSearch(const QString& root, bool all)
     spec.all = all;
     beginSearch(spec);
     m_live = true;
+    m_liveDone.clear();
     if (!m_liveTimer) {
         m_liveTimer = new QTimer(this);
         m_liveTimer->setSingleShot(true);
         connect(m_liveTimer, &QTimer::timeout, this, &DirTab::filterLive);
     }
+    if (!m_remote)
+        m_searchRunning = false;  // nothing to look for before the first word
     emit searchChanged();
+    if (!m_remote)
+        return;
 
     auto cancel = m_searchCancel;
     const quint64 gen = m_gen;
     QPointer<DirTab> self(this);
     ioPool()->start([self, root, all, cancel, gen] {
-        auto add = [&](const QStringList& names, std::shared_ptr<std::vector<FileEntry>> entries) {
-            postToUi([self, gen, names, entries] {
+        const QString error = listServerTree(root, all, cancel.get(), [&](std::vector<FileEntry>&& batch) {
+            auto entries = std::make_shared<std::vector<FileEntry>>(std::move(batch));
+            postToUi([self, gen, entries] {
                 if (!self || gen != self->m_gen || !self->isLive())
                     return;
-                self->m_liveNames += names;
-                if (entries)
-                    for (FileEntry& e : *entries)
-                        self->m_liveEntries.insert(e.name, std::move(e));
+                for (FileEntry& e : *entries) {
+                    self->m_liveNames << e.name;
+                    self->m_liveEntries.insert(e.name, std::move(e));
+                }
                 // While names come in, matches are looked for now and then, not per batch.
                 if (!self->m_search.query.isEmpty() && !self->m_liveTimer->isActive())
                     self->m_liveTimer->start(300);
                 emit self->searchChanged();
             });
-        };
-        const QString error =
-            isRemoteLocation(root)
-                ? listServerTree(root, all, cancel.get(), kLiveNames,
-                                 [&](std::vector<FileEntry>&& batch) {
-                                     QStringList names;
-                                     names.reserve(qsizetype(batch.size()));
-                                     for (const FileEntry& e : batch)
-                                         names << e.name;
-                                     add(names, std::make_shared<std::vector<FileEntry>>(std::move(batch)));
-                                 })
-                : listTree(root, all, cancel.get(), kLiveNames,
-                           [&](const QStringList& batch) { add(batch, nullptr); });
+        });
         postToUi([self, gen, error, cancel] {
             if (!self || gen != self->m_gen || cancel->load() || !self->isLive())
                 return;
@@ -593,20 +583,125 @@ void DirTab::setLiveQuery(const QString& query)
     emit searchChanged();
 }
 
+// Local folders: walks them for the query, off the UI thread, and adds what it
+// finds. Rows that still match stay meanwhile; marked ones whatever the query.
+void DirTab::walkLive()
+{
+    if (m_searchCancel)
+        m_searchCancel->store(true);
+    m_searchCancel = std::make_shared<std::atomic<bool>>(false);
+    const quint64 gen = ++m_liveGen;
+    const quint64 listGen = m_gen;
+    const QString root = m_search.root;
+    const QString query = m_search.query;
+    const bool all = m_search.all;
+    const PathMatcher matcher(query);
+
+    std::vector<FileEntry> kept;
+    QSet<QString> listed;  // of those, the ones that match
+    for (int r = 0; r < m_model->count(); ++r) {
+        const FileEntry* e = m_model->entry(r);
+        if (e->isParent)
+            continue;
+        const bool matches = !matcher.isEmpty() && matcher.matches(e->name);
+        if (!matches && !e->marked)
+            continue;
+        kept.push_back(*e);
+        if (matches)
+            listed.insert(e->name);
+    }
+    // More letters after a complete list only narrow it: no need to walk again.
+    // (Patterns can add matches: "*.pdf *.odt" finds more than "*.pdf".)
+    const bool complete = !m_liveDone.isEmpty() && query.startsWith(m_liveDone)
+                          && !query.contains(QLatin1Char('*')) && !query.contains(QLatin1Char('?'));
+    if (complete || matcher.isEmpty())
+        m_liveDone = query.trimmed().isEmpty() ? QString() : query;
+    else
+        m_liveDone.clear();
+    m_searchRunning = !complete && !matcher.isEmpty();
+    m_searchFound = int(listed.size());
+    m_searchError.clear();
+    const QString cursor = cursorName();
+    m_model->setListing(root, std::move(kept));
+    emit listingReady(cursor);
+    emit searchChanged();
+    if (!m_searchRunning)
+        return;
+
+    auto cancel = m_searchCancel;
+    QPointer<DirTab> self(this);
+    ioPool()->start([self, gen, listGen, root, query, all, listed, cancel]() mutable {
+        const auto current = [self, gen, listGen] {
+            return self && gen == self->m_liveGen && listGen == self->m_gen && self->isLive();
+        };
+        int found = 0;
+        int room = kLiveShown - int(listed.size());
+        QElapsedTimer sincePost;
+        sincePost.start();
+        const QString error = searchPaths(root, query, all, cancel.get(), [&](const QStringList& names) {
+            found += int(names.size());
+            QStringList fresh;
+            for (const QString& n : names) {
+                if ((listed.isEmpty() || !listed.remove(n)) && room > 0) {
+                    fresh << n;
+                    --room;
+                }
+            }
+            if (fresh.isEmpty() && sincePost.elapsed() < 100)
+                return;  // only the count went up: now and then is enough
+            sincePost.restart();
+            auto updates = std::make_shared<std::vector<EntryUpdate>>(statNames(root, fresh, true));
+            postToUi([self, current, found, updates] {
+                if (!current())
+                    return;
+                std::vector<FileEntry> entries;
+                for (auto& [name, e] : *updates)
+                    if (e)
+                        entries.push_back(std::move(*e));
+                self->m_searchFound = std::max(self->m_searchFound, found);
+                if (!entries.empty()) {
+                    self->m_model->appendEntries(std::move(entries));
+                    self->m_model->setSortSpec(self->m_model->sortSpec());
+                }
+                emit self->searchChanged();
+            });
+        });
+        postToUi([self, current, found, query, error, cancel, gone = listed] {
+            if (!current() || cancel->load())
+                return;
+            if (error.isEmpty() && !gone.isEmpty()) {  // listed before, but the walk didn't come by them
+                std::vector<EntryUpdate> updates;
+                for (const QString& n : gone)
+                    updates.emplace_back(n, std::nullopt);
+                self->m_model->applyUpdates(std::move(updates));
+            }
+            self->m_searchRunning = false;
+            self->m_searchFound = found;
+            self->m_searchError = error;
+            if (error.isEmpty() && found <= kLiveShown)
+                self->m_liveDone = query;
+            emit self->searchChanged();
+        });
+    });
+}
+
 // Matches off the UI thread; marked items stay in the list whatever the query.
 void DirTab::filterLive()
 {
     if (!isLive())
         return;
+    if (!m_remote) {
+        walkLive();
+        return;
+    }
     const quint64 gen = ++m_liveGen;
     const quint64 listGen = m_gen;
-    const QString root = m_search.root;
     const QString query = m_search.query;
     const QStringList names = m_liveNames;  // shared, not copied
     const QSet<QString> marked = m_model->markedSet();
     const QHash<QString, FileEntry> known = m_liveEntries;  // shared, not copied
     QPointer<DirTab> self(this);
-    ioPool()->start([self, gen, listGen, root, query, names, marked, known] {
+    ioPool()->start([self, gen, listGen, query, names, marked, known] {
         const PathMatcher matcher(query);
         QStringList shown;
         int found = 0;
@@ -616,26 +711,18 @@ void DirTab::filterLive()
                     shown << n;
         for (const QString& n : marked)
             shown << n;
-        std::shared_ptr<std::vector<EntryUpdate>> updates;
-        if (isRemoteLocation(root)) {  // from the walk: a stat each would be a round trip each
-            updates = std::make_shared<std::vector<EntryUpdate>>();
-            for (const QString& n : std::as_const(shown))
-                if (auto it = known.constFind(n); it != known.cend())
-                    updates->emplace_back(n, *it);
-        } else {
-            updates = std::make_shared<std::vector<EntryUpdate>>(statNames(root, shown, true));
-        }
-        postToUi([self, gen, listGen, found, updates] {
+        // From the walk: a stat each would be a round trip each.
+        auto entries = std::make_shared<std::vector<FileEntry>>();
+        for (const QString& n : std::as_const(shown))
+            if (auto it = known.constFind(n); it != known.cend())
+                entries->push_back(*it);
+        postToUi([self, gen, listGen, found, entries] {
             if (!self || gen != self->m_liveGen || listGen != self->m_gen || !self->isLive())
                 return;
-            std::vector<FileEntry> entries;
-            for (auto& [name, e] : *updates)
-                if (e)
-                    entries.push_back(std::move(*e));
             const QString cursor = self->cursorName();
             const QSet<QString> marked = self->m_model->markedSet();  // with any made meanwhile
             self->m_searchFound = found;
-            self->m_model->setListing(self->m_search.root, std::move(entries));
+            self->m_model->setListing(self->m_search.root, std::move(*entries));
             self->m_model->setSortSpec(self->m_model->sortSpec());
             self->m_model->restoreMarks(marked);
             emit self->listingReady(cursor);

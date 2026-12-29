@@ -4351,6 +4351,10 @@ F3 lädt es herunter und öffnet es</translation>
         <translation>Lesezeichen „%1“: klicken, um die Taste zu ändern oder es zu entfernen</translation>
     </message>
     <message>
+        <source>first %L1 of %L2 found</source>
+        <translation>die ersten %L1 von %L2 gefunden</translation>
+    </message>
+    <message>
         <source>%1 of %2 found</source>
         <translation>%1 von %2 gefunden</translation>
     </message>

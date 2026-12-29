@@ -68,13 +68,15 @@ public:
     int searchFound() const { return m_searchFound; }
     QString searchError() const { return m_searchError; }
     void cancelSearch();
-    // The live filter with subfolders (Ctrl+Shift+F): reads every name below
-    // root once, then each query shows the matching ones at once. Shares the
+    // The live filter with subfolders (Ctrl+Shift+F): each query walks the
+    // folders below root and keeps what matches. A server is read only once,
+    // into memory: a walk per query would take too long there. Shares the
     // search tab's results view, so everything works on them.
     void startLiveSearch(const QString& root, bool all = false);  // all: hidden and ignored files too
     void setLiveQuery(const QString& query);
     bool isLive() const { return m_inSearch && m_live; }
-    int liveTotal() const { return int(m_liveNames.size()); }  // names read so far
+    int liveTotal() const { return int(m_liveNames.size()); }  // on a server: names read so far
+    static constexpr int kLiveShown = 5000;  // matches listed at most; all are counted
     static void setGitEnabled(bool on);
     void refreshGit();
     QString archivePath() const { return m_archivePath; }
@@ -150,9 +152,11 @@ private:
     std::shared_ptr<std::atomic<bool>> m_searchCancel;
     void beginSearch(const SearchSpec& spec);
     void filterLive();
+    void walkLive();
     bool m_live = false;
-    QStringList m_liveNames;
+    QString m_liveDone;  // the query whose matches are all listed, if any
     // On a server: what the walk found, so matches need no stat each.
+    QStringList m_liveNames;
     QHash<QString, FileEntry> m_liveEntries;
     quint64 m_liveGen = 0;
     QTimer* m_liveTimer = nullptr;
