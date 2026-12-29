@@ -1074,10 +1074,16 @@ private slots:
         QVERIFY(!m_left->view()->isColumnHidden(FileModel::ColExt));
         QCOMPARE(m_left->view()->header()->visualIndex(FileModel::ColExt), 0);
         QVERIFY(m_left->view()->isColumnHidden(FileModel::ColAttr));
-        // Also when a saved layout had it after the name.
-        m_left->setColumnLayout({"name", "ext", "size", "modified"});
-        QCOMPARE(m_left->view()->header()->visualIndex(FileModel::ColExt), 0);
-        QCOMPARE(m_left->view()->header()->visualIndex(FileModel::ColName), 1);
+        // Dragged elsewhere, it is still there after a restart.
+        QHeaderView* h = m_left->view()->header();
+        h->moveSection(h->visualIndex(FileModel::ColExt), 2);
+        const QStringList saved = m_left->columnLayout();
+        QCOMPARE(saved.mid(0, 3), QStringList({"name", "size", "ext"}));
+        m_left->setColumnLayout({});
+        QCOMPARE(h->visualIndex(FileModel::ColExt), 0);
+        m_left->setColumnLayout(saved);
+        QCOMPARE(h->visualIndex(FileModel::ColExt), 2);
+        QCOMPARE(m_left->columnLayout(), saved);
         m_left->setColumnLayout({});
     }
 
@@ -1143,9 +1149,9 @@ private slots:
         QTRY_COMPARE(text(file, FileModel::ColGroup), groupName(::getgid()));
 
         // The layout is kept by name: order, widths, what's hidden.
-        m_left->setColumnLayout({"name", "owner 77", "size 120", "-modified", "nonsense 5"});
+        m_left->setColumnLayout({"ext", "name", "owner 77", "size 120", "-modified", "nonsense 5"});
         QHeaderView* h = m_left->view()->header();
-        QCOMPARE(h->logicalIndex(0), int(FileModel::ColExt));  // the type always leads
+        QCOMPARE(h->logicalIndex(0), int(FileModel::ColExt));
         QCOMPARE(h->logicalIndex(1), int(FileModel::ColName));
         QCOMPARE(h->logicalIndex(2), int(FileModel::ColOwner));
         QCOMPARE(h->logicalIndex(3), int(FileModel::ColSize));

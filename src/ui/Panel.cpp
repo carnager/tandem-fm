@@ -1133,7 +1133,6 @@ void Panel::applyColumnLayout()
             m_view->setColumnWidth(c, width);
         h->setSectionHidden(c, hidden && c != FileModel::ColName);
     }
-    h->moveSection(h->visualIndex(FileModel::ColExt), 0);  // the type always leads
 }
 
 QStringList Panel::columnLayoutFromHeaderState(const QByteArray& state)
