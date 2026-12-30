@@ -28,15 +28,16 @@ struct SearchSpec {
 QString runSearch(const SearchSpec& spec, const std::atomic<bool>* cancel, int limit,
                   const std::function<void(const QStringList& batch)>& onBatch);
 
-// Lists every file and folder below root (no hidden or .gitignore'd ones
-// unless `all`), in batches, like runSearch.
-QString listTree(const QString& root, bool all, const std::atomic<bool>* cancel, int limit,
-                 const std::function<void(const QStringList& batch)>& onBatch);
+// Finds every file and folder below root whose path matches the live
+// filter's words (see PathMatcher), however many there are; no hidden or
+// .gitignore'd ones unless `all`. In batches, like runSearch.
+QString searchPaths(const QString& root, const QString& query, bool all, const std::atomic<bool>* cancel,
+                    const std::function<void(const QStringList& batch)>& onBatch);
 
-// listTree for a server (sftp://, smb://, …): walks root through its Backend,
-// in one request where the server can. The entries come with what the
-// listing knew, their names relative to root, so nothing needs a stat later.
-QString listServerTree(const QString& root, bool all, const std::atomic<bool>* cancel, int limit,
+// Lists everything below root on a server (sftp://, smb://, …) through its
+// Backend, in one request where the server can. The entries come with what
+// the listing knew, their names relative to root, so nothing needs a stat later.
+QString listServerTree(const QString& root, bool all, const std::atomic<bool>* cancel,
                        const std::function<void(std::vector<FileEntry>&& batch)>& onBatch);
 
 // The live filter's matching, on paths relative to the searched folder:

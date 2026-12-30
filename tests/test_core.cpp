@@ -1610,10 +1610,24 @@ private slots:
         QCOMPARE(run({{}, "fuzzy", false, true}, 2).size(), 2);  // limit
         QCOMPARE(run({{}, "", false, false}), QStringList());
 
-        QStringList tree;
-        QVERIFY(listTree(tmp.path(), false, nullptr, 1000, [&](const QStringList& b) { tree << b; }).isEmpty());
-        tree.sort();
-        QCOMPARE(tree, QStringList({"src", "src/Fuzzy.cpp", "src/deep", "src/deep/fuzzy.h"}));
+        // The live filter: words anywhere in the path below the root, patterns on the name.
+        auto paths = [&](const QString& query, bool all = false) {
+            QStringList out;
+            const QString err = searchPaths(tmp.path(), query, all, nullptr, [&](const QStringList& b) { out << b; });
+            out.sort();
+            return err.isEmpty() ? out : QStringList{"ERROR " + err};
+        };
+        auto checkPaths = [&] {
+            QCOMPARE(paths("fuzzy src"), QStringList({"src/Fuzzy.cpp", "src/deep/fuzzy.h"}));
+            QCOMPARE(paths("Fuzzy"), QStringList({"src/Fuzzy.cpp"}));  // capitals: exact case
+            QCOMPARE(paths("deep"), QStringList({"src/deep", "src/deep/fuzzy.h"}));
+            QCOMPARE(paths("src *.h *.cpp"), QStringList({"src/Fuzzy.cpp", "src/deep/fuzzy.h"}));
+            QCOMPARE(paths("fuzzy .hid", true), QStringList({".hidden/fuzzy.txt"}));
+            QCOMPARE(paths("fuzzy .hid"), QStringList());
+            QCOMPARE(paths(QFileInfo(tmp.path()).fileName()), QStringList());  // the root's own path doesn't count
+            QCOMPARE(paths(" "), QStringList());
+        };
+        checkPaths();
 
         // Without fd/rg/grep: names still work (built-in walk), contents explain why not.
         const QByteArray oldPath = qgetenv("PATH");
@@ -1623,6 +1637,7 @@ private slots:
         QCOMPARE(names, QStringList({"build/fuzzy.o", "src/Fuzzy.cpp", "src/deep/fuzzy.h"}));
         QCOMPARE(run({{}, "fuzzy", false, true}).size(), 4);                // incl. hidden & build
         QVERIFY(run({{}, "needle", true, false}).first().startsWith("ERROR"));
+        checkPaths();
         qputenv("PATH", oldPath);
 
         // A newline is allowed in names: still one result, not two.
